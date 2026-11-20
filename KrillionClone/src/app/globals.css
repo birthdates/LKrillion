@@ -1,0 +1,32 @@
+@import "../styles/tokens.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background-color: var(--color-abyss);
+  color: var(--color-foam);
+  font-family: var(--font-display);
+  min-height: 100%;
+}
+
+.font-mono-ui {
+  font-family: var(--font-mono-ui);
+}
+
+/* Subtle CRT scanline overlay matching krillion.io */
+.crt-scanlines {
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+}
+
+:root.colorblind .crt-scanlines {
+  opacity: 0.25;
+}

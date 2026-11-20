@@ -1,0 +1,56 @@
+@font-face {
+  font-family: "VT323";
+  src: url("/fonts/VT323-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-display: "VT323", monospace;
+  --font-mono-ui: "VT323", monospace;
+
+  /* Core Ocean & Surface Palette */
+  --color-abyss: #050a14;
+  --color-shallow: #101d33;
+  --color-line: #1b2c47;
+  --color-foam: #e8f1ff;
+  --color-drift: #7d93b8;
+  --color-lumen-cyan: #4de3ff;
+  --color-lumen-pink: #ff5d8f;
+  --hairline: #7d93b838;
+
+  /* Depth Wash */
+  --ds-wash-end: #050a14eb;
+  --ds-wash: linear-gradient(180deg, #0b152600, #050a14eb 26%);
+
+  /* Tier Colors */
+  --tier-plankton: #8fa3c4;
+  --tier-tooclever: #ff9f43;
+  --tier-schooler: #4de3ff;
+  --tier-rare: #ff5252;
+  --tier-deepcut: #9d7bff;
+  --tier-krillion: #ffd166;
+  --tier-krillion-notebook: #c29a2e;
+  --tier-miss: #3d4f6e;
+  --tier-miss-lit: #5d739c;
+
+  /* Easing */
+  --ds-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --ds-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root.colorblind {
+  --color-drift: #dbe5f5;
+  --hairline: #c6d5ec80;
+  --tier-plankton: #d7e1f2;
+  --tier-tooclever: #ffb35c;
+  --tier-schooler: #7deaff;
+  --tier-rare: #ff7bac;
+  --tier-deepcut: #bfa7ff;
+  --tier-krillion: #ffe08a;
+  --tier-krillion-notebook: #805600;
+  --tier-miss: #a3b6d6;
+  --tier-miss-lit: #b6c8e4;
+}

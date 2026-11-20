@@ -1,0 +1,146 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { diveResults, diveSessions } from "@/lib/db/schema";
+import { GAME_CONFIG } from "@/lib/constants";
+import { getPlayerId } from "@/lib/player";
+import {
+  getDivePrompts,
+  matchPromptAnswer,
+  syncSessionState,
+} from "@/lib/dive-engine";
+
+export async function POST(req: Request) {
+  const playerId = await getPlayerId();
+  if (!playerId) {
+    return NextResponse.json(
+      { error: "Missing player session cookie." },
+      { status: 401 }
+    );
+  }
+
+  const body = (await req.json()) as {
+    date?: string;
+    runId?: string;
+    promptId?: string;
+    answer?: string;
+    confirmCorrections?: boolean;
+  };
+
+  if (!body.date || !body.runId || !body.promptId) {
+    return NextResponse.json(
+      { error: "date, runId, and promptId are required." },
+      { status: 400 }
+    );
+  }
+
+  const synced = await syncSessionState(playerId, body.date);
+  if (!synced || synced.session.runId !== body.runId) {
+    return NextResponse.json(
+      { error: "Active dive session not found." },
+      { status: 404 }
+    );
+  }
+
+  const { session } = synced;
+  if (session.status !== "active") {
+    return NextResponse.json(
+      { error: "Dive is already completed.", session },
+      { status: 409 }
+    );
+  }
+
+  const divePrompts = await getDivePrompts(body.date);
+  const currentPrompt = divePrompts[session.currentRound];
+  if (!currentPrompt || currentPrompt.id !== body.promptId) {
+    return NextResponse.json(
+      {
+        error: "Prompt does not match current authoritative round.",
+        expectedPromptId: currentPrompt?.id ?? null,
+        currentRound: session.currentRound,
+      },
+      { status: 409 }
+    );
+  }
+
+  const now = Date.now();
+  const withinDeadline =
+    session.roundExpiresAt === null || now <= session.roundExpiresAt + 1500;
+
+  const rawAnswer = (body.answer ?? "").trim();
+  const evalResult =
+    withinDeadline && rawAnswer.length > 0
+      ? await matchPromptAnswer(currentPrompt.id, rawAnswer, currentPrompt.text)
+      : {
+          tier: "miss" as const,
+          score: 0,
+          matchedCanonical: null,
+          wasFuzzy: false,
+        };
+
+  // If ANSWER CORRECTIONS is ON and a typo was detected within deadline,
+  // ask the player to submit again to confirm without advancing the round.
+  if (
+    body.confirmCorrections &&
+    evalResult.wasFuzzy &&
+    evalResult.matchedCanonical &&
+    withinDeadline
+  ) {
+    return NextResponse.json({
+      needsConfirmation: true,
+      suggestedCanonical: evalResult.matchedCanonical,
+      submittedAnswer: rawAnswer,
+    });
+  }
+
+  const nextRound = session.currentRound + 1;
+  const isComplete = nextRound >= divePrompts.length;
+  const nextRoundExpiresAt = isComplete
+    ? null
+    : now + GAME_CONFIG.PROMPT_DURATION_MS;
+  const newTotalScore = session.totalScore + evalResult.score;
+
+  await db.insert(diveResults).values({
+    runId: session.runId,
+    promptId: currentPrompt.id,
+    roundIndex: session.currentRound,
+    submittedAnswer: rawAnswer,
+    matchedCanonical: evalResult.matchedCanonical,
+    tier: evalResult.tier,
+    score: evalResult.score,
+    submittedAt: now,
+  });
+
+  await db
+    .update(diveSessions)
+    .set({
+      currentRound: isComplete ? divePrompts.length : nextRound,
+      status: isComplete ? "completed" : "active",
+      roundStartedAt: isComplete ? null : now,
+      roundExpiresAt: nextRoundExpiresAt,
+      totalScore: newTotalScore,
+      completedAt: isComplete ? now : null,
+    })
+    .where(
+      and(
+        eq(diveSessions.runId, session.runId),
+        eq(diveSessions.playerId, playerId)
+      )
+    );
+
+  return NextResponse.json({
+    needsConfirmation: false,
+    roundIndex: session.currentRound,
+    promptId: currentPrompt.id,
+    submittedAnswer: rawAnswer,
+    matchedCanonical: evalResult.matchedCanonical,
+    tier: evalResult.tier,
+    score: evalResult.score,
+    depthMeters: evalResult.score * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+    totalScore: newTotalScore,
+    totalDepthMeters: newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+    currentRound: isComplete ? divePrompts.length : nextRound,
+    roundExpiresAt: nextRoundExpiresAt,
+    completed: isComplete,
+  });
+}

@@ -1,0 +1,85 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { diveSessions } from "@/lib/db/schema";
+import { GAME_CONFIG } from "@/lib/constants";
+import {
+  buildPlayerCookie,
+  getOrCreatePlayerId,
+} from "@/lib/player";
+import {
+  getActiveDive,
+  getDivePrompts,
+  syncSessionState,
+} from "@/lib/dive-engine";
+
+export async function POST(req: Request) {
+  const { playerId, isNew } = await getOrCreatePlayerId();
+  let requestedDate: string | undefined;
+  try {
+    const body = (await req.json()) as { date?: string };
+    requestedDate = body?.date;
+  } catch {
+    // optional body
+  }
+
+  const dive = await getActiveDive(requestedDate);
+  if (!dive) {
+    return NextResponse.json(
+      { error: "No daily dive found." },
+      { status: 404 }
+    );
+  }
+
+  const existing = await syncSessionState(playerId, dive.date);
+  if (existing) {
+    const res = NextResponse.json({
+      runId: existing.session.runId,
+      date: dive.date,
+      status: existing.session.status,
+      currentRound: existing.session.currentRound,
+      roundExpiresAt: existing.session.roundExpiresAt,
+      totalScore: existing.session.totalScore,
+      results: existing.results,
+    });
+    if (isNew) res.cookies.set(buildPlayerCookie(playerId));
+    return res;
+  }
+
+  const divePrompts = await getDivePrompts(dive.date);
+  if (divePrompts.length === 0) {
+    return NextResponse.json(
+      { error: "Dive has no prompts." },
+      { status: 400 }
+    );
+  }
+
+  const now = Date.now();
+  const runId = crypto.randomUUID();
+  const roundExpiresAt = now + GAME_CONFIG.PROMPT_DURATION_MS;
+
+  await db.insert(diveSessions).values({
+    runId,
+    playerId,
+    date: dive.date,
+    status: "active",
+    currentRound: 0,
+    roundStartedAt: now,
+    roundExpiresAt,
+    totalScore: 0,
+    completedAt: null,
+  });
+
+  const res = NextResponse.json({
+    runId,
+    date: dive.date,
+    status: "active",
+    currentRound: 0,
+    roundExpiresAt,
+    totalScore: 0,
+    results: [],
+  });
+
+  if (isNew) res.cookies.set(buildPlayerCookie(playerId));
+  return res;
+}
