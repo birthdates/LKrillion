@@ -7,6 +7,9 @@ import {
   dailyDives,
   promptAnswers,
   prompts,
+  refMovies,
+  refPlaces,
+  refWikidata,
   unlimitedAnswers,
   unlimitedGames,
   unlimitedPrompts,
@@ -26,7 +29,9 @@ interface GeneratedPrompt {
   roundIndex: number;
   category?: string;
   text: string;
-  answers: GeneratedAnswer[];
+  templateKey?: string | null;
+  params?: Record<string, unknown> | null;
+  answers?: GeneratedAnswer[];
 }
 
 interface GeneratedDive {
@@ -37,6 +42,39 @@ interface GeneratedDive {
 
 interface GeneratedUnlimitedGame {
   prompts: GeneratedPrompt[];
+}
+
+async function getAvailableDatasetInstructions(): Promise<string> {
+  const [moviesCount, placesCount, wikidataCount] = await Promise.all([
+    db.select({ total: count() }).from(refMovies).get(),
+    db.select({ total: count() }).from(refPlaces).get(),
+    db.select({ total: count() }).from(refWikidata).get(),
+  ]);
+
+  const templates: string[] = [];
+  if ((moviesCount?.total ?? 0) > 0) {
+    templates.push(
+      `- "imdb_movie": params { "titleType": "movie"|"tvSeries", "minYear"?: number, "maxYear"?: number, "minVotes"?: number, "genre"?: "Action"|"Comedy"|"Drama"|"Horror"|"Sci-Fi"|"Animation", "containsLetter"?: string }`
+    );
+  }
+  if ((placesCount?.total ?? 0) > 0) {
+    templates.push(
+      `- "geo_place": params { "kind": "country"|"capital", "region"?: "Europe"|"Asia"|"Africa"|"Americas"|"Oceania", "containsLetter"?: string, "startsWith"?: string }`
+    );
+  }
+  if ((wikidataCount?.total ?? 0) > 0) {
+    templates.push(
+      `- "wikidata_category": params { "category": "dog_breed"|"chemical_element"|"instrument"|"anime", "containsLetter"?: string, "startsWith"?: string }`
+    );
+  }
+
+  if (templates.length === 0) {
+    return "No local reference datasets are synced yet; generate pre-scored 'answers' arrays for all 7 prompts.";
+  }
+
+  return `You have these live local dataset templates available (for dataset prompts, set "templateKey" + "params" and leave "answers": []):
+${templates.join("\n")}
+Mix 3-4 dataset-template prompts (whose text matches the exact filter) and 3-4 creative prompts (with 40-60 pre-scored "answers") per 7-prompt game.`;
 }
 
 async function callGeminiJson<T>(promptText: string): Promise<T> {
@@ -99,7 +137,11 @@ export async function generateDailyWeek(
   startDayNumber: number,
   daysCount = 7
 ): Promise<number> {
+  const datasetGuide = await getAvailableDatasetInstructions();
+
   const promptText = `Generate ${daysCount} consecutive daily dives for LKrillion (a trivia/word-association game), starting at date "${startDate}" (dayNumber ${startDayNumber}).
+
+${datasetGuide}
 
 Return ONLY valid JSON:
 {
@@ -112,6 +154,8 @@ Return ONLY valid JSON:
           "roundIndex": 0,
           "category": "Geography",
           "text": "Name a...",
+          "templateKey": null,
+          "params": null,
           "answers": [
             { "canonical": "Answer", "aliases": ["alt"], "tier": "plankton" }
           ]
@@ -122,8 +166,8 @@ Return ONLY valid JSON:
 }
 
 Rules:
-- Exactly 7 prompts per day (roundIndex 0..6) across varied categories (Geography, Movies, Music, Science, Food, Pop Culture, Animals).
-- Each prompt must have 40-65 valid answers across:
+- Exactly 7 prompts per day (roundIndex 0..6) across varied categories.
+- For creative prompts (templateKey: null), include 40-60 valid answers across:
   "plankton" (5-8), "tooclever" (4-6), "schooler" (12-16), "rare" (12-16), "deepcut" (6-10), "krillion" (2-3).
 - Include common abbreviations/short forms in "aliases".`;
 
@@ -160,17 +204,24 @@ Rules:
           roundIndex: p.roundIndex,
           text: p.text,
           category: p.category ?? null,
+          templateKey: p.templateKey ?? null,
+          paramsJson: p.params ? JSON.stringify(p.params) : null,
         })
         .onConflictDoUpdate({
           target: prompts.id,
-          set: { text: p.text, category: p.category ?? null },
+          set: {
+            text: p.text,
+            category: p.category ?? null,
+            templateKey: p.templateKey ?? null,
+            paramsJson: p.params ? JSON.stringify(p.params) : null,
+          },
         });
 
       await db
         .delete(promptAnswers)
         .where(eq(promptAnswers.promptId, promptId));
 
-      const rows = p.answers
+      const rows = (p.answers ?? [])
         .filter((a) => TIERS[a.tier])
         .map((a) => ({
           promptId,
@@ -187,7 +238,6 @@ Rules:
     }
   }
 
-  // Also keep data/dives.json in sync when writable
   try {
     const divesPath = path.join(process.cwd(), "data", "dives.json");
     const existing = fs.existsSync(divesPath)
@@ -209,10 +259,6 @@ Rules:
   return parsed.dives.length;
 }
 
-/**
- * Generates up to `batchSize` (default 10) pooled Unlimited games in 1 Gemini call,
- * respecting the global MAX_UNLIMITED_POOL (50,000) cap.
- */
 export async function generateUnlimitedBatch(batchSize = 10): Promise<number> {
   const poolRow = await db
     .select({ total: count() })
@@ -225,7 +271,11 @@ export async function generateUnlimitedBatch(batchSize = 10): Promise<number> {
   }
 
   const toCreate = Math.min(batchSize, MAX_UNLIMITED_POOL - currentPool);
+  const datasetGuide = await getAvailableDatasetInstructions();
+
   const promptText = `Generate ${toCreate} distinct random 7-prompt trivia games for LKrillion Unlimited mode.
+
+${datasetGuide}
 
 Return ONLY valid JSON:
 {
@@ -236,6 +286,8 @@ Return ONLY valid JSON:
           "roundIndex": 0,
           "category": "Geography",
           "text": "Name a...",
+          "templateKey": null,
+          "params": null,
           "answers": [
             { "canonical": "Answer", "aliases": ["alt"], "tier": "plankton" }
           ]
@@ -246,9 +298,8 @@ Return ONLY valid JSON:
 }
 
 Rules:
-- Exactly 7 prompts per game (roundIndex 0..6) across diverse topics (Geography, Movies, Music, Science, Food, Sports, History, Animals, Wordplay).
-- Make prompts creative, varied, and distinct from each other.
-- Each prompt must have 30-50 valid answers distributed across:
+- Exactly 7 prompts per game (roundIndex 0..6) across diverse topics.
+- For creative prompts (templateKey: null), include 30-50 valid answers distributed across:
   "plankton" (4-6), "tooclever" (3-5), "schooler" (10-14), "rare" (8-12), "deepcut" (5-8), "krillion" (1-2).
 - Include common abbreviations/short forms in "aliases".`;
 
@@ -278,9 +329,11 @@ Rules:
         roundIndex: p.roundIndex,
         text: p.text,
         category: p.category ?? null,
+        templateKey: p.templateKey ?? null,
+        paramsJson: p.params ? JSON.stringify(p.params) : null,
       });
 
-      const rows = p.answers
+      const rows = (p.answers ?? [])
         .filter((a) => TIERS[a.tier])
         .map((a) => ({
           promptId,

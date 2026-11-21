@@ -7,6 +7,7 @@ import {
   unlimitedSessions,
 } from "@/lib/db/schema";
 import { getPlayerId } from "@/lib/player";
+import { getDatasetRevealExamples } from "@/lib/dataset-matcher";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -47,6 +48,16 @@ export async function GET(req: Request) {
 
   const revealed = await Promise.all(
     gamePrompts.map(async (p) => {
+      if (p.templateKey) {
+        const ds = await getDatasetRevealExamples(p.templateKey, p.paramsJson);
+        return {
+          id: p.id,
+          roundIndex: p.roundIndex,
+          text: p.text,
+          krillionGems: ds.krillionGems,
+        };
+      }
+
       const answers = await db
         .select({
           canonical: unlimitedAnswers.canonical,

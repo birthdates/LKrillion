@@ -7,10 +7,13 @@ import {
   syncSessionState,
 } from "@/lib/dive-engine";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const requestedDate = searchParams.get("date") ?? undefined;
+
   const authUser = await getAuthenticatedUser();
   const { playerId, isNew } = await getOrCreatePlayerId();
-  const dive = await getActiveDive();
+  const dive = await getActiveDive(requestedDate);
 
   if (!dive) {
     return NextResponse.json(

@@ -50,7 +50,11 @@ const DEFAULT_SETTINGS: LKrillionSettings = {
   shareLink: false,
 };
 
-export default function KrillionGame() {
+export default function KrillionGame({
+  initialDate,
+}: {
+  initialDate?: string;
+} = {}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -89,7 +93,10 @@ export default function KrillionGame() {
 
   const loadToday = useCallback(async () => {
     try {
-      const res = await fetch("/api/today", { cache: "no-store" });
+      const url = initialDate
+        ? `/api/today?date=${encodeURIComponent(initialDate)}`
+        : "/api/today";
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
         throw new Error(err.error ?? "Failed to load daily dive");
@@ -112,7 +119,7 @@ export default function KrillionGame() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialDate]);
 
   useEffect(() => {
     void loadToday();
@@ -415,7 +422,7 @@ export default function KrillionGame() {
   const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
 
   return (
-    <main className="flex-1 flex flex-col min-h-screen relative bg-[#050a14] overflow-hidden">
+    <main className="flex-1 flex flex-col min-h-screen relative bg-[#050a14] overflow-hidden select-none">
       <OceanCanvas
         targetDepth={totalDepth}
         isLanding={isLanding}
@@ -563,12 +570,6 @@ export default function KrillionGame() {
                   className="px-3.5 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.18em] text-[#93a7c8] hover:text-[#e8f1ff]"
                 >
                   ARCHIVE ⟲
-                </Link>
-                <Link
-                  href="/packs"
-                  className="px-3.5 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.18em] text-[#93a7c8] hover:text-[#e8f1ff]"
-                >
-                  THEMED PACKS
                 </Link>
                 <Link
                   href="/unlimited"

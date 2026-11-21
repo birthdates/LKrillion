@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { diveSessions, promptAnswers, prompts } from "@/lib/db/schema";
 import { getPlayerId } from "@/lib/player";
+import { getDatasetRevealExamples } from "@/lib/dataset-matcher";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -46,6 +47,18 @@ export async function GET(req: Request) {
 
   const revealed = await Promise.all(
     divePrompts.map(async (p) => {
+      if (p.templateKey) {
+        const ds = await getDatasetRevealExamples(p.templateKey, p.paramsJson);
+        return {
+          id: p.id,
+          roundIndex: p.roundIndex,
+          text: p.text,
+          krillionGems: ds.krillionGems,
+          deepCuts: ds.deepCuts,
+          plankton: ds.plankton,
+        };
+      }
+
       const answers = await db
         .select({
           canonical: promptAnswers.canonical,

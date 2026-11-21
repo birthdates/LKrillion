@@ -11,9 +11,12 @@ export interface DatasetMatchResult {
   wasFuzzy: boolean;
 }
 
-function tierFromPercentile(rankIndexZeroBased: number, totalCount: number): Exclude<TierId, "miss"> {
+function tierFromPercentile(
+  rankIndexZeroBased: number,
+  totalCount: number
+): Exclude<TierId, "miss"> {
   if (totalCount <= 1) return "krillion";
-  const pct = rankIndexZeroBased / totalCount; // 0 = most popular, 1 = least popular
+  const pct = rankIndexZeroBased / totalCount;
   if (pct < 0.02) return "plankton";
   if (pct < 0.06) return "tooclever";
   if (pct < 0.25) return "schooler";
@@ -26,7 +29,6 @@ function findBestCandidate<T extends { normalized: string; aliasesJson?: string 
   norm: string,
   rows: T[]
 ): { row: T; index: number; wasFuzzy: boolean } | null {
-  // 1. Exact normalized or alias match
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r.normalized === norm) {
@@ -42,7 +44,6 @@ function findBestCandidate<T extends { normalized: string; aliasesJson?: string 
     }
   }
 
-  // 2. Damerau-Levenshtein fuzzy match (>= 5 chars)
   if (norm.length < 5) return null;
   const maxDist = norm.length >= 8 ? 2 : 1;
   let best: { row: T; index: number; dist: number } | null = null;
@@ -61,24 +62,26 @@ function findBestCandidate<T extends { normalized: string; aliasesJson?: string 
   return best ? { row: best.row, index: best.index, wasFuzzy: true } : null;
 }
 
-export async function matchDatasetPrompt(
-  templateKey: string | null | undefined,
-  paramsJson: string | null | undefined,
-  rawAnswer: string
-): Promise<DatasetMatchResult | null> {
-  if (!templateKey) return null;
-  const norm = normalizeAnswer(rawAnswer);
-  if (!norm) return null;
-
-  const params = paramsJson ? (JSON.parse(paramsJson) as Record<string, unknown>) : {};
+async function queryDatasetLabels(
+  templateKey: string,
+  paramsJson: string | null | undefined
+): Promise<{ canonical: string; normalized: string; aliasesJson?: string }[]> {
+  const params = paramsJson
+    ? (JSON.parse(paramsJson) as Record<string, unknown>)
+    : {};
 
   if (templateKey === "imdb_movie") {
     const conds = [];
-    if (params.titleType) conds.push(eq(refMovies.titleType, String(params.titleType)));
-    if (params.minYear) conds.push(gte(refMovies.startYear, Number(params.minYear)));
-    if (params.maxYear) conds.push(lte(refMovies.startYear, Number(params.maxYear)));
-    if (params.minVotes) conds.push(gte(refMovies.numVotes, Number(params.minVotes)));
-    if (params.genre) conds.push(like(refMovies.genres, `%${String(params.genre)}%`));
+    if (params.titleType)
+      conds.push(eq(refMovies.titleType, String(params.titleType)));
+    if (params.minYear)
+      conds.push(gte(refMovies.startYear, Number(params.minYear)));
+    if (params.maxYear)
+      conds.push(lte(refMovies.startYear, Number(params.maxYear)));
+    if (params.minVotes)
+      conds.push(gte(refMovies.numVotes, Number(params.minVotes)));
+    if (params.genre)
+      conds.push(like(refMovies.genres, `%${String(params.genre)}%`));
 
     let rows = await db
       .select()
@@ -91,17 +94,10 @@ export async function matchDatasetPrompt(
       const ch = String(params.containsLetter).toLowerCase();
       rows = rows.filter((r) => r.normalized.includes(ch));
     }
-    if (rows.length === 0) return null;
-
-    const hit = findBestCandidate(norm, rows);
-    if (!hit) return null;
-    const tier = tierFromPercentile(hit.index, rows.length);
-    return {
-      tier,
-      score: TIERS[tier].score,
-      matchedCanonical: hit.row.title,
-      wasFuzzy: hit.wasFuzzy,
-    };
+    return rows.map((r) => ({
+      canonical: r.title,
+      normalized: r.normalized,
+    }));
   }
 
   if (templateKey === "geo_place") {
@@ -124,22 +120,16 @@ export async function matchDatasetPrompt(
       const sw = String(params.startsWith).toLowerCase();
       rows = rows.filter((r) => r.normalized.startsWith(sw));
     }
-    if (rows.length === 0) return null;
-
-    const hit = findBestCandidate(norm, rows);
-    if (!hit) return null;
-    const tier = tierFromPercentile(hit.index, rows.length);
-    return {
-      tier,
-      score: TIERS[tier].score,
-      matchedCanonical: hit.row.name,
-      wasFuzzy: hit.wasFuzzy,
-    };
+    return rows.map((r) => ({
+      canonical: r.name,
+      normalized: r.normalized,
+      aliasesJson: r.aliasesJson,
+    }));
   }
 
   if (templateKey === "wikidata_category") {
     const category = String(params.category ?? "");
-    if (!category) return null;
+    if (!category) return [];
 
     let rows = await db
       .select()
@@ -156,18 +146,76 @@ export async function matchDatasetPrompt(
       const sw = String(params.startsWith).toLowerCase();
       rows = rows.filter((r) => r.normalized.startsWith(sw));
     }
-    if (rows.length === 0) return null;
-
-    const hit = findBestCandidate(norm, rows);
-    if (!hit) return null;
-    const tier = tierFromPercentile(hit.index, rows.length);
-    return {
-      tier,
-      score: TIERS[tier].score,
-      matchedCanonical: hit.row.label,
-      wasFuzzy: hit.wasFuzzy,
-    };
+    return rows.map((r) => ({
+      canonical: r.label,
+      normalized: r.normalized,
+      aliasesJson: r.aliasesJson,
+    }));
   }
 
-  return null;
+  return [];
+}
+
+export async function matchDatasetPrompt(
+  templateKey: string | null | undefined,
+  paramsJson: string | null | undefined,
+  rawAnswer: string
+): Promise<DatasetMatchResult | null> {
+  if (!templateKey) return null;
+  const norm = normalizeAnswer(rawAnswer);
+  if (!norm) return null;
+
+  const rows = await queryDatasetLabels(templateKey, paramsJson);
+  if (rows.length === 0) return null;
+
+  const hit = findBestCandidate(norm, rows);
+  if (!hit) return null;
+
+  const tier = tierFromPercentile(hit.index, rows.length);
+  return {
+    tier,
+    score: TIERS[tier].score,
+    matchedCanonical: hit.row.canonical,
+    wasFuzzy: hit.wasFuzzy,
+  };
+}
+
+export async function getDatasetRevealExamples(
+  templateKey: string | null | undefined,
+  paramsJson: string | null | undefined
+): Promise<{
+  krillionGems: { canonical: string; tier: string; score: number }[];
+  deepCuts: { canonical: string; tier: string; score: number }[];
+  plankton: { canonical: string; tier: string; score: number }[];
+}> {
+  if (!templateKey) {
+    return { krillionGems: [], deepCuts: [], plankton: [] };
+  }
+
+  const rows = await queryDatasetLabels(templateKey, paramsJson);
+  if (rows.length === 0) {
+    return { krillionGems: [], deepCuts: [], plankton: [] };
+  }
+
+  const planktonEnd = Math.max(1, Math.floor(rows.length * 0.02));
+  const deepCutStart = Math.floor(rows.length * 0.7);
+  const krillionStart = Math.max(0, Math.floor(rows.length * 0.95));
+
+  return {
+    krillionGems: rows.slice(krillionStart, krillionStart + 3).map((r) => ({
+      canonical: r.canonical,
+      tier: "krillion",
+      score: 100,
+    })),
+    deepCuts: rows.slice(deepCutStart, deepCutStart + 4).map((r) => ({
+      canonical: r.canonical,
+      tier: "deepcut",
+      score: 85,
+    })),
+    plankton: rows.slice(0, Math.min(5, planktonEnd)).map((r) => ({
+      canonical: r.canonical,
+      tier: "plankton",
+      score: 10,
+    })),
+  };
 }
