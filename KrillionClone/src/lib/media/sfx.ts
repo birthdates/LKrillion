@@ -27,7 +27,11 @@ export type SfxEvent =
   | "blub"
   | "descend"
   | "begin"
-  | "thunder";
+  | "thunder"
+  | "fast_burst"
+  | "air_break_splash"
+  | "countdown_ping"
+  | "urgent_tick";
 
 interface ToneOptions {
   type?: OscillatorType;
@@ -624,6 +628,34 @@ class DescentAudio {
       case "tick":
         this.tone({ f0: 880, dur: 0.07, peak: 0.16 });
         this.tone({ f0: 880, dur: 0.05, peak: 0.06, delay: 0.12 });
+        break;
+      case "urgent_tick":
+        // Tense double-heartbeat when clock is under 5 seconds
+        this.tone({ f0: 120, f1: 55, dur: 0.09, peak: 0.22, lp: 300 });
+        this.tone({ f0: 100, f1: 48, dur: 0.08, peak: 0.16, lp: 250, delay: 0.12 });
+        break;
+      case "countdown_ping":
+        // Sonar ping during 3-2-1 descent countdown
+        this.tone({ type: "sine", f0: 1046.5, dur: 0.12, peak: 0.14, a: 0.003, lp: 3200 });
+        this.tone({ type: "sine", f0: 2093, dur: 0.08, peak: 0.06, delay: 0.02 });
+        break;
+      case "fast_burst":
+        // Punchy 65Hz transient bass kick + resonant high-pass sparkle burst (00:42 parity)
+        this.tone({ f0: 160, f1: 42, dur: 0.35, peak: 0.38, lp: 400 });
+        this.noise({ dur: 0.45, lp: 4200, hp: 1200, sweepTo: 600, peak: 0.22, a: 0.002 });
+        this.arp([880, 1318.5, 1760], {
+          type: "sine",
+          step: 0.04,
+          dur: 0.24,
+          peak: 0.16,
+          lp: 4800,
+        });
+        break;
+      case "air_break_splash":
+        // Powerful ocean surge & wave splash breaking the water surface into the sky
+        this.noise({ dur: 1.4, lp: 1600, sweepTo: 3400, peak: 0.26, a: 0.01 });
+        this.tone({ f0: 90, f1: 220, dur: 0.8, peak: 0.2, lp: 1200 });
+        this.noise({ dur: 0.9, hp: 900, lp: 5000, peak: 0.18, delay: 0.15 });
         break;
       case "ascend":
       case "surface":

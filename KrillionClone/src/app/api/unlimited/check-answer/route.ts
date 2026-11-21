@@ -9,8 +9,12 @@ import {
 } from "@/lib/db/schema";
 import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
-import { findBestAnswerMatch, normalizeAnswer, shouldConfirmCorrection } from "@/lib/game/normalize";
-import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
+import {
+  findBestAnswerMatch,
+  formatCanonicalAnswer,
+  normalizeAnswer,
+  shouldConfirmCorrection,
+} from "@/lib/game/normalize";
 import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
 import { judgeAnswerWithGemini } from "@/lib/ai/gemini-judge";
 import { getClientIp } from "@/lib/security/ip";
@@ -183,7 +187,7 @@ export async function POST(req: Request) {
 
   const isTimeout = Boolean(body.isTimeout);
   const formattedCanonical = evalResult.matchedCanonical
-    ? await formatCanonicalWithAI(evalResult.matchedCanonical)
+    ? formatCanonicalAnswer(evalResult.matchedCanonical)
     : null;
 
   if (

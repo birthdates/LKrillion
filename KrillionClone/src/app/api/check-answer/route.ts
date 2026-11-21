@@ -9,8 +9,10 @@ import {
   matchPromptAnswer,
   syncSessionState,
 } from "@/lib/game/dive-engine";
-import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
-import { shouldConfirmCorrection } from "@/lib/game/normalize";
+import {
+  formatCanonicalAnswer,
+  shouldConfirmCorrection,
+} from "@/lib/game/normalize";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
@@ -112,7 +114,7 @@ export async function POST(req: Request) {
 
   const isTimeout = Boolean(body.isTimeout);
   const formattedCanonical = evalResult.matchedCanonical
-    ? await formatCanonicalWithAI(evalResult.matchedCanonical)
+    ? formatCanonicalAnswer(evalResult.matchedCanonical)
     : null;
 
   if (

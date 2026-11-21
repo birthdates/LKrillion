@@ -100,6 +100,11 @@ export default function KrillionGame({
   const [isSurfacing, setIsSurfacing] = useState(false);
   const [isSurfaced, setIsSurfaced] = useState(false);
   const [extraVisualDepth, setExtraVisualDepth] = useState(0);
+  const [surfacingDepth, setSurfacingDepth] = useState<number | null>(null);
+  const [speedBurst, setSpeedBurst] = useState<{
+    tier: TierId;
+    triggerId: number;
+  } | null>(null);
   const [isIntermissionDescending, setIsIntermissionDescending] =
     useState(false);
   const [isInitialDescending, setIsInitialDescending] = useState(false);
@@ -301,6 +306,21 @@ export default function KrillionGame({
           playTierSfx("miss");
           setPendingReveal({ result, isFinal: data.completed });
         } else {
+          // Fast Rare+ Speed-Burst (00:42 Parity)
+          const isFastSubmission =
+            session.roundExpiresAt !== null &&
+            session.roundExpiresAt - Date.now() >=
+              GAME_CONFIG.PROMPT_DURATION_MS - 5000;
+          const isHighTier =
+            data.tier === "rare" ||
+            data.tier === "deepcut" ||
+            data.tier === "krillion";
+
+          if (isFastSubmission && isHighTier) {
+            setSpeedBurst({ tier: data.tier, triggerId: Date.now() });
+            playSfx("fast_burst");
+          }
+
           const label = data.matchedCanonical ?? data.submittedAnswer ?? value;
           setDescendingAnswer({ text: label, tier: data.tier });
           setLastScoreAdded(data.score);
@@ -352,7 +372,12 @@ export default function KrillionGame({
         const dSec = Math.ceil(
           (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
         );
-        setDescentCountdown(dSec);
+        setDescentCountdown((prev) => {
+          if (prev !== dSec && dSec > 0 && dSec <= 3) {
+            playSfx("countdown_ping");
+          }
+          return dSec;
+        });
         setSecondsLeft(GAME_CONFIG.PROMPT_DURATION_SECONDS);
         setTimerProgress(1);
         return;
@@ -365,7 +390,7 @@ export default function KrillionGame({
       const sec = Math.ceil(remainingMs / 1000);
       setSecondsLeft((prev) => {
         if (sec !== prev && sec <= 5 && sec > 0) {
-          playSfx("tick");
+          playSfx("urgent_tick");
         }
         return sec;
       });
@@ -397,13 +422,30 @@ export default function KrillionGame({
       setKrillMotion("ascending");
       playSfx("surface");
       playSfx("ascend");
+
+      const startDepth = totalDepth + extraVisualDepth;
+      setSurfacingDepth(startDepth);
+      const surfacingDuration = 3200;
+      const startTime = performance.now();
+      const interval = setInterval(() => {
+        const elapsed = performance.now() - startTime;
+        const progress = Math.min(1, elapsed / surfacingDuration);
+        const curr = Math.round(startDepth * (1 - Math.pow(progress, 1.6)));
+        setSurfacingDepth(curr);
+        if (progress >= 1) {
+          clearInterval(interval);
+          setSurfacingDepth(0);
+        }
+      }, 30);
+
       setTimeout(() => {
+        clearInterval(interval);
         setIsSurfacing(false);
         setIsSurfaced(true);
         setKrillMotion("idle");
-        playSfx("surface");
+        setSurfacingDepth(null);
         playSfx("game_end");
-      }, 3200);
+      }, 3300);
     } else {
       playSfx("descend");
       setKrillMotion("descending");
@@ -511,6 +553,8 @@ export default function KrillionGame({
   const totalScore = session?.totalScore ?? 0;
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const visualDepth = totalDepth + extraVisualDepth;
+  const displayDepth =
+    isSurfacing && surfacingDepth !== null ? surfacingDepth : visualDepth;
   const currentPrompt =
     session?.status === "active" ? prompts[session.currentRound] : null;
   const isLanding = !session && !isInitialDescending;
@@ -540,6 +584,8 @@ export default function KrillionGame({
       <OceanCanvas
         targetDepth={isSurfaced || isSurfacing ? 0 : visualDepth}
         isLanding={isLanding || isSurfaced}
+        isSurfacing={isSurfacing}
+        speedBurst={speedBurst}
         lowPower={settings.lowPower}
         isTypingStage={isTypingStage}
         lowTimeUrgent={lowTimeUrgent}
@@ -744,7 +790,7 @@ export default function KrillionGame({
                 DEPTH
               </div>
               <div className="text-2xl text-[#4de3ff] leading-none">
-                {visualDepth > 0 ? `${visualDepth.toLocaleString()}m` : "0m"}
+                {displayDepth > 0 ? `${displayDepth.toLocaleString()}m` : "0m"}
               </div>
             </div>
 
@@ -808,9 +854,18 @@ export default function KrillionGame({
             {descendingAnswer ? (
               <div className="h-48" />
             ) : isSurfacing ? (
-              <div className="flex items-center justify-center py-20 pointer-events-none">
-                <div className="bg-[#081120]/95 border-2 border-[#4de3ff] px-8 py-4 text-2xl tracking-[0.25em] text-[#e8f1ff] shadow-[0_0_30px_rgba(77,227,255,0.35)] animate-pulse">
-                  SURFACING... ▲
+              <div className="flex flex-col items-center justify-center py-16 gap-6 pointer-events-none">
+                <div className="text-sm tracking-[0.35em] text-[#9eb4d4] uppercase animate-pulse font-mono">
+                  CHECKING YOUR RESULT...
+                </div>
+                <div className="relative w-16 h-16 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full bg-[#ff5d8f]/20 blur-xl animate-ping" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ASSETS.tiers.krillion}
+                    alt="Pulsing Krill"
+                    className="w-12 h-12 object-contain animate-bounce"
+                  />
                 </div>
               </div>
             ) : pendingReveal ? (
@@ -1006,7 +1061,6 @@ export default function KrillionGame({
                           }
                         }}
                         placeholder="type one answer..."
-                        disabled={submitting}
                         className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
                       />
                       <button
@@ -1039,8 +1093,8 @@ export default function KrillionGame({
 
       {/* Completed Daily Dive Results Screen (only shown after surfacing) */}
       {!isLanding && session && session.status === "completed" && isSurfaced && (
-        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md">
-          <div className="w-full max-w-2xl my-auto">
+        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/60 backdrop-blur-md animate-fade-in">
+          <div className="w-full max-w-2xl my-auto animate-slide-up-fade">
             <ResultsLog
               mode="daily"
               titleLabel={`DAILY DIVE #${dayNumber}`}

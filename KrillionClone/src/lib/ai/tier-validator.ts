@@ -192,15 +192,17 @@ export function getPromptGenerationRules(): string {
 
 3. **Reverse-Cascade Generation (Rarest First)**:
    - **"krillion" (One in a Krillion, 100 pts) [Exactly 2–4 answers]**:
-     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, deep-lore, or cult media valid answers that only 1 in a million trivia players know (e.g. "AUTOMAGIC.exe", "Chenqing", "Zero sword", "Bichen", "The Lazy Gun").
-   - **"deepcut" (75 pts) [12–18 answers]**: Genuinely obscure, hardcore trivia picks.
-   - **"rare" (50 pts) [18–25 answers]**: Uncommon valid answers from recognizable franchises or media.
-   - **"tooclever" (15 pts) [6–10 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky (e.g. "BFG 9000", "Keyblade", "Portal Gun", "Master Sword").
-   - **"schooler" (25 pts) [20–30 answers]**: Solid mid-tier, common/well-known answers.
-   - **"plankton" (10 pts) [8–12 answers]**: Obvious default blurt-outs (e.g. "Lightsaber", "Excalibur", "Mjolnir").
+     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Zero sword").
+   - **"deepcut" (75 pts) [18–24 answers]**:
+     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, characters, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Needler", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "The Red Violin", "Fossa"). MUST have 18–24 answers!
+   - **"rare" (50 pts) [18–24 answers]**:
+     Iconic second-tier recognizable answers from major franchises or works (e.g. "Portal Gun", "Crowbar", "Master Sword", "Energy Sword", "Phaser", "Ray Gun", "Cheetah", "Snow leopard").
+   - **"tooclever" (15 pts) [6–10 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky (e.g. "BFG 9000", "Keyblade", "Excalibur II").
+   - **"schooler" (25 pts) [15–22 answers]**: Solid mid-tier, common/well-known answers (e.g. "Bow and arrow", "Katana", "AK-47", "Glock").
+   - **"plankton" (10 pts) [8–12 answers]**: Obvious default blurt-outs anyone blurts out (e.g. "Lightsaber", "Excalibur", "Mjolnir").
 
 4. **Guaranteed 6 Tiers**:
-   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2, deepcut >= 10, rare >= 15, tooclever >= 5, schooler >= 15, plankton >= 5.
+   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2, deepcut >= 15, rare >= 15, tooclever >= 5, schooler >= 12, plankton >= 5.
 
 5. **Formatting**:
    - "canonical": Title case for proper nouns / titles, sentence case for general items.

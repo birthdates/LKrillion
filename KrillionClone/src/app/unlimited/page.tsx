@@ -69,6 +69,13 @@ export default function UnlimitedPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [extraVisualDepth, setExtraVisualDepth] = useState(0);
+  const [isSurfacing, setIsSurfacing] = useState(false);
+  const [isSurfaced, setIsSurfaced] = useState(false);
+  const [surfacingDepth, setSurfacingDepth] = useState<number | null>(null);
+  const [speedBurst, setSpeedBurst] = useState<{
+    tier: TierId;
+    triggerId: number;
+  } | null>(null);
   const [isIntermissionDescending, setIsIntermissionDescending] =
     useState(false);
   const [isInitialDescending, setIsInitialDescending] = useState(false);
@@ -136,6 +143,9 @@ export default function UnlimitedPage() {
     setPendingConfirmation(null);
     setRejectedGuess(null);
     setExtraVisualDepth(0);
+    setIsSurfaced(false);
+    setIsSurfacing(false);
+    setSurfacingDepth(null);
     setIsIntermissionDescending(false);
     autoSubmittedRoundRef.current = null;
 
@@ -291,6 +301,21 @@ export default function UnlimitedPage() {
           playTierSfx("miss");
           setPendingReveal({ result, isFinal: data.completed });
         } else {
+          // Fast Rare+ Speed-Burst (00:42 Parity)
+          const isFastSubmission =
+            session.roundExpiresAt !== null &&
+            session.roundExpiresAt - Date.now() >=
+              GAME_CONFIG.PROMPT_DURATION_MS - 5000;
+          const isHighTier =
+            data.tier === "rare" ||
+            data.tier === "deepcut" ||
+            data.tier === "krillion";
+
+          if (isFastSubmission && isHighTier) {
+            setSpeedBurst({ tier: data.tier, triggerId: Date.now() });
+            playSfx("fast_burst");
+          }
+
           const label = data.matchedCanonical ?? data.submittedAnswer ?? value;
           setDescendingAnswer({ text: label, tier: data.tier });
           setKrillMotion("descending");
@@ -328,7 +353,12 @@ export default function UnlimitedPage() {
         const dSec = Math.ceil(
           (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
         );
-        setDescentCountdown(dSec);
+        setDescentCountdown((prev) => {
+          if (prev !== dSec && dSec > 0 && dSec <= 3) {
+            playSfx("countdown_ping");
+          }
+          return dSec;
+        });
         setSecondsLeft(GAME_CONFIG.PROMPT_DURATION_SECONDS);
         setTimerProgress(1);
         return;
@@ -340,7 +370,9 @@ export default function UnlimitedPage() {
       );
       const sec = Math.ceil(remainingMs / 1000);
       setSecondsLeft((prev) => {
-        if (sec !== prev && sec <= 5 && sec > 0) playSfx("tick");
+        if (sec !== prev && sec <= 5 && sec > 0) {
+          playSfx("urgent_tick");
+        }
         return sec;
       });
       if (remainingMs <= 0 && autoSubmittedRoundRef.current !== round) {
@@ -365,12 +397,35 @@ export default function UnlimitedPage() {
     setAnswer("");
     setRejectedGuess(null);
     if (pendingReveal.isFinal) {
-      playSfx("surface");
-      playSfx("game_end");
-      setKrillMotion("ascending");
-      setTimeout(() => setKrillMotion("idle"), 1400);
       setPendingReveal(null);
-      setRejectedGuess(null);
+      setIsSurfacing(true);
+      setKrillMotion("ascending");
+      playSfx("surface");
+      playSfx("ascend");
+
+      const startDepth = totalDepth + extraVisualDepth;
+      setSurfacingDepth(startDepth);
+      const surfacingDuration = 3200;
+      const startTime = performance.now();
+      const interval = setInterval(() => {
+        const elapsed = performance.now() - startTime;
+        const progress = Math.min(1, elapsed / surfacingDuration);
+        const curr = Math.round(startDepth * (1 - Math.pow(progress, 1.6)));
+        setSurfacingDepth(curr);
+        if (progress >= 1) {
+          clearInterval(interval);
+          setSurfacingDepth(0);
+        }
+      }, 30);
+
+      setTimeout(() => {
+        clearInterval(interval);
+        setIsSurfacing(false);
+        setIsSurfaced(true);
+        setKrillMotion("idle");
+        setSurfacingDepth(null);
+        playSfx("game_end");
+      }, 3300);
     } else {
       playSfx("descend");
       setKrillMotion("descending");
@@ -395,6 +450,8 @@ export default function UnlimitedPage() {
   const totalScore = session?.totalScore ?? 0;
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const visualDepth = totalDepth + extraVisualDepth;
+  const displayDepth =
+    isSurfacing && surfacingDepth !== null ? surfacingDepth : visualDepth;
   const currentPrompt =
     session?.status === "active" ? prompts[session.currentRound] : null;
   const isTypingStage =
@@ -413,13 +470,17 @@ export default function UnlimitedPage() {
     lastTier === "krillion"
   );
 
-  const isResultsShown = !pendingReveal && session?.status === "completed";
+  const isResultsShown = Boolean(
+    session && session.status === "completed" && isSurfaced && !pendingReveal
+  );
 
   return (
     <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
       <OceanCanvas
-        targetDepth={visualDepth}
-        isLanding={!session && !isInitialDescending}
+        targetDepth={isSurfaced || isSurfacing ? 0 : visualDepth}
+        isLanding={(!session && !isInitialDescending) || isSurfaced}
+        isSurfacing={isSurfacing}
+        speedBurst={speedBurst}
         lowPower={lowPower}
         isTypingStage={isTypingStage}
         lowTimeUrgent={lowTimeUrgent}
@@ -461,7 +522,7 @@ export default function UnlimitedPage() {
         <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
           <div className="text-xs text-[#7d93b8]">DEPTH / SCORE</div>
           <div className="text-xl text-[#4de3ff] leading-none">
-            {visualDepth > 0 ? `-${visualDepth.toLocaleString()}m` : "0m"} ·{" "}
+            {displayDepth > 0 ? `-${displayDepth.toLocaleString()}m` : "0m"} ·{" "}
             <span className="text-[#ff5d8f]">{totalScore}</span>
           </div>
         </div>
@@ -521,6 +582,24 @@ export default function UnlimitedPage() {
           <div className="flex items-center justify-center py-20 pointer-events-none">
             <div className="bg-[#081120]/90 border border-[#4de3ff]/60 px-8 py-3 text-xl tracking-[0.25em] text-[#4de3ff] shadow-[0_0_24px_rgba(77,227,255,0.25)] animate-pulse">
               DESCENDING 50m... ▼
+            </div>
+          </div>
+        )}
+
+        {isSurfacing && (
+          <div className="flex flex-col items-center justify-center py-20 pointer-events-none animate-fade-in">
+            <div className="relative flex flex-col items-center">
+              <div className="w-24 h-24 rounded-full flex items-center justify-center relative mb-4">
+                <div className="absolute inset-0 rounded-full bg-[#ff5d8f]/20 animate-ping" />
+                <img
+                  src={ASSETS.tiers.krillion}
+                  alt="Checking"
+                  className="w-16 h-16 object-contain animate-pulse filter drop-shadow-[0_0_20px_#ff5d8f]"
+                />
+              </div>
+              <div className="bg-[#081120]/95 border-2 border-[#ff5d8f] px-8 py-3 text-2xl tracking-[0.25em] text-[#ff5d8f] shadow-[0_0_30px_rgba(255,93,143,0.35)] animate-pulse">
+                CHECKING YOUR RESULT...
+              </div>
             </div>
           </div>
         )}
@@ -739,7 +818,6 @@ export default function UnlimitedPage() {
                             }
                           }}
                           placeholder="type one answer..."
-                          disabled={submitting}
                           className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
                         />
                         <button
@@ -765,9 +843,9 @@ export default function UnlimitedPage() {
       </section>
 
       {/* Unlimited Results Modal Overlay */}
-      {isResultsShown && (
-        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md">
-          <div className="w-full max-w-2xl my-auto">
+      {isResultsShown && session && (
+        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md animate-fade-in">
+          <div className="w-full max-w-2xl my-auto animate-slide-up-fade">
             <ResultsLog
               mode="unlimited"
               titleLabel="UNLIMITED ∞"

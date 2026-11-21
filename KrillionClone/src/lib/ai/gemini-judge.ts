@@ -39,8 +39,8 @@ Player answers may be common colloquial abbreviations, acronyms, or initialisms 
 If valid, return its clean canonical display name and assign an obscurity tier.
 Note: The pre-seeded database bank already holds the top 60–80 common and notable answers. An unlisted valid entry is by definition niche:
 - "krillion": Trench-floor gem! Ultra-obscure, niche cult media, forgotten indie work, or deep cult lore (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", an obscure weapon from an anime/light novel/MUD).
-- "deepcut": Hardcore trivia or deep-lore entry from a recognizable franchise (e.g. a specific named weapon in the Tolkien or Star Wars extended universe, or a cult film like Krull).
-- "rare": Uncommon valid entry from recognizable mainstream works.
+- "deepcut": Hardcore trivia pick, cult favorite, or franchise-specific named item/character/location that fans know but casuals don't (e.g. "Wunderwaffe", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Needler", "Blade of Olympus", "Binturong", "The Red Violin"). Unlisted specific franchise/lore answers MUST be assigned "deepcut"!
+- "rare": Secondary recognizable mainstream entries.
 - "tooclever": The false-obscurity trap (famous trivia pun, meme, or cliché technicality like BFG 9000 or Djibouti).
 - "schooler": Solid mid-tier answer if somehow missing from the pre-seeded bank.
 - "plankton": Top obvious answer anyone blurts out if somehow missing from the pre-seeded bank.
@@ -57,7 +57,7 @@ Return ONLY JSON: {"valid": boolean, "canonical": string, "tier": "plankton"|"to
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(800),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [
@@ -94,7 +94,7 @@ Return ONLY JSON: {"valid": boolean, "canonical": string, "tier": "plankton"|"to
 
     const tier = ALLOWED_FALLBACK_TIERS.has(String(parsed.tier))
       ? (parsed.tier as JudgeResult["tier"])
-      : "rare";
+      : "deepcut";
 
     return {
       valid: true,

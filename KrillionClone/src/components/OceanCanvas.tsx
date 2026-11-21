@@ -35,6 +35,22 @@ interface OceanCanvasProps {
   hasKrillion?: boolean;
   /** True when background should be blurred (e.g. results screen) */
   blurred?: boolean;
+  /** True when surfacing from dive to sea level */
+  isSurfacing?: boolean;
+  /** Fast Rare+ submission speed-burst explosion (video @ 00:42 parity) */
+  speedBurst?: { tier: TierId; triggerId: number } | null;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  alpha: number;
+  life: number;
+  maxLife: number;
 }
 
 interface Bubble {
@@ -183,6 +199,8 @@ export default function OceanCanvas({
   krillMotion = "idle",
   hasKrillion = false,
   blurred = false,
+  isSurfacing = false,
+  speedBurst = null,
 }: OceanCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetDepthRef = useRef(targetDepth);
@@ -191,6 +209,8 @@ export default function OceanCanvas({
   const pingFlashMapRef = useRef<Map<number, number>>(new Map());
   const isTypingRef = useRef(isTypingStage);
   const isLandingRef = useRef(isLanding);
+  const isSurfacingRef = useRef(isSurfacing);
+  const speedBurstRef = useRef(speedBurst);
   const lowPowerRef = useRef(lowPower);
   const lastTierRef = useRef<TierId | null>(lastTier);
   const descendingAnswerRef = useRef<DescendingAnswerVisual | null>(
@@ -200,6 +220,57 @@ export default function OceanCanvas({
   const roundStartDepthRef = useRef(roundStartDepth);
   const krillMotionRef = useRef(krillMotion);
   const hasKrillionRef = useRef(Boolean(hasKrillion));
+  const burstParticlesRef = useRef<BurstParticle[]>([]);
+  const shakeTimerRef = useRef(0);
+  const lastTriggeredBurstIdRef = useRef(0);
+  const hasPlayedSurfaceSplashRef = useRef(false);
+
+  useEffect(() => {
+    isSurfacingRef.current = isSurfacing;
+    if (!isSurfacing) {
+      hasPlayedSurfaceSplashRef.current = false;
+    }
+  }, [isSurfacing]);
+
+  useEffect(() => {
+    speedBurstRef.current = speedBurst;
+    if (speedBurst && speedBurst.triggerId !== lastTriggeredBurstIdRef.current) {
+      lastTriggeredBurstIdRef.current = speedBurst.triggerId;
+      shakeTimerRef.current = 0.32;
+
+      const colors =
+        speedBurst.tier === "krillion"
+          ? ["#ffd700", "#4de3ff", "#ffffff", "#ffbe0b"]
+          : speedBurst.tier === "deepcut"
+          ? ["#c084fc", "#e879f9", "#ffffff", "#818cf8"]
+          : ["#ff5d8f", "#4de3ff", "#ffffff", "#ff85a1"];
+
+      const canvas = canvasRef.current;
+      const w = canvas ? canvas.width : 800;
+      const h = canvas ? canvas.height : 600;
+      const originX = w / 2;
+      const originY = h * 0.44;
+
+      const newParticles: BurstParticle[] = [];
+      for (let i = 0; i < 45; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 8.5;
+        const life = 0.6 + Math.random() * 0.5;
+        newParticles.push({
+          x: originX + (Math.random() - 0.5) * 40,
+          y: originY + (Math.random() - 0.5) * 20,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 2 + Math.random() * 3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          life,
+          maxLife: life,
+        });
+      }
+      burstParticlesRef.current = newParticles;
+    }
+  }, [speedBurst]);
 
   useEffect(() => {
     if (
@@ -764,18 +835,24 @@ export default function OceanCanvas({
       ctx.fillRect(0, 0, width, height);
 
       const pxPerMeter = 2.6;
-      // Target surface level: eye-level horizon (52%) when surfaced/landing, fully submerged (-160px) during dives
-      const targetSurfaceY = isLandingRef.current
+      // Target surface level: eye-level horizon (52%) when surfaced/landing/ascending near 0m, submerged (-160px) during dives
+      const isSurfacingNearTop = isSurfacingRef.current && currDepth <= 450;
+      const targetSurfaceY = (isLandingRef.current || isSurfacingNearTop)
         ? height * 0.52
         : -160 - currDepth * pxPerMeter;
 
       const surfaceDiff = targetSurfaceY - currentSurfaceY;
       if (Math.abs(surfaceDiff) > 0.5) {
-        // Fast physics spring plunge when diving underwater; gentle upward float when surfacing
-        const surfaceSpeed = surfaceDiff < 0 ? 4.8 : 3.2;
+        // Fast physics spring plunge when diving underwater; smooth upward float when surfacing
+        const surfaceSpeed = isSurfacingRef.current ? 4.4 : surfaceDiff < 0 ? 4.8 : 3.2;
         currentSurfaceY += surfaceDiff * Math.min(1, dt * surfaceSpeed);
       } else {
         currentSurfaceY = targetSurfaceY;
+      }
+
+      if (isSurfacingRef.current && currDepth <= 15 && !hasPlayedSurfaceSplashRef.current) {
+        hasPlayedSurfaceSplashRef.current = true;
+        playSfx("air_break_splash");
       }
 
       const surfaceVelocity =
@@ -783,6 +860,17 @@ export default function OceanCanvas({
       prevSurfaceY = currentSurfaceY;
       const surfaceY = currentSurfaceY;
       const isPlungingUnderwater = surfaceDiff < -15 && currentSurfaceY > -140;
+
+      // Screen shake translation for fast Rare+ speed burst
+      ctx.save();
+      if (shakeTimerRef.current > 0) {
+        shakeTimerRef.current -= dt;
+        const shakeAmp = Math.min(1, shakeTimerRef.current / 0.32) * 4.5;
+        ctx.translate(
+          (Math.random() - 0.5) * shakeAmp,
+          (Math.random() - 0.5) * shakeAmp
+        );
+      }
 
       // Distinct wave equations for each weather condition
       let waveYAt: (x: number) => number;
@@ -1844,6 +1932,36 @@ export default function OceanCanvas({
 
         ctx.fillText("YOU", rulerX - 28, youY);
       }
+
+      // Render fast Rare+ speed burst pixel particles
+      const burstList = burstParticlesRef.current;
+      if (burstList.length > 0) {
+        ctx.save();
+        for (let i = burstList.length - 1; i >= 0; i--) {
+          const p = burstList[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            burstList.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt * 60;
+          p.y += p.vy * dt * 60;
+          p.vy += 0.22; // gravity
+          p.vx *= 0.96; // air drag
+          const progress = p.life / p.maxLife;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, progress * 1.3));
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // Restore screen shake coordinate space
+      ctx.restore();
 
       animId = requestAnimationFrame(render);
     };

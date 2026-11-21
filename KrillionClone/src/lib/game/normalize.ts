@@ -288,44 +288,15 @@ export function shouldConfirmCorrection(
   const userNorm = normalizeAnswer(rawAnswer);
   const canonicalNorm = normalizeAnswer(formattedCanonical);
 
-  const userWords = userNorm.split(/\s+/).filter(Boolean);
-  const canonicalWords = canonicalNorm.split(/\s+/).filter(Boolean);
-
-  // 1. Single-word answers
-  if (userWords.length <= 1 && canonicalWords.length <= 1) {
-    // 1a. Exact spelling match regardless of casing -> accept immediately
-    if (userNorm === canonicalNorm) {
-      return false;
-    }
-
-    // 1b. Minor typo on a single word (e.g. "Kaoala" -> "Koala", "bas" -> "Bass") -> accept immediately
-    const maxDist = canonicalNorm.length >= 8 ? 2 : 1;
-    const dist = damerauLevenshtein(userNorm, canonicalNorm);
-    if (dist <= maxDist) {
-      return false;
-    }
-
-    // 1c. Major replacement or acronym on single words (e.g. "dp" -> "Deadpool") -> confirm
-    return true;
+  // If normalized strings match exactly (ignoring casing, diacritics, and leading "the/a/an"),
+  // the player typed the exact word - accept immediately with zero confirmation needed.
+  if (userNorm === canonicalNorm && !wasFuzzy) {
+    return false;
   }
 
-  // 2. Word count mismatch (e.g. "home lander" -> "Homelander", "gta5" -> "Grand Theft Auto V")
-  if (userWords.length !== canonicalWords.length) {
-    return true;
-  }
-
-  // 3. Multi-word exact spelling match
-  if (userNorm === canonicalNorm) {
-    // If it has no proper capitalization requirement (e.g. "sordid snapper" -> "Sordid snapper"), accept immediately
-    if (!hasProperCapitalizationRequirement(formattedCanonical)) {
-      return false;
-    }
-    // If it has proper nouns/names (e.g. "Northern pike", "Atlantic salmon", "Home Lander", "New York"),
-    // confirm if proper capitalization was omitted.
-    return rawAnswer.trim() !== formattedCanonical.trim();
-  }
-
-  // 4. Multi-word typo, alias, or fuzzy match
+  // Any divergence between what the user typed and the canonical answer
+  // (misspelling/typo like "Wanderwaffle" -> "Wunderwaffe", alias replacement,
+  // fuzzy match, or acronym) MUST prompt for confirmation so the user can verify or edit!
   return true;
 }
 

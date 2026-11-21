@@ -144,6 +144,16 @@ export async function syncSessionState(playerId: string, date: string) {
   return { session, results };
 }
 
+const promptAnswerCache = new Map<string, (typeof promptAnswers.$inferSelect)[]>();
+
+export function clearPromptAnswerCache(promptId?: string) {
+  if (promptId) {
+    promptAnswerCache.delete(promptId);
+  } else {
+    promptAnswerCache.clear();
+  }
+}
+
 export async function matchPromptAnswer(
   promptId: string,
   rawAnswer: string,
@@ -169,11 +179,15 @@ export async function matchPromptAnswer(
     }
   }
 
-  // 1. Pre-seeded PostgreSQL answer bank
-  const candidates = await db
-    .select()
-    .from(promptAnswers)
-    .where(eq(promptAnswers.promptId, promptId));
+  // 1. In-memory / Pre-seeded PostgreSQL answer bank (Instant < 0.1ms)
+  let candidates = promptAnswerCache.get(promptId);
+  if (!candidates) {
+    candidates = await db
+      .select()
+      .from(promptAnswers)
+      .where(eq(promptAnswers.promptId, promptId));
+    promptAnswerCache.set(promptId, candidates);
+  }
 
   const localMatch = findBestAnswerMatch(rawAnswer, candidates);
   if (localMatch) {
@@ -185,22 +199,26 @@ export async function matchPromptAnswer(
     };
   }
 
-  // 2. Live Gemini fallback judge + PostgreSQL cache
-  if (promptText) {
+  // 2. Fast live Gemini fallback judge with strict 800ms cap (for deep unlisted gems)
+  if (promptText && norm.length >= 3) {
     const judged = await judgeAnswerWithGemini(promptText, rawAnswer);
     if (judged) {
       const score = TIERS[judged.tier].score;
       const canonNorm = normalizeAnswer(judged.canonical);
       const aliases = canonNorm !== norm ? [rawAnswer.trim()] : [];
 
-      await db.insert(promptAnswers).values({
+      const inserted = await db.insert(promptAnswers).values({
         promptId,
         canonical: judged.canonical,
         normalized: canonNorm || norm,
         aliasesJson: JSON.stringify(aliases),
         tier: judged.tier,
         score,
-      });
+      }).returning();
+
+      if (inserted[0]) {
+        candidates.push(inserted[0]);
+      }
 
       return {
         tier: judged.tier,
