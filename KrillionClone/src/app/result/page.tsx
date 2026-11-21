@@ -5,8 +5,8 @@ import { Suspense, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import OceanCanvas from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
-import { GAME_CONFIG } from "@/lib/constants";
-import { decodeResultToken } from "@/lib/result-codec";
+import { GAME_CONFIG } from "@/lib/game/constants";
+import { decodeResultToken } from "@/lib/game/result-codec";
 
 function ResultViewInner() {
   const searchParams = useSearchParams();
@@ -28,7 +28,7 @@ function ResultViewInner() {
         </p>
         <Link
           href="/"
-          className="px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47]"
+          className="px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] transition-colors"
         >
           GO TO DAILY DIVE →
         </Link>
@@ -75,6 +75,7 @@ function ResultViewInner() {
         lowPower={false}
         isTypingStage={false}
         lowTimeUrgent={false}
+        hasKrillion={Boolean(results?.some((r) => r.tier === "krillion"))}
       />
       <div className="crt-scanlines fixed inset-0 z-40" />
 
@@ -82,6 +83,7 @@ function ResultViewInner() {
         <ResultsLog
           mode={payload.mode}
           titleLabel={payload.titleLabel}
+          displayName={payload.displayName}
           diveDate={payload.diveDate}
           totalScore={payload.totalScore}
           results={results}

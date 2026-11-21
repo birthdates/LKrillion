@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import PixelGoogleIcon from "./PixelGoogleIcon";
 
 export interface LKrillionSettings {
   lowPower: boolean;
@@ -159,16 +160,25 @@ export default function SettingsModal({
         </div>
 
         <div className="mt-7 pt-4 border-t border-dashed border-[#2a3b59] flex flex-col gap-3">
-          <p className="text-xs tracking-[0.2em] text-[#7d93b8]">
+          <Link
+            href="/leaderboards"
+            onClick={onClose}
+            className="block w-full py-2.5 bg-[#081120] border border-[#2a3b59] hover:border-[#4de3ff] text-center text-base tracking-[0.2em] text-[#4de3ff]"
+          >
+            LEADERBOARDS →
+          </Link>
+
+          <p className="text-xs tracking-[0.2em] text-[#7d93b8] pt-1">
             ACCOUNT &amp; PURCHASES
           </p>
 
           {!isLoggedIn ? (
             <a
               href="/api/auth/google"
-              className="block w-full py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:bg-[#1b2c47] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
+              className="group w-full py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] hover:bg-[#1b2c47] text-center text-lg tracking-[0.2em] text-[#e8f1ff] inline-flex items-center justify-center gap-2.5 transition-colors"
             >
-              LOGIN WITH GOOGLE →
+              <PixelGoogleIcon size={18} color="currentColor" className="text-[#4de3ff] group-hover:text-[#ff5d8f] transition-colors" />
+              <span>LOGIN WITH GOOGLE →</span>
             </a>
           ) : (
             <>

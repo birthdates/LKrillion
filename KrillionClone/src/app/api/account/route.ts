@@ -12,11 +12,23 @@ import {
 import {
   AUTH_COOKIE_NAME,
   getAuthenticatedUser,
-} from "@/lib/auth";
-import { getGuestCookiePlayerId } from "@/lib/player";
-import { GAME_CONFIG } from "@/lib/constants";
+} from "@/lib/auth/auth";
+import { getGuestCookiePlayerId } from "@/lib/auth/player";
+import { GAME_CONFIG } from "@/lib/game/constants";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit("account_read", ip, {
+    limit: 60,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
   const authUser = await getAuthenticatedUser();
   const guestId = await getGuestCookiePlayerId();
   const playerId = authUser?.userId ?? guestId;
@@ -28,7 +40,6 @@ export async function GET() {
         .where(eq(diveSessions.playerId, playerId))
         .orderBy(desc(diveSessions.date))
         .limit(25)
-        .all()
     : [];
 
   const unlimitedRuns = playerId
@@ -38,21 +49,20 @@ export async function GET() {
         .where(eq(unlimitedSessions.playerId, playerId))
         .orderBy(desc(unlimitedSessions.startedAt))
         .limit(25)
-        .all()
     : [];
 
-  const historyCountRow = playerId
+  const historyCountRows = playerId
     ? await db
         .select({ total: count() })
         .from(userUnlimitedHistory)
         .where(eq(userUnlimitedHistory.playerId, playerId))
-        .get()
-    : { total: 0 };
+    : [];
+  const historyCountRow = historyCountRows[0] ?? { total: 0 };
 
-  const poolRow = await db
+  const poolRows = await db
     .select({ total: count() })
-    .from(unlimitedGames)
-    .get();
+    .from(unlimitedGames);
+  const poolRow = poolRows[0] ?? { total: 0 };
 
   const completedDaily = dailyRuns.filter((r) => r.status === "completed");
   const completedUnlimited = unlimitedRuns.filter(
@@ -81,6 +91,47 @@ export async function GET() {
       )
     : 0;
 
+  let userRecord: {
+    displayName: string | null;
+    displayNameUpdatedAt: number | null;
+  } | null = null;
+
+  if (authUser) {
+    const userRows = await db
+      .select({
+        displayName: users.displayName,
+        displayNameUpdatedAt: users.displayNameUpdatedAt,
+      })
+      .from(users)
+      .where(eq(users.id, authUser.userId))
+      .limit(1);
+    userRecord = userRows[0] ?? null;
+  }
+
+  const now = Date.now();
+  const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+  const lastUpdated = userRecord?.displayNameUpdatedAt ?? null;
+  const isCooldown = Boolean(lastUpdated && now - lastUpdated < COOLDOWN_MS);
+  const remainingDays = isCooldown && lastUpdated
+    ? Math.ceil((COOLDOWN_MS - (now - lastUpdated)) / (24 * 60 * 60 * 1000))
+    : 0;
+  const nextAllowedDate = isCooldown && lastUpdated
+    ? new Date(lastUpdated + COOLDOWN_MS).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  const savedArchiveRows = authUser
+    ? await db
+        .select()
+        .from(archivedGames)
+        .where(eq(archivedGames.userId, authUser.userId))
+        .orderBy(desc(archivedGames.savedAt))
+        .limit(100)
+    : [];
+
   return NextResponse.json({
     googleConfigured: Boolean(
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -90,6 +141,11 @@ export async function GET() {
           id: authUser.userId,
           email: authUser.email,
           name: authUser.name,
+          displayName: userRecord?.displayName ?? null,
+          displayNameUpdatedAt: lastUpdated,
+          displayNameCanChange: !isCooldown,
+          displayNameRemainingDays: remainingDays,
+          displayNameNextChangeDate: nextAllowedDate,
           avatarUrl: authUser.avatarUrl,
           createdAt: authUser.createdAt,
         }
@@ -124,30 +180,30 @@ export async function GET() {
         startedAt: r.startedAt,
       })),
     },
-    savedArchive: authUser
-      ? (
-          await db
-            .select()
-            .from(archivedGames)
-            .where(eq(archivedGames.userId, authUser.userId))
-            .orderBy(desc(archivedGames.savedAt))
-            .limit(100)
-            .all()
-        ).map((g) => ({
-          id: g.id,
-          mode: g.mode,
-          titleLabel: g.titleLabel,
-          diveDate: g.diveDate,
-          totalScore: g.totalScore,
-          depth: g.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
-          payload: JSON.parse(g.payloadJson),
-          savedAt: g.savedAt,
-        }))
-      : [],
+    savedArchive: savedArchiveRows.map((g) => ({
+      id: g.id,
+      mode: g.mode,
+      titleLabel: g.titleLabel,
+      diveDate: g.diveDate,
+      totalScore: g.totalScore,
+      depth: g.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+      payload: JSON.parse(g.payloadJson),
+      savedAt: g.savedAt,
+    })),
   });
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit("account_delete", ip, {
+    limit: 5,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
   const authUser = await getAuthenticatedUser();
   const guestId = await getGuestCookiePlayerId();
 

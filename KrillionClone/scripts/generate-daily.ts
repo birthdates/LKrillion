@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../src/lib/db";
 import { dailyDives, promptAnswers, prompts } from "../src/lib/db/schema";
-import { TIERS, TierId } from "../src/lib/constants";
-import { normalizeAnswer } from "../src/lib/normalize";
+import { TIERS, TierId } from "../src/lib/game/constants";
+import { normalizeAnswer } from "../src/lib/game/normalize";
 
 interface GeneratedAnswer {
   canonical: string;
@@ -23,10 +23,6 @@ interface GeneratedDive {
   date: string;
   dayNumber: number;
   prompts: GeneratedPrompt[];
-}
-
-interface DiveFile {
-  dives: GeneratedDive[];
 }
 
 function loadEnvLocal() {
@@ -133,7 +129,7 @@ Rules:
       continue;
     }
 
-    const parsed = JSON.parse(rawText) as DiveFile;
+    const parsed = JSON.parse(rawText) as { dives: GeneratedDive[] };
     if (!Array.isArray(parsed.dives) || parsed.dives.length === 0) {
       lastError = new Error(`${model} JSON missing dives array`);
       continue;
@@ -158,15 +154,12 @@ async function main() {
   const daysArg = process.argv.find((a) => a.startsWith("--days="));
   const daysCount = Math.min(7, Math.max(1, Number(daysArg?.split("=")[1] ?? 1)));
 
-  const divesPath = path.join(process.cwd(), "data", "dives.json");
-  const existingFile: DiveFile = fs.existsSync(divesPath)
-    ? (JSON.parse(fs.readFileSync(divesPath, "utf-8")) as DiveFile)
-    : { dives: [] };
-
-  const sorted = [...existingFile.dives].sort((a, b) =>
-    a.date.localeCompare(b.date)
-  );
-  const lastDive = sorted[sorted.length - 1];
+  const latestDives = await db
+    .select()
+    .from(dailyDives)
+    .orderBy(desc(dailyDives.date))
+    .limit(1);
+  const lastDive = latestDives[0];
   const startDate = lastDive
     ? addDays(lastDive.date, 1)
     : new Date().toISOString().slice(0, 10);
@@ -181,18 +174,6 @@ async function main() {
     startDate,
     startDayNumber,
     daysCount
-  );
-
-  const mergedMap = new Map<string, GeneratedDive>();
-  for (const d of existingFile.dives) mergedMap.set(d.date, d);
-  for (const d of generated) mergedMap.set(d.date, d);
-
-  const mergedDives = Array.from(mergedMap.values()).sort((a, b) =>
-    a.date.localeCompare(b.date)
-  );
-  fs.writeFileSync(
-    divesPath,
-    JSON.stringify({ dives: mergedDives }, null, 2) + "\n"
   );
 
   const now = Date.now();

@@ -1,8 +1,9 @@
 import { and, desc, eq, gte, like, lte } from "drizzle-orm";
-import { db } from "./db";
-import { refMovies, refPlaces, refWikidata } from "./db/schema";
-import { TIERS, TierId } from "./constants";
-import { damerauLevenshtein, normalizeAnswer } from "./normalize";
+import { db } from "../db";
+import { refMovies, refPlaces, refWikidata } from "../db/schema";
+import { TIERS, TierId } from "../game/constants";
+import { damerauLevenshtein, normalizeAnswer } from "../game/normalize";
+import { getOrSet } from "../cache/cache";
 
 export interface DatasetMatchResult {
   tier: Exclude<TierId, "miss">;
@@ -87,8 +88,7 @@ async function queryDatasetLabels(
       .select()
       .from(refMovies)
       .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(refMovies.numVotes))
-      .all();
+      .orderBy(desc(refMovies.numVotes));
 
     if (params.containsLetter) {
       const ch = String(params.containsLetter).toLowerCase();
@@ -109,8 +109,7 @@ async function queryDatasetLabels(
       .select()
       .from(refPlaces)
       .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(refPlaces.population))
-      .all();
+      .orderBy(desc(refPlaces.population));
 
     if (params.containsLetter) {
       const ch = String(params.containsLetter).toLowerCase();
@@ -135,8 +134,7 @@ async function queryDatasetLabels(
       .select()
       .from(refWikidata)
       .where(eq(refWikidata.category, category))
-      .orderBy(desc(refWikidata.sitelinks))
-      .all();
+      .orderBy(desc(refWikidata.sitelinks));
 
     if (params.containsLetter) {
       const ch = String(params.containsLetter).toLowerCase();
@@ -200,49 +198,53 @@ export async function getDatasetRevealExamples(
     };
   }
 
-  const rows = await queryDatasetLabels(templateKey, paramsJson);
-  if (rows.length === 0) {
+  const cacheKey = `reveal:dataset:${templateKey}:${paramsJson ?? ""}`;
+
+  return getOrSet(cacheKey, 86400, async () => {
+    const rows = await queryDatasetLabels(templateKey, paramsJson);
+    if (rows.length === 0) {
+      return {
+        krillionGems: [],
+        deepCuts: [],
+        rare: [],
+        schooler: [],
+        plankton: [],
+      };
+    }
+
+    const n = rows.length;
+    const planktonEnd = Math.max(1, Math.floor(n * 0.02));
+    const schoolerStart = Math.min(n - 1, Math.floor(n * 0.06));
+    const rareStart = Math.min(n - 1, Math.floor(n * 0.25));
+    const deepCutStart = Math.min(n - 1, Math.floor(n * 0.65));
+    const krillionStart = Math.min(n - 1, Math.floor(n * 0.95));
+
     return {
-      krillionGems: [],
-      deepCuts: [],
-      rare: [],
-      schooler: [],
-      plankton: [],
+      krillionGems: rows.slice(krillionStart, krillionStart + 1).map((r) => ({
+        canonical: r.canonical,
+        tier: "krillion",
+        score: 100,
+      })),
+      deepCuts: rows.slice(deepCutStart, deepCutStart + 5).map((r) => ({
+        canonical: r.canonical,
+        tier: "deepcut",
+        score: 85,
+      })),
+      rare: rows.slice(rareStart, rareStart + 5).map((r) => ({
+        canonical: r.canonical,
+        tier: "rare",
+        score: 60,
+      })),
+      schooler: rows.slice(schoolerStart, schoolerStart + 5).map((r) => ({
+        canonical: r.canonical,
+        tier: "schooler",
+        score: 30,
+      })),
+      plankton: rows.slice(0, Math.min(5, planktonEnd)).map((r) => ({
+        canonical: r.canonical,
+        tier: "plankton",
+        score: 10,
+      })),
     };
-  }
-
-  const n = rows.length;
-  const planktonEnd = Math.max(1, Math.floor(n * 0.02));
-  const schoolerStart = Math.min(n - 1, Math.floor(n * 0.06));
-  const rareStart = Math.min(n - 1, Math.floor(n * 0.25));
-  const deepCutStart = Math.min(n - 1, Math.floor(n * 0.65));
-  const krillionStart = Math.min(n - 1, Math.floor(n * 0.95));
-
-  return {
-    krillionGems: rows.slice(krillionStart, krillionStart + 1).map((r) => ({
-      canonical: r.canonical,
-      tier: "krillion",
-      score: 100,
-    })),
-    deepCuts: rows.slice(deepCutStart, deepCutStart + 5).map((r) => ({
-      canonical: r.canonical,
-      tier: "deepcut",
-      score: 85,
-    })),
-    rare: rows.slice(rareStart, rareStart + 5).map((r) => ({
-      canonical: r.canonical,
-      tier: "rare",
-      score: 60,
-    })),
-    schooler: rows.slice(schoolerStart, schoolerStart + 5).map((r) => ({
-      canonical: r.canonical,
-      tier: "schooler",
-      score: 30,
-    })),
-    plankton: rows.slice(0, Math.min(5, planktonEnd)).map((r) => ({
-      canonical: r.canonical,
-      tier: "plankton",
-      score: 10,
-    })),
-  };
+  });
 }

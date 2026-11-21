@@ -22,6 +22,7 @@ export interface PackedResultPayload {
   v: 1;
   mode: "daily" | "unlimited";
   titleLabel: string;
+  displayName?: string | null;
   diveDate?: string | null;
   totalScore: number;
   rounds: PackedRound[];

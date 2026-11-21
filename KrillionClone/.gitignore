@@ -6,3 +6,10 @@ out/
 *.db-shm
 .env
 .env.local
+.env.*.local
+*.tsbuildinfo
+.redis-data/
+dump.rdb
+.DS_Store
+data/
+*.log

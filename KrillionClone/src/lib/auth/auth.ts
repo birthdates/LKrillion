@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
-import { db } from "./db";
+import { db } from "../db";
 import {
   authSessions,
   diveSessions,
   unlimitedSessions,
   userUnlimitedHistory,
   users,
-} from "./db/schema";
+} from "../db/schema";
 
 export const AUTH_COOKIE_NAME = "lkrillion_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
@@ -56,7 +56,7 @@ export async function getAuthenticatedUser() {
   if (!sessionId) return null;
 
   const now = Date.now();
-  const row = await db
+  const rows = await db
     .select({
       sessionId: authSessions.sessionId,
       userId: users.id,
@@ -73,9 +73,9 @@ export async function getAuthenticatedUser() {
         gt(authSessions.expiresAt, now)
       )
     )
-    .get();
+    .limit(1);
 
-  return row ?? null;
+  return rows[0] ?? null;
 }
 
 /**
@@ -91,11 +91,13 @@ export async function createSingleSessionForEmail(profile: {
   const now = Date.now();
   const email = profile.email.toLowerCase().trim();
 
-  let user = await db
+  const existingUsers = await db
     .select()
     .from(users)
     .where(eq(users.email, email))
-    .get();
+    .limit(1);
+
+  let user = existingUsers[0];
 
   if (!user) {
     const id = crypto.randomUUID();
@@ -106,7 +108,8 @@ export async function createSingleSessionForEmail(profile: {
       avatarUrl: profile.avatarUrl ?? null,
       createdAt: now,
     });
-    user = await db.select().from(users).where(eq(users.id, id)).get();
+    const created = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    user = created[0];
   } else {
     await db
       .update(users)
@@ -147,8 +150,7 @@ export async function migrateGuestDataToUser(
   const guestDives = await db
     .select()
     .from(diveSessions)
-    .where(eq(diveSessions.playerId, guestPlayerId))
-    .all();
+    .where(eq(diveSessions.playerId, guestPlayerId));
 
   for (const gd of guestDives) {
     const conflict = await db
@@ -160,9 +162,9 @@ export async function migrateGuestDataToUser(
           eq(diveSessions.date, gd.date)
         )
       )
-      .get();
+      .limit(1);
 
-    if (!conflict) {
+    if (conflict.length === 0) {
       await db
         .update(diveSessions)
         .set({ playerId: userId })
@@ -180,8 +182,7 @@ export async function migrateGuestDataToUser(
   const guestHist = await db
     .select()
     .from(userUnlimitedHistory)
-    .where(eq(userUnlimitedHistory.playerId, guestPlayerId))
-    .all();
+    .where(eq(userUnlimitedHistory.playerId, guestPlayerId));
 
   for (const gh of guestHist) {
     await db

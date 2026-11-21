@@ -7,11 +7,13 @@ import {
   unlimitedResults,
   unlimitedSessions,
 } from "@/lib/db/schema";
-import { GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
-import { getPlayerId } from "@/lib/player";
-import { findBestAnswerMatch, normalizeAnswer } from "@/lib/normalize";
-import { matchDatasetPrompt } from "@/lib/dataset-matcher";
-import { judgeAnswerWithGemini } from "@/lib/gemini-judge";
+import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
+import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { findBestAnswerMatch, normalizeAnswer } from "@/lib/game/normalize";
+import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
+import { judgeAnswerWithGemini } from "@/lib/ai/gemini-judge";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 async function matchUnlimitedAnswer(
   promptId: string,
@@ -40,8 +42,7 @@ async function matchUnlimitedAnswer(
   const candidates = await db
     .select()
     .from(unlimitedAnswers)
-    .where(eq(unlimitedAnswers.promptId, promptId))
-    .all();
+    .where(eq(unlimitedAnswers.promptId, promptId));
 
   const localMatch = findBestAnswerMatch(rawAnswer, candidates);
   if (localMatch) {
@@ -80,12 +81,24 @@ async function matchUnlimitedAnswer(
 }
 
 export async function POST(req: Request) {
-  const playerId = await getPlayerId();
-  if (!playerId) {
+  const ip = getClientIp(req);
+  const authUser = await getAuthenticatedUser();
+  if (!authUser) {
     return NextResponse.json(
-      { error: "Missing player session." },
+      { error: "Sign in with Google to play Unlimited Mode." },
       { status: 401 }
     );
+  }
+  const playerId = authUser.userId;
+
+  // Rate limit: 15 checks per minute per user (3x auto-jail)
+  const rl = await checkRateLimit("unlimited_check_answer", `${ip}:${playerId}`, {
+    limit: 15,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
   }
 
   const body = (await req.json()) as {
@@ -102,7 +115,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const session = await db
+  const sessionRows = await db
     .select()
     .from(unlimitedSessions)
     .where(
@@ -111,7 +124,9 @@ export async function POST(req: Request) {
         eq(unlimitedSessions.playerId, playerId)
       )
     )
-    .get();
+    .limit(1);
+
+  const session = sessionRows[0];
 
   if (!session || session.status !== "active") {
     return NextResponse.json(
@@ -124,8 +139,7 @@ export async function POST(req: Request) {
     .select()
     .from(unlimitedPrompts)
     .where(eq(unlimitedPrompts.gameId, session.gameId))
-    .orderBy(asc(unlimitedPrompts.roundIndex))
-    .all();
+    .orderBy(asc(unlimitedPrompts.roundIndex));
 
   const currentPrompt = gamePrompts[session.currentRound];
   if (!currentPrompt || currentPrompt.id !== body.promptId) {
@@ -136,6 +150,15 @@ export async function POST(req: Request) {
   }
 
   const now = Date.now();
+
+  // Sub-second bot protection: physically impossible human typist check
+  if (session.roundStartedAt && now - session.roundStartedAt < 300 && body.answer?.trim()) {
+    return NextResponse.json(
+      { error: "Submission too fast. Please take a breath." },
+      { status: 429 }
+    );
+  }
+
   const withinDeadline =
     session.roundExpiresAt === null || now <= session.roundExpiresAt + 1500;
   const rawAnswer = (body.answer ?? "").trim();

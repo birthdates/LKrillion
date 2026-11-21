@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import PixelGoogleIcon from "./PixelGoogleIcon";
 import {
   ASSETS,
   GAME_CONFIG,
@@ -9,8 +10,8 @@ import {
   TIERS,
   TierId,
   bandFor,
-} from "@/lib/constants";
-import { encodeResultToken, PackedResultPayload } from "@/lib/result-codec";
+} from "@/lib/game/constants";
+import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
 
 export interface ResultLogItem {
   roundIndex: number;
@@ -41,7 +42,9 @@ export interface RevealLogItem {
 interface ResultsLogProps {
   mode?: "daily" | "unlimited";
   titleLabel: string; // e.g. "DIVE #128" or "UNLIMITED ∞"
+  displayName?: string | null;
   diveDate?: string | null;
+  resetsAt?: string | null;
   totalScore: number;
   results: ResultLogItem[];
   prompts?: { id: string; roundIndex: number; text: string }[];
@@ -55,7 +58,7 @@ interface ResultsLogProps {
 function tierIconSrc(tier: TierId): string | null {
   switch (tier) {
     case "krillion":
-      return ASSETS.tiers.krillion;
+      return ASSETS.tiers.krillionGold;
     case "deepcut":
       return ASSETS.tiers.deepcut;
     case "rare":
@@ -73,7 +76,7 @@ function tierIconSrc(tier: TierId): string | null {
 function bandIconSrc(tier: Exclude<TierId, "miss" | "tooclever">): string {
   switch (tier) {
     case "krillion":
-      return ASSETS.tiers.krillion;
+      return ASSETS.tiers.krillionGold;
     case "deepcut":
       return ASSETS.tiers.deepcut;
     case "rare":
@@ -129,7 +132,9 @@ function computePercentile(score: number): number {
 export default function ResultsLog({
   mode = "daily",
   titleLabel,
+  displayName = null,
   diveDate = null,
+  resetsAt = null,
   totalScore,
   results,
   prompts,
@@ -143,6 +148,27 @@ export default function ResultsLog({
     "idle" | "saving" | "saved" | "auth" | "error"
   >("idle");
   const [expandedRound, setExpandedRound] = useState<number | null>(null);
+  const [countdown, setCountdown] = useState<string>("");
+
+  useEffect(() => {
+    if (mode !== "daily" || !resetsAt) return;
+    const targetMs = new Date(resetsAt).getTime();
+
+    const update = () => {
+      const ms = Math.max(0, targetMs - Date.now());
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      setCountdown(
+        `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+      );
+    };
+
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [mode, resetsAt]);
 
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const band = bandFor(totalScore);
@@ -180,6 +206,7 @@ export default function ResultsLog({
     v: 1,
     mode,
     titleLabel,
+    displayName: displayName ?? null,
     diveDate,
     totalScore,
     rounds: results.map((r, idx) => ({
@@ -194,16 +221,6 @@ export default function ResultsLog({
       t: r.tier,
       s: r.score,
     })),
-    revealed: revealed
-      ? revealed.map((rev, idx) => ({
-          roundIndex: rev.roundIndex ?? idx,
-          krillionGems: (rev.krillionGems ?? []).slice(0, 1),
-          deepCuts: (rev.deepCuts ?? []).slice(0, 5),
-          rare: (rev.rare ?? []).slice(0, 5),
-          schooler: (rev.schooler ?? []).slice(0, 5),
-          plankton: (rev.plankton ?? []).slice(0, 5),
-        }))
-      : undefined,
   });
 
   const buildShareUrl = (): string => {
@@ -215,8 +232,12 @@ export default function ResultsLog({
 
   const handleCopyResult = async () => {
     const url = buildShareUrl();
+    const prefix = displayName
+      ? `${displayName} scored ${totalScore} points on LKrillion ${titleLabel}`
+      : `LKrillion ${titleLabel} · ${totalScore} points`;
+    const text = `${prefix}\n${url}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -228,11 +249,14 @@ export default function ResultsLog({
     const url = buildShareUrl();
     const depthText =
       totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m";
+    const headline = displayName
+      ? `${displayName} scored ${totalScore} points (${depthText}) on LKrillion ${titleLabel}!`
+      : `I scored ${totalScore}/700 (${depthText}) on LKrillion ${titleLabel}!`;
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
           title: `LKrillion ${titleLabel}`,
-          text: `I scored ${totalScore}/700 (${depthText}) on LKrillion ${titleLabel}!`,
+          text: headline,
           url,
         });
         return;
@@ -268,15 +292,30 @@ export default function ResultsLog({
 
   return (
     <div className="bg-[#050a14]/92 border border-[#1b2c47] p-5 sm:p-6 flex flex-col gap-6 select-none">
+      {/* Next Dive Countdown (Image 1) */}
+      {mode === "daily" && countdown && (
+        <div className="w-full text-center py-2 px-3 bg-[#081120] border border-[#1b2c47] text-sm tracking-[0.24em] text-[#7d93b8]">
+          NEXT DIVE IN <span className="text-[#4de3ff] font-bold">{countdown}</span>
+        </div>
+      )}
+
       {/* Top Header: LKRILLION + DIVE #X COMPLETE */}
-      <div className="flex items-center justify-between border-b border-[#1b2c47]/80 pb-3">
-        <span
-          className="text-2xl tracking-[0.18em] text-[#e8f1ff]"
-          style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
-        >
-          LKRILLION
-        </span>
-        <span className="text-sm tracking-[0.22em] text-[#9eb4d4]">
+      <div className="flex items-center justify-between gap-2 border-b border-[#1b2c47]/80 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="text-2xl tracking-[0.18em] text-[#e8f1ff]"
+            style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
+          >
+            LKRILLION
+          </span>
+          {mode === "unlimited" && (
+            <span className="text-xs px-2 py-0.5 border border-[#4de3ff]/60 text-[#4de3ff] tracking-[0.16em]">
+              UNLIMITED ∞ · UNRANKED
+            </span>
+          )}
+        </div>
+        <span className="text-sm tracking-[0.22em] text-[#9eb4d4] text-right">
+          {displayName ? `${displayName} · ` : ""}
           {titleLabel} COMPLETE
         </span>
       </div>
@@ -491,14 +530,14 @@ export default function ResultsLog({
             <button
               type="button"
               onClick={onPlayAgain}
-              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
+              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors cursor-pointer"
             >
               {playAgainLabel}
             </button>
           ) : (
             <Link
               href="/unlimited"
-              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 text-center block"
+              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors text-center block"
             >
               KEEP DIVING ∞
             </Link>
@@ -517,12 +556,21 @@ export default function ResultsLog({
                   ? "ARCHIVED ✓"
                   : "ARCHIVE ⟲"}
             </button>
+            {mode === "daily" && (
+              <Link
+                href="/leaderboards"
+                className="px-5 py-2.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff]"
+              >
+                LEADERBOARDS
+              </Link>
+            )}
             {archiveStatus === "auth" && (
               <Link
                 href="/account"
-                className="text-sm text-[#ff9f43] underline tracking-wider"
+                className="text-sm text-[#ff9f43] underline tracking-wider inline-flex items-center gap-1.5"
               >
-                Sign in with Google to save to your 100-game archive →
+                <PixelGoogleIcon size={14} />
+                <span>Sign in with Google to save to your 100-game archive →</span>
               </Link>
             )}
             {archiveStatus === "error" && (
@@ -576,8 +624,8 @@ export default function ResultsLog({
               ? [
                   {
                     key: "krillion",
-                    label: "ONE IN A KRILLION",
-                    icon: ASSETS.tiers.krillion,
+                    label: "ONE IN A LKRILLION",
+                    icon: ASSETS.tiers.krillionGold,
                     color: TIERS.krillion.cssVar,
                     items: (rev.krillionGems ?? []).slice(0, 1),
                   },
@@ -705,7 +753,11 @@ export default function ResultsLog({
                       )
                     ) : (
                       <p className="text-sm text-[#7d93b8]">
-                        Answer breakdown unavailable for this round.
+                        {isSharedView
+                          ? "Shared links only include the player's own answers and rarities."
+                          : mode === "daily"
+                            ? "Top 5 answers per rarity unlock once today's daily dive rotates."
+                            : "Answer breakdown unavailable for this round."}
                       </p>
                     )}
                   </div>

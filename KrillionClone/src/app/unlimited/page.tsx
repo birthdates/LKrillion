@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
-import { getDescentAudio, playSfx } from "@/lib/sfx";
-import OceanCanvas from "@/components/OceanCanvas";
+import { ASSETS, GAME_CONFIG, TIERS, TierId, getRevealFeedback } from "@/lib/game/constants";
+import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
+import OceanCanvas, { DescendingAnswerVisual } from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
+import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 
 interface PromptItem {
   id: string;
@@ -56,6 +57,15 @@ export default function UnlimitedPage() {
   const [shareLink, setShareLink] = useState(false);
   const [lowPower, setLowPower] = useState(false);
   const [revealed, setRevealed] = useState<RevealLogItem[] | null>(null);
+  const [descendingAnswer, setDescendingAnswer] =
+    useState<DescendingAnswerVisual | null>(null);
+  const [krillMotion, setKrillMotion] = useState<
+    "idle" | "descending" | "ascending"
+  >("idle");
+  const [lastTier, setLastTier] = useState<TierId | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [displayName, setDisplayName] = useState<string | null>(null);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -83,6 +93,23 @@ export default function UnlimitedPage() {
     }
   }, []);
 
+  useEffect(() => {
+    fetch("/api/account")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (d: { user?: { displayName?: string | null } | null } | null) => {
+          setIsLoggedIn(Boolean(d?.user));
+          setDisplayName(d?.user?.displayName ?? null);
+        }
+      )
+      .catch(() => {
+        setIsLoggedIn(false);
+      })
+      .finally(() => {
+        setAuthChecked(true);
+      });
+  }, []);
+
   const startUnlimited = useCallback(async (forceNew = false) => {
     setLoading(true);
     setError(null);
@@ -102,11 +129,15 @@ export default function UnlimitedPage() {
       });
       const data = (await res.json()) as {
         error?: string;
+        displayName?: string | null;
         prompts?: PromptItem[];
         session?: UnlimitedSession;
       };
       if (!res.ok) {
         throw new Error(data.error ?? "Could not start Unlimited dive");
+      }
+      if (data.displayName !== undefined) {
+        setDisplayName(data.displayName ?? null);
       }
       setPrompts(data.prompts ?? []);
       setSession(data.session ?? null);
@@ -186,7 +217,7 @@ export default function UnlimitedPage() {
           setRejectedGuess(null);
           setPendingConfirmation(data.suggestedCanonical);
           setAnswer(data.suggestedCanonical);
-          playSfx("submit_soft");
+          playSfx("correction");
           return;
         }
 
@@ -202,14 +233,7 @@ export default function UnlimitedPage() {
           score: data.score,
         };
         setAnswer("");
-
-        if (data.tier === "krillion") playSfx("krillion");
-        else if (data.tier === "deepcut" || data.tier === "rare")
-          playSfx("land_big");
-        else if (data.tier === "miss") playSfx("miss");
-        else playSfx("land_small");
-
-        setPendingReveal({ result, isFinal: data.completed });
+        setLastTier(data.tier);
 
         setSession((prev) =>
           prev
@@ -223,6 +247,23 @@ export default function UnlimitedPage() {
               }
             : null
         );
+
+        if (data.tier === "miss") {
+          playTierSfx("miss");
+          setPendingReveal({ result, isFinal: data.completed });
+        } else {
+          const label = data.matchedCanonical ?? data.submittedAnswer;
+          setDescendingAnswer({ text: label, tier: data.tier });
+          setKrillMotion("descending");
+          playSfx("sink");
+          const descentDuration = data.tier === "krillion" ? 2200 : 1250;
+          setTimeout(() => {
+            setDescendingAnswer(null);
+            setKrillMotion("idle");
+            playTierSfx(data.tier);
+            setPendingReveal({ result, isFinal: data.completed });
+          }, descentDuration);
+        }
       } finally {
         setSubmitting(false);
       }
@@ -278,8 +319,13 @@ export default function UnlimitedPage() {
     if (!pendingReveal) return;
     if (pendingReveal.isFinal) {
       playSfx("surface");
+      playSfx("game_end");
+      setKrillMotion("ascending");
+      setTimeout(() => setKrillMotion("idle"), 1400);
     } else {
       playSfx("descend");
+      setKrillMotion("descending");
+      setTimeout(() => setKrillMotion("idle"), 900);
     }
     setPendingReveal(null);
     setRejectedGuess(null);
@@ -293,18 +339,37 @@ export default function UnlimitedPage() {
   const isTypingStage =
     session?.status === "active" &&
     !pendingReveal &&
+    !descendingAnswer &&
     descentCountdown === 0 &&
     Boolean(currentPrompt);
   const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
+  const hasKrillion = Boolean(
+    session?.results.some((r) => r.tier === "krillion") ||
+    pendingReveal?.result.tier === "krillion" ||
+    descendingAnswer?.tier === "krillion" ||
+    lastTier === "krillion"
+  );
 
   return (
-    <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden">
+    <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
       <OceanCanvas
         targetDepth={totalDepth}
         isLanding={!session}
         lowPower={lowPower}
         isTypingStage={isTypingStage}
         lowTimeUrgent={lowTimeUrgent}
+        lastTier={lastTier}
+        descendingAnswer={descendingAnswer}
+        showLandingLine={Boolean(pendingReveal)}
+        roundStartDepth={
+          pendingReveal
+            ? Math.max(0, totalDepth - pendingReveal.result.score * 10)
+            : descendingAnswer
+              ? Math.max(0, totalDepth - (session?.results[session.results.length - 1]?.score ?? 0) * 10)
+              : totalDepth
+        }
+        krillMotion={krillMotion}
+        hasKrillion={hasKrillion}
       />
 
       {!lowPower && <div className="crt-scanlines fixed inset-0 z-40" />}
@@ -324,7 +389,7 @@ export default function UnlimitedPage() {
             LKRILLION ∞
           </div>
           <div className="text-sm text-[#7d93b8] tracking-widest">
-            UNLIMITED MODE
+            UNLIMITED MODE · UNRANKED
           </div>
         </div>
         <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
@@ -342,53 +407,77 @@ export default function UnlimitedPage() {
             <h1 className="text-3xl text-[#e8f1ff] tracking-[0.2em] mb-2">
               ENDLESS TRENCH
             </h1>
-            <p className="text-lg text-[#7d93b8] mb-6">
+            <p className="text-lg text-[#7d93b8] mb-3">
               Random 7-prompt dives pooled across players. Your last 1,000 games
               never repeat.
             </p>
+            <p className="text-sm text-[#4de3ff] border border-[#4de3ff]/40 bg-[#050a14]/80 px-3 py-2 mb-6 tracking-wide">
+              Note: Unlimited dives are unranked and do not count toward Daily
+              Leaderboards or Streaks.
+            </p>
             {error && <p className="text-base text-[#ff5d8f] mb-4">{error}</p>}
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void startUnlimited(false)}
-              className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] cursor-pointer disabled:opacity-50"
-            >
-              {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
-            </button>
+            {!authChecked ? (
+              <div className="w-full py-4 bg-[#101d33] border-2 border-[#1b2c47] text-xl tracking-[0.25em] text-[#7d93b8]">
+                CHECKING ACCOUNT...
+              </div>
+            ) : !isLoggedIn ? (
+              <a
+                href="/api/auth/google?returnTo=/unlimited"
+                className="w-full py-4 bg-[#101d33] border-2 border-[#ff5d8f] text-2xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] inline-flex items-center justify-center gap-3 transition-colors"
+              >
+                <PixelGoogleIcon size={24} />
+                <span>LOGIN WITH GOOGLE TO PLAY ∞</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void startUnlimited(false)}
+                className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all"
+              >
+                {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
+              </button>
+            )}
           </div>
         )}
 
-        {pendingReveal && session && (
+        {descendingAnswer && <div className="h-48" />}
+
+        {!descendingAnswer && pendingReveal && session && (
           <div className="relative flex flex-col items-center text-center gap-4 py-8">
             {(() => {
               const r = pendingReveal.result;
               const isMiss = r.tier === "miss";
               const info = r.tier === "miss" ? null : TIERS[r.tier];
               const tierColor = info ? info.cssVar : "#7d93b8";
+              const feedback = getRevealFeedback(
+                r.tier,
+                r.matchedCanonical ?? r.submittedAnswer
+              );
+              const tierSprite =
+                r.tier === "krillion"
+                  ? ASSETS.tiers.krillionGold
+                  : r.tier === "deepcut"
+                    ? ASSETS.tiers.deepcut
+                    : r.tier === "rare"
+                      ? ASSETS.tiers.rare
+                      : r.tier === "schooler"
+                        ? ASSETS.tiers.schooler
+                        : ASSETS.tiers.fossil;
 
               return (
                 <>
-                  <div
-                    className="w-screen border-t-2 border-dashed opacity-70 mb-2"
-                    style={{ borderColor: tierColor }}
-                  />
-                  <div className="relative flex flex-col items-center -mt-12 mb-1">
+                  <div className="relative flex flex-col items-center mb-1">
                     <div
-                      className="w-36 h-36 rounded-full flex flex-col items-center justify-center"
+                      className="w-28 h-28 rounded-full flex items-center justify-center"
                       style={{
-                        background:
-                          "radial-gradient(circle, rgba(255,209,102,0.22) 0%, rgba(5,10,20,0) 70%)",
+                        background: `radial-gradient(circle, ${info ? info.color : "#7d93b8"}33 0%, rgba(5,10,20,0) 70%)`,
                       }}
                     >
                       <img
-                        src={ASSETS.tiers.deepcut}
-                        alt="Angler fish"
-                        className="w-12 h-12 -mb-2 opacity-90"
-                      />
-                      <img
-                        src={ASSETS.tiers.krillion}
-                        alt="Krill"
-                        className="w-12 h-12 drop-shadow-[0_0_12px_rgba(255,93,143,0.75)]"
+                        src={tierSprite}
+                        alt={info ? info.name : "Miss"}
+                        className="w-14 h-14 drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
                       />
                     </div>
                   </div>
@@ -415,13 +504,16 @@ export default function UnlimitedPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-base text-[#7d93b8] tracking-wide">
-                    {isMiss ? "the clock beat you to it." : info!.blurb}
+                  <p className="text-base text-[#dbe5f5] tracking-wide">
+                    {feedback.motivation}
+                  </p>
+                  <p className="text-sm text-[#7d93b8] tracking-wide max-w-md">
+                    {feedback.fact}
                   </p>
                   <button
                     type="button"
                     onClick={handleAdvanceFromReveal}
-                    className="mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] cursor-pointer"
+                    className="mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
                   >
                     {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
                   </button>
@@ -558,6 +650,7 @@ export default function UnlimitedPage() {
           <ResultsLog
             mode="unlimited"
             titleLabel="UNLIMITED ∞"
+            displayName={displayName}
             totalScore={totalScore}
             results={session.results}
             prompts={prompts}
@@ -569,8 +662,14 @@ export default function UnlimitedPage() {
         )}
       </section>
 
-      <footer className="text-sm text-[#7d93b8]/70 tracking-widest z-10">
-        one in a krillion · unlimited pool
+      <footer className="flex items-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest z-10">
+        <span>one in a lkrillion · unlimited pool</span>
+        <Link href="/leaderboards" className="hover:text-[#4de3ff]">
+          LEADERBOARDS
+        </Link>
+        <Link href="/account" className="hover:text-[#4de3ff]">
+          MY LKRILLION
+        </Link>
       </footer>
     </main>
   );

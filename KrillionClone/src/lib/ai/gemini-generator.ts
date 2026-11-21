@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { count, eq } from "drizzle-orm";
-import { db } from "./db";
+import { db } from "../db";
 import {
   dailyDives,
   promptAnswers,
@@ -13,9 +13,9 @@ import {
   unlimitedAnswers,
   unlimitedGames,
   unlimitedPrompts,
-} from "./db/schema";
-import { TIERS, TierId } from "./constants";
-import { normalizeAnswer } from "./normalize";
+} from "../db/schema";
+import { TIERS, TierId } from "../game/constants";
+import { normalizeAnswer } from "../game/normalize";
 
 export const MAX_UNLIMITED_POOL = 50_000;
 
@@ -45,11 +45,15 @@ interface GeneratedUnlimitedGame {
 }
 
 async function getAvailableDatasetInstructions(): Promise<string> {
-  const [moviesCount, placesCount, wikidataCount] = await Promise.all([
-    db.select({ total: count() }).from(refMovies).get(),
-    db.select({ total: count() }).from(refPlaces).get(),
-    db.select({ total: count() }).from(refWikidata).get(),
+  const [moviesRows, placesRows, wikidataRows] = await Promise.all([
+    db.select({ total: count() }).from(refMovies),
+    db.select({ total: count() }).from(refPlaces),
+    db.select({ total: count() }).from(refWikidata),
   ]);
+
+  const moviesCount = moviesRows[0];
+  const placesCount = placesRows[0];
+  const wikidataCount = wikidataRows[0];
 
   const templates: string[] = [];
   if ((moviesCount?.total ?? 0) > 0) {
@@ -88,62 +92,75 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
     "gemini-2.5-flash",
     "gemini-3.1-flash-lite-preview",
   ];
-  let lastError: Error | null = null;
 
+  let lastErr: unknown;
   for (const model of models) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(45_000),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: promptText }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.85,
+            maxOutputTokens: 8192,
+          },
+        }),
+      });
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: promptText }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.9,
-        },
-      }),
-    });
+      if (!res.ok) {
+        throw new Error(`Gemini status ${res.status}: ${await res.text()}`);
+      }
 
-    if (!res.ok) {
-      const errText = await res.text();
-      lastError = new Error(`${model} HTTP ${res.status}: ${errText}`);
-      continue;
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const text = data.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? "")
+        .join("")
+        .trim();
+
+      if (!text) throw new Error("Empty candidate response");
+      return JSON.parse(text) as T;
+    } catch (err) {
+      lastErr = err;
     }
-
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const rawText = data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? "")
-      .join("")
-      .trim();
-
-    if (!rawText) {
-      lastError = new Error(`${model} returned empty content`);
-      continue;
-    }
-
-    return JSON.parse(rawText) as T;
   }
 
-  throw lastError ?? new Error("All Gemini models failed");
+  throw new Error(`All Gemini models failed: ${String(lastErr)}`);
 }
 
-export async function generateDailyWeek(
-  startDate: string,
-  startDayNumber: number,
-  daysCount = 7
-): Promise<number> {
-  const datasetGuide = await getAvailableDatasetInstructions();
+export async function generateDailyBatch(daysAhead = 7): Promise<number> {
+  const latestRows = await db
+    .select()
+    .from(dailyDives)
+    .orderBy(dailyDives.date)
+    .limit(1);
 
-  const promptText = `Generate ${daysCount} consecutive daily dives for LKrillion (a trivia/word-association game), starting at date "${startDate}" (dayNumber ${startDayNumber}).
+  const latest = latestRows[0];
+  let startDate = new Date();
+  let startDayNumber = 1;
+
+  if (latest) {
+    startDate = new Date(`${latest.date}T00:00:00Z`);
+    startDate.setUTCDate(startDate.getUTCDate() + 1);
+    startDayNumber = latest.dayNumber + 1;
+  }
+
+  const datasetGuide = await getAvailableDatasetInstructions();
+  const promptText = `Generate ${daysAhead} daily trivia dives starting at date "${startDate
+    .toISOString()
+    .slice(0, 10)}" (Day #${startDayNumber}).
+Each dive must have exactly 7 prompts with categories (Geography, Pop Culture, Movies, Science, Literature, Sports, History, Music, Food).
 
 ${datasetGuide}
 
-Return ONLY valid JSON:
+Return ONLY valid JSON matching:
 {
   "dives": [
     {
@@ -153,11 +170,12 @@ Return ONLY valid JSON:
         {
           "roundIndex": 0,
           "category": "Geography",
-          "text": "Name a...",
+          "text": "Name a country with the letter P in its name",
           "templateKey": null,
           "params": null,
           "answers": [
-            { "canonical": "Answer", "aliases": ["alt"], "tier": "plankton" }
+            { "canonical": "Portugal", "aliases": [], "tier": "plankton" },
+            { "canonical": "Papua New Guinea", "aliases": ["PNG"], "tier": "deepcut" }
           ]
         }
       ]
@@ -165,15 +183,18 @@ Return ONLY valid JSON:
   ]
 }
 
-Rules:
-- Exactly 7 prompts per day (roundIndex 0..6) across varied categories.
-- For creative prompts (templateKey: null), include 40-60 valid answers across:
-  "plankton" (5-8), "tooclever" (4-6), "schooler" (12-16), "rare" (12-16), "deepcut" (6-10), "krillion" (2-3).
-- Include common abbreviations/short forms in "aliases".`;
+Rules for pre-scored answers (when templateKey is null):
+- At least 40 answers per prompt.
+- Exactly 1 "krillion" gem.
+- 5+ "deepcut"
+- 8+ "rare"
+- 10+ "schooler"
+- 5+ "tooclever"
+- 5+ "plankton"`;
 
   const parsed = await callGeminiJson<{ dives: GeneratedDive[] }>(promptText);
-  if (!Array.isArray(parsed.dives) || parsed.dives.length === 0) {
-    throw new Error("Gemini returned no dives");
+  if (!parsed.dives || !Array.isArray(parsed.dives)) {
+    throw new Error("Invalid Gemini dives payload format");
   }
 
   const now = Date.now();
@@ -191,7 +212,10 @@ Rules:
       })
       .onConflictDoUpdate({
         target: dailyDives.date,
-        set: { dayNumber: dive.dayNumber, resetsAt: resetDate.toISOString() },
+        set: {
+          dayNumber: dive.dayNumber,
+          resetsAt: resetDate.toISOString(),
+        },
       });
 
     for (const p of dive.prompts) {
@@ -221,50 +245,30 @@ Rules:
         .delete(promptAnswers)
         .where(eq(promptAnswers.promptId, promptId));
 
-      const rows = (p.answers ?? [])
-        .filter((a) => TIERS[a.tier])
-        .map((a) => ({
-          promptId,
-          canonical: a.canonical,
-          normalized: normalizeAnswer(a.canonical),
-          aliasesJson: JSON.stringify(a.aliases ?? []),
-          tier: a.tier,
-          score: TIERS[a.tier].score,
-        }));
-
-      if (rows.length > 0) {
-        await db.insert(promptAnswers).values(rows);
+      const answers = (p.answers ?? []).filter((a) => Boolean(a.canonical && a.tier));
+      if (answers.length > 0) {
+        await db.insert(promptAnswers).values(
+          answers.map((a) => ({
+            promptId,
+            canonical: a.canonical,
+            normalized: normalizeAnswer(a.canonical),
+            aliasesJson: JSON.stringify(a.aliases ?? []),
+            tier: a.tier,
+            score: TIERS[a.tier]?.score ?? 0,
+          }))
+        );
       }
     }
-  }
-
-  try {
-    const divesPath = path.join(process.cwd(), "data", "dives.json");
-    const existing = fs.existsSync(divesPath)
-      ? (JSON.parse(fs.readFileSync(divesPath, "utf-8")) as {
-          dives: GeneratedDive[];
-        })
-      : { dives: [] };
-    const map = new Map<string, GeneratedDive>();
-    for (const d of existing.dives) map.set(d.date, d);
-    for (const d of parsed.dives) map.set(d.date, d);
-    const merged = Array.from(map.values()).sort((a, b) =>
-      a.date.localeCompare(b.date)
-    );
-    fs.writeFileSync(divesPath, JSON.stringify({ dives: merged }, null, 2));
-  } catch {
-    // ignore read-only FS
   }
 
   return parsed.dives.length;
 }
 
 export async function generateUnlimitedBatch(batchSize = 10): Promise<number> {
-  const poolRow = await db
+  const poolRows = await db
     .select({ total: count() })
-    .from(unlimitedGames)
-    .get();
-  const currentPool = poolRow?.total ?? 0;
+    .from(unlimitedGames);
+  const currentPool = poolRows[0]?.total ?? 0;
 
   if (currentPool >= MAX_UNLIMITED_POOL) {
     return 0;
@@ -298,30 +302,30 @@ Return ONLY valid JSON:
 }
 
 Rules:
-- Exactly 7 prompts per game (roundIndex 0..6) across diverse topics.
-- For creative prompts (templateKey: null), include 30-50 valid answers distributed across:
-  "plankton" (4-6), "tooclever" (3-5), "schooler" (10-14), "rare" (8-12), "deepcut" (5-8), "krillion" (1-2).
-- Include common abbreviations/short forms in "aliases".`;
+- Exactly 7 prompts per game.
+- Varied categories across trivia domains.
+- Mix dataset templates (templateKey + params, answers: []) with creative prompts (templateKey: null, answers: 40+).`;
 
   const parsed = await callGeminiJson<{ games: GeneratedUnlimitedGame[] }>(
     promptText
   );
-
-  if (!Array.isArray(parsed.games) || parsed.games.length === 0) {
-    throw new Error("Gemini returned no unlimited games");
+  if (!parsed.games || !Array.isArray(parsed.games)) {
+    throw new Error("Invalid Gemini Unlimited payload format");
   }
 
   const now = Date.now();
-  let created = 0;
+  let createdCount = 0;
 
-  for (const game of parsed.games.slice(0, toCreate)) {
+  for (const game of parsed.games) {
+    if (!game.prompts || game.prompts.length < 7) continue;
+
     const gameId = crypto.randomUUID();
     await db.insert(unlimitedGames).values({
       id: gameId,
       createdAt: now,
     });
 
-    for (const p of game.prompts) {
+    for (const p of game.prompts.slice(0, 7)) {
       const promptId = `${gameId}:p${p.roundIndex + 1}`;
       await db.insert(unlimitedPrompts).values({
         id: promptId,
@@ -333,23 +337,22 @@ Rules:
         paramsJson: p.params ? JSON.stringify(p.params) : null,
       });
 
-      const rows = (p.answers ?? [])
-        .filter((a) => TIERS[a.tier])
-        .map((a) => ({
-          promptId,
-          canonical: a.canonical,
-          normalized: normalizeAnswer(a.canonical),
-          aliasesJson: JSON.stringify(a.aliases ?? []),
-          tier: a.tier,
-          score: TIERS[a.tier].score,
-        }));
-
-      if (rows.length > 0) {
-        await db.insert(unlimitedAnswers).values(rows);
+      const validAnswers = (p.answers ?? []).filter((a) => Boolean(a.canonical && a.tier));
+      if (validAnswers.length > 0) {
+        await db.insert(unlimitedAnswers).values(
+          validAnswers.map((a) => ({
+            promptId,
+            canonical: a.canonical,
+            normalized: normalizeAnswer(a.canonical),
+            aliasesJson: JSON.stringify(a.aliases ?? []),
+            tier: a.tier,
+            score: TIERS[a.tier]?.score ?? 0,
+          }))
+        );
       }
     }
-    created++;
+    createdCount++;
   }
 
-  return created;
+  return createdCount;
 }

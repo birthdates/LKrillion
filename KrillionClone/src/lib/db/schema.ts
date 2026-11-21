@@ -1,32 +1,37 @@
 import {
-  sqliteTable,
+  pgTable,
   text,
   integer,
+  bigint,
   real,
+  serial,
   uniqueIndex,
   index,
-} from "drizzle-orm/sqlite-core";
+} from "drizzle-orm/pg-core";
 
 // ============================================================================
 // 1. USERS & SINGLE-SESSION AUTH
 // ============================================================================
-export const users = sqliteTable("users", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(), // Immutable UUID
   email: text("email").notNull().unique(),
   name: text("name"),
+  displayName: text("display_name"),
+  displayNameNormalized: text("display_name_normalized").unique(),
+  displayNameUpdatedAt: bigint("display_name_updated_at", { mode: "number" }),
   avatarUrl: text("avatar_url"),
-  createdAt: integer("created_at").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
 
-export const authSessions = sqliteTable(
+export const authSessions = pgTable(
   "auth_sessions",
   {
     sessionId: text("session_id").primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    createdAt: integer("created_at").notNull(),
-    expiresAt: integer("expires_at").notNull(),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
   },
   (t) => [index("auth_sessions_user_idx").on(t.userId)]
 );
@@ -34,14 +39,14 @@ export const authSessions = sqliteTable(
 // ============================================================================
 // 2. DAILY DIVES
 // ============================================================================
-export const dailyDives = sqliteTable("daily_dives", {
+export const dailyDives = pgTable("daily_dives", {
   date: text("date").primaryKey(), // YYYY-MM-DD
   dayNumber: integer("day_number").notNull(),
   resetsAt: text("resets_at").notNull(),
-  createdAt: integer("created_at").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
 
-export const prompts = sqliteTable(
+export const prompts = pgTable(
   "prompts",
   {
     id: text("id").primaryKey(), // e.g. "2026-11-20:p1"
@@ -57,10 +62,10 @@ export const prompts = sqliteTable(
   (t) => [uniqueIndex("prompts_date_round_idx").on(t.date, t.roundIndex)]
 );
 
-export const promptAnswers = sqliteTable(
+export const promptAnswers = pgTable(
   "prompt_answers",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: serial("id").primaryKey(),
     promptId: text("prompt_id")
       .notNull()
       .references(() => prompts.id, { onDelete: "cascade" }),
@@ -76,7 +81,7 @@ export const promptAnswers = sqliteTable(
   ]
 );
 
-export const diveSessions = sqliteTable(
+export const diveSessions = pgTable(
   "dive_sessions",
   {
     runId: text("run_id").primaryKey(),
@@ -86,18 +91,18 @@ export const diveSessions = sqliteTable(
       .references(() => dailyDives.date, { onDelete: "cascade" }),
     status: text("status").notNull().default("active"),
     currentRound: integer("current_round").notNull().default(0),
-    roundStartedAt: integer("round_started_at"),
-    roundExpiresAt: integer("round_expires_at"),
+    roundStartedAt: bigint("round_started_at", { mode: "number" }),
+    roundExpiresAt: bigint("round_expires_at", { mode: "number" }),
     totalScore: integer("total_score").notNull().default(0),
-    completedAt: integer("completed_at"),
+    completedAt: bigint("completed_at", { mode: "number" }),
   },
   (t) => [uniqueIndex("dive_sessions_player_date_idx").on(t.playerId, t.date)]
 );
 
-export const diveResults = sqliteTable(
+export const diveResults = pgTable(
   "dive_results",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: serial("id").primaryKey(),
     runId: text("run_id")
       .notNull()
       .references(() => diveSessions.runId, { onDelete: "cascade" }),
@@ -107,7 +112,7 @@ export const diveResults = sqliteTable(
     matchedCanonical: text("matched_canonical"),
     tier: text("tier").notNull(),
     score: integer("score").notNull(),
-    submittedAt: integer("submitted_at").notNull(),
+    submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
   },
   (t) => [uniqueIndex("dive_results_run_round_idx").on(t.runId, t.roundIndex)]
 );
@@ -115,12 +120,12 @@ export const diveResults = sqliteTable(
 // ============================================================================
 // 3. UNLIMITED POOLED GAMES (MAX 50,000) & 1,000-GAME ROLLING HISTORY
 // ============================================================================
-export const unlimitedGames = sqliteTable("unlimited_games", {
+export const unlimitedGames = pgTable("unlimited_games", {
   id: text("id").primaryKey(),
-  createdAt: integer("created_at").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
 
-export const unlimitedPrompts = sqliteTable(
+export const unlimitedPrompts = pgTable(
   "unlimited_prompts",
   {
     id: text("id").primaryKey(),
@@ -138,10 +143,10 @@ export const unlimitedPrompts = sqliteTable(
   ]
 );
 
-export const unlimitedAnswers = sqliteTable(
+export const unlimitedAnswers = pgTable(
   "unlimited_answers",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: serial("id").primaryKey(),
     promptId: text("prompt_id")
       .notNull()
       .references(() => unlimitedPrompts.id, { onDelete: "cascade" }),
@@ -157,29 +162,27 @@ export const unlimitedAnswers = sqliteTable(
   ]
 );
 
-export const unlimitedSessions = sqliteTable(
+export const unlimitedSessions = pgTable(
   "unlimited_sessions",
   {
     runId: text("run_id").primaryKey(),
     playerId: text("player_id").notNull(),
-    gameId: text("game_id")
-      .notNull()
-      .references(() => unlimitedGames.id, { onDelete: "cascade" }),
+    gameId: text("game_id").notNull(),
     status: text("status").notNull().default("active"),
     currentRound: integer("current_round").notNull().default(0),
-    roundStartedAt: integer("round_started_at"),
-    roundExpiresAt: integer("round_expires_at"),
+    roundStartedAt: bigint("round_started_at", { mode: "number" }),
+    roundExpiresAt: bigint("round_expires_at", { mode: "number" }),
     totalScore: integer("total_score").notNull().default(0),
-    startedAt: integer("started_at").notNull(),
-    completedAt: integer("completed_at"),
+    startedAt: bigint("started_at", { mode: "number" }).notNull(),
+    completedAt: bigint("completed_at", { mode: "number" }),
   },
   (t) => [index("unlimited_sessions_player_idx").on(t.playerId)]
 );
 
-export const unlimitedResults = sqliteTable(
+export const unlimitedResults = pgTable(
   "unlimited_results",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: serial("id").primaryKey(),
     runId: text("run_id")
       .notNull()
       .references(() => unlimitedSessions.runId, { onDelete: "cascade" }),
@@ -189,22 +192,22 @@ export const unlimitedResults = sqliteTable(
     matchedCanonical: text("matched_canonical"),
     tier: text("tier").notNull(),
     score: integer("score").notNull(),
-    submittedAt: integer("submitted_at").notNull(),
+    submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
   },
   (t) => [
     uniqueIndex("unlimited_results_run_round_idx").on(t.runId, t.roundIndex),
   ]
 );
 
-export const userUnlimitedHistory = sqliteTable(
+export const userUnlimitedHistory = pgTable(
   "user_unlimited_history",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: serial("id").primaryKey(),
     playerId: text("player_id").notNull(),
     gameId: text("game_id")
       .notNull()
       .references(() => unlimitedGames.id, { onDelete: "cascade" }),
-    playedAt: integer("played_at").notNull(),
+    playedAt: bigint("played_at", { mode: "number" }).notNull(),
   },
   (t) => [
     uniqueIndex("user_unlimited_history_player_game_idx").on(
@@ -221,7 +224,7 @@ export const userUnlimitedHistory = sqliteTable(
 // ============================================================================
 // 4. REFERENCE DATASETS (ZERO-COPY DATASET ENGINE)
 // ============================================================================
-export const refMovies = sqliteTable(
+export const refMovies = pgTable(
   "ref_movies",
   {
     tconst: text("tconst").primaryKey(),
@@ -239,7 +242,7 @@ export const refMovies = sqliteTable(
   ]
 );
 
-export const refPlaces = sqliteTable(
+export const refPlaces = pgTable(
   "ref_places",
   {
     id: text("id").primaryKey(), // e.g. "country:PT", "capital:PT:lisbon"
@@ -256,7 +259,7 @@ export const refPlaces = sqliteTable(
   ]
 );
 
-export const refWikidata = sqliteTable(
+export const refWikidata = pgTable(
   "ref_wikidata",
   {
     id: text("id").primaryKey(), // e.g. "dog_breed:Q38518"
@@ -275,7 +278,7 @@ export const refWikidata = sqliteTable(
 // ============================================================================
 // 5. ACCOUNT SAVED ARCHIVE (MAX 100 GAMES FIFO PER USER)
 // ============================================================================
-export const archivedGames = sqliteTable(
+export const archivedGames = pgTable(
   "archived_games",
   {
     id: text("id").primaryKey(),
@@ -287,7 +290,7 @@ export const archivedGames = sqliteTable(
     diveDate: text("dive_date"),
     totalScore: integer("total_score").notNull(),
     payloadJson: text("payload_json").notNull(),
-    savedAt: integer("saved_at").notNull(),
+    savedAt: bigint("saved_at", { mode: "number" }).notNull(),
   },
   (t) => [index("archived_games_user_time_idx").on(t.userId, t.savedAt)]
 );
@@ -295,8 +298,19 @@ export const archivedGames = sqliteTable(
 // ============================================================================
 // 6. SCHEDULER STATE
 // ============================================================================
-export const schedulerState = sqliteTable("scheduler_state", {
+export const schedulerState = pgTable("scheduler_state", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
-  updatedAt: integer("updated_at").notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+});
+
+// ============================================================================
+// 7. SECURITY & BANS (PERSISTENT AUTO-JAIL & ADMINISTRATIVE BANS)
+// ============================================================================
+export const bannedEntities = pgTable("banned_entities", {
+  identifier: text("identifier").primaryKey(), // Client IP or user UUID
+  type: text("type").notNull(),               // "ip" | "user"
+  reason: text("reason").notNull(),
+  bannedAt: bigint("banned_at", { mode: "number" }).notNull(),
+  expiresAt: bigint("expires_at", { mode: "number" }), // null if permanent
 });

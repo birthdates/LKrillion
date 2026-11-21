@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import KrillionGame from "@/components/KrillionGame";
+import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 
 interface ArchiveDiveItem {
   date: string;
@@ -19,14 +20,25 @@ function ArchiveContent() {
 
   const [dives, setDives] = useState<ArchiveDiveItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [needsAuth, setNeedsAuth] = useState(false);
 
   useEffect(() => {
     if (selectedDate) return;
     setLoading(true);
     fetch("/api/archive", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { dives: [] }))
-      .then((d: { dives?: ArchiveDiveItem[] }) => {
-        setDives(d.dives ?? []);
+      .then((r) => {
+        if (r.status === 401) {
+          setNeedsAuth(true);
+          return { dives: [] };
+        }
+        return r.ok ? r.json() : { dives: [] };
+      })
+      .then((d: { dives?: ArchiveDiveItem[]; requiresAuth?: boolean }) => {
+        if (d.requiresAuth) {
+          setNeedsAuth(true);
+        } else {
+          setDives(d.dives ?? []);
+        }
       })
       .finally(() => setLoading(false));
   }, [selectedDate]);
@@ -74,6 +86,23 @@ function ArchiveContent() {
         {loading ? (
           <div className="py-20 text-center text-2xl text-[#7d93b8]">
             loading archive...
+          </div>
+        ) : needsAuth ? (
+          <div className="bg-[#081120] border border-[#ff5d8f] p-8 text-center flex flex-col items-center gap-4">
+            <div className="text-xl tracking-[0.18em] text-[#ff5d8f]">
+              ACCOUNT REQUIRED
+            </div>
+            <p className="text-sm text-[#7d93b8] max-w-md">
+              Past daily dives are stored in the historical deep-sea archive vault.
+              Sign in with your Google account to access, play, and resume archived dives.
+            </p>
+            <a
+              href="/api/auth/google?returnTo=/archive"
+              className="mt-2 px-6 py-3 bg-[#101d33] border-2 border-[#ff5d8f] text-[#e8f1ff] font-bold text-base tracking-[0.2em] hover:bg-[#1b2c47] inline-flex items-center justify-center gap-2.5 transition-colors"
+            >
+              <PixelGoogleIcon size={18} />
+              <span>LOGIN WITH GOOGLE TO PLAY ARCHIVE ⟲</span>
+            </a>
           </div>
         ) : dives.length === 0 ? (
           <div className="bg-[#081120] border border-[#2a3b59] p-8 text-center text-lg text-[#7d93b8]">

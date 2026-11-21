@@ -1,74 +1,83 @@
 import { asc, desc, eq, and } from "drizzle-orm";
-import { db } from "./db";
+import { db } from "../db";
 import {
   dailyDives,
   diveResults,
   diveSessions,
   promptAnswers,
   prompts,
-} from "./db/schema";
+} from "../db/schema";
 import { GAME_CONFIG, TIERS, TierId } from "./constants";
 import { findBestAnswerMatch, normalizeAnswer } from "./normalize";
-import { matchDatasetPrompt } from "./dataset-matcher";
-import { judgeAnswerWithGemini } from "./gemini-judge";
+import { matchDatasetPrompt } from "../ai/dataset-matcher";
+import { judgeAnswerWithGemini } from "../ai/gemini-judge";
+import { getOrSet } from "../cache/cache";
 
 const DEADLINE_GRACE_MS = 1500;
 
 export async function getActiveDive(requestedDate?: string) {
-  if (requestedDate) {
-    const exact = await db
+  const cacheKey = `dive:active:${requestedDate ?? "today"}`;
+
+  return getOrSet(cacheKey, 1800, async () => {
+    if (requestedDate) {
+      const exact = await db
+        .select()
+        .from(dailyDives)
+        .where(eq(dailyDives.date, requestedDate))
+        .limit(1);
+      if (exact[0]) return exact[0];
+    }
+
+    const now = new Date();
+    const shifted = new Date(
+      now.getTime() - GAME_CONFIG.DAILY_RESET_UTC_HOUR * 60 * 60 * 1000
+    );
+    const todayStr = shifted.toISOString().slice(0, 10);
+
+    const today = await db
       .select()
       .from(dailyDives)
-      .where(eq(dailyDives.date, requestedDate))
-      .get();
-    if (exact) return exact;
-  }
+      .where(eq(dailyDives.date, todayStr))
+      .limit(1);
+    if (today[0]) return today[0];
 
-  const now = new Date();
-  const shifted = new Date(
-    now.getTime() - GAME_CONFIG.DAILY_RESET_UTC_HOUR * 60 * 60 * 1000
-  );
-  const todayStr = shifted.toISOString().slice(0, 10);
-
-  const today = await db
-    .select()
-    .from(dailyDives)
-    .where(eq(dailyDives.date, todayStr))
-    .get();
-  if (today) return today;
-
-  return db
-    .select()
-    .from(dailyDives)
-    .orderBy(desc(dailyDives.date))
-    .limit(1)
-    .get();
+    const latest = await db
+      .select()
+      .from(dailyDives)
+      .orderBy(desc(dailyDives.date))
+      .limit(1);
+    return latest[0] ?? null;
+  });
 }
 
 export async function getDivePrompts(date: string) {
-  return db
-    .select({
-      id: prompts.id,
-      roundIndex: prompts.roundIndex,
-      text: prompts.text,
-      templateKey: prompts.templateKey,
-      paramsJson: prompts.paramsJson,
-    })
-    .from(prompts)
-    .where(eq(prompts.date, date))
-    .orderBy(asc(prompts.roundIndex))
-    .all();
+  const cacheKey = `dive:prompts:${date}`;
+
+  return getOrSet(cacheKey, 86400, async () => {
+    return db
+      .select({
+        id: prompts.id,
+        roundIndex: prompts.roundIndex,
+        text: prompts.text,
+        templateKey: prompts.templateKey,
+        paramsJson: prompts.paramsJson,
+      })
+      .from(prompts)
+      .where(eq(prompts.date, date))
+      .orderBy(asc(prompts.roundIndex));
+  });
 }
 
 export async function syncSessionState(playerId: string, date: string) {
-  let session = await db
+  const sessionRows = await db
     .select()
     .from(diveSessions)
     .where(
       and(eq(diveSessions.playerId, playerId), eq(diveSessions.date, date))
     )
-    .get();
+    .limit(1);
 
+  let session = sessionRows[0] ?? null;
   if (!session) return null;
 
   const divePrompts = await getDivePrompts(date);
@@ -115,11 +124,12 @@ export async function syncSessionState(playerId: string, date: string) {
       })
       .where(eq(diveSessions.runId, session.runId));
 
-    session = await db
+    const refreshed = await db
       .select()
       .from(diveSessions)
       .where(eq(diveSessions.runId, session.runId))
-      .get();
+      .limit(1);
+    session = refreshed[0] ?? null;
   }
 
   if (!session) return null;
@@ -128,8 +138,7 @@ export async function syncSessionState(playerId: string, date: string) {
     .select()
     .from(diveResults)
     .where(eq(diveResults.runId, session.runId))
-    .orderBy(asc(diveResults.roundIndex))
-    .all();
+    .orderBy(asc(diveResults.roundIndex));
 
   return { session, results };
 }
@@ -159,12 +168,11 @@ export async function matchPromptAnswer(
     }
   }
 
-  // 1. Pre-seeded SQLite answer bank
+  // 1. Pre-seeded PostgreSQL answer bank
   const candidates = await db
     .select()
     .from(promptAnswers)
-    .where(eq(promptAnswers.promptId, promptId))
-    .all();
+    .where(eq(promptAnswers.promptId, promptId));
 
   const localMatch = findBestAnswerMatch(rawAnswer, candidates);
   if (localMatch) {
@@ -176,7 +184,7 @@ export async function matchPromptAnswer(
     };
   }
 
-  // 2. Live Gemini fallback judge + SQLite cache
+  // 2. Live Gemini fallback judge + PostgreSQL cache
   if (promptText) {
     const judged = await judgeAnswerWithGemini(promptText, rawAnswer);
     if (judged) {

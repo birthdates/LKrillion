@@ -3,12 +3,24 @@ import { asc, desc, eq, inArray } from "drizzle-orm";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { archivedGames } from "@/lib/db/schema";
-import { getAuthenticatedUser } from "@/lib/auth";
-import { PackedResultPayload } from "@/lib/result-codec";
+import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { PackedResultPayload } from "@/lib/game/result-codec";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const MAX_ARCHIVED_GAMES = 100;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit("saved_archive_read", ip, {
+    limit: 60,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -19,8 +31,7 @@ export async function GET() {
     .from(archivedGames)
     .where(eq(archivedGames.userId, user.userId))
     .orderBy(desc(archivedGames.savedAt))
-    .limit(MAX_ARCHIVED_GAMES)
-    .all();
+    .limit(MAX_ARCHIVED_GAMES);
 
   return NextResponse.json({
     games: rows.map((r) => ({
@@ -36,12 +47,22 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json(
       { error: "Sign in with Google to save games to your archive." },
       { status: 401 }
     );
+  }
+
+  const rl = await checkRateLimit("saved_archive_post", `${ip}:${user.userId}`, {
+    limit: 20,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
   }
 
   const body = (await req.json()) as {
@@ -63,8 +84,7 @@ export async function POST(req: Request) {
     .select({ id: archivedGames.id, savedAt: archivedGames.savedAt })
     .from(archivedGames)
     .where(eq(archivedGames.userId, user.userId))
-    .orderBy(asc(archivedGames.savedAt))
-    .all();
+    .orderBy(asc(archivedGames.savedAt));
 
   if (existing.length >= MAX_ARCHIVED_GAMES) {
     const toRemoveCount = existing.length - MAX_ARCHIVED_GAMES + 1;
@@ -72,8 +92,7 @@ export async function POST(req: Request) {
     if (oldestIds.length > 0) {
       await db
         .delete(archivedGames)
-        .where(inArray(archivedGames.id, oldestIds))
-        .run();
+        .where(inArray(archivedGames.id, oldestIds));
     }
   }
 
@@ -89,8 +108,7 @@ export async function POST(req: Request) {
       totalScore: payload.totalScore,
       payloadJson,
       savedAt: now,
-    })
-    .run();
+    });
 
   return NextResponse.json({
     saved: true,

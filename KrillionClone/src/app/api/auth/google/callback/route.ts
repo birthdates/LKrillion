@@ -4,8 +4,8 @@ import {
   buildAuthCookie,
   createSingleSessionForEmail,
   migrateGuestDataToUser,
-} from "@/lib/auth";
-import { getGuestCookiePlayerId } from "@/lib/player";
+} from "@/lib/auth/auth";
+import { getGuestCookiePlayerId } from "@/lib/auth/player";
 
 export async function GET(req: Request) {
   const appUrl =

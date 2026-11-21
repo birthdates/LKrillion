@@ -2,19 +2,33 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { diveSessions } from "@/lib/db/schema";
-import { GAME_CONFIG } from "@/lib/constants";
+import { GAME_CONFIG } from "@/lib/game/constants";
 import {
   buildPlayerCookie,
   getOrCreatePlayerId,
-} from "@/lib/player";
+} from "@/lib/auth/player";
 import {
   getActiveDive,
   getDivePrompts,
   syncSessionState,
-} from "@/lib/dive-engine";
+} from "@/lib/game/dive-engine";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
   const { playerId, isNew } = await getOrCreatePlayerId();
+
+  // Rate limit: max 6 dive starts per minute per IP
+  const rl = await checkRateLimit("dive_start", `${ip}:${playerId}`, {
+    limit: 6,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
   let requestedDate: string | undefined;
   try {
     const body = (await req.json()) as { date?: string };

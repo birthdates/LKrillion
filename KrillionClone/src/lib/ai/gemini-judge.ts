@@ -1,4 +1,4 @@
-import { TierId } from "./constants";
+import { TierId } from "../game/constants";
 
 export interface JudgeResult {
   valid: boolean;
@@ -15,8 +15,8 @@ const ALLOWED_FALLBACK_TIERS = new Set([
 ]);
 
 /**
- * Live Gemini fallback judge for valid obscure answers not yet in SQLite.
- * Uses gemini-2.5-flash-lite with a strict 3.5s timeout and JSON output.
+ * Live Gemini fallback judge for valid obscure answers not yet in database.
+ * Uses gemini-3.5-flash-lite with a strict 3.5s timeout and JSON output.
  */
 export async function judgeAnswerWithGemini(
   promptText: string,

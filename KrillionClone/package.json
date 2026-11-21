@@ -16,13 +16,18 @@
   "dependencies": {
     "better-sqlite3": "^11.7.0",
     "drizzle-orm": "^0.38.3",
+    "ioredis": "^6.0.0",
     "next": "^15.1.6",
+    "pg": "^8.23.1",
+    "postgres": "^4.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
+    "@types/ioredis": "^4.28.10",
     "@types/node": "^22.10.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.4",
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.7.0",

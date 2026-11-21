@@ -8,18 +8,49 @@ import {
   unlimitedResults,
   unlimitedSessions,
   userUnlimitedHistory,
+  users,
 } from "@/lib/db/schema";
-import { GAME_CONFIG } from "@/lib/constants";
-import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/player";
+import { GAME_CONFIG } from "@/lib/game/constants";
+import { getAuthenticatedUser } from "@/lib/auth/auth";
 import {
   MAX_UNLIMITED_POOL,
   generateUnlimitedBatch,
-} from "@/lib/gemini-generator";
+} from "@/lib/ai/gemini-generator";
+import { pruneExpiredUnlimitedGames } from "@/lib/game/unlimited-pool";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const MAX_USER_HISTORY = 1000;
 
 export async function POST(req: Request) {
-  const { playerId, isNew } = await getOrCreatePlayerId();
+  const ip = getClientIp(req);
+  const authUser = await getAuthenticatedUser();
+  if (!authUser) {
+    return NextResponse.json(
+      { error: "Sign in with Google to play Unlimited Mode." },
+      { status: 401 }
+    );
+  }
+
+  const playerId = authUser.userId;
+
+  // Rate limit: 6 starts per minute per user (3x auto-jail)
+  const rl = await checkRateLimit("unlimited_start", `${ip}:${playerId}`, {
+    limit: 6,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
+  const userRows = await db
+    .select({ displayName: users.displayName })
+    .from(users)
+    .where(eq(users.id, playerId))
+    .limit(1);
+  const userRecord = userRows[0];
+
   let forceNew = false;
   try {
     const body = (await req.json()) as { forceNew?: boolean };
@@ -28,9 +59,12 @@ export async function POST(req: Request) {
     // optional body
   }
 
+  // Prune expired (> 3 months old) pooled games while preserving user history/sessions
+  await pruneExpiredUnlimitedGames().catch(() => {});
+
   // 1. Resume active unlimited session if one exists (refresh-safe)
   if (!forceNew) {
-    const active = await db
+    const activeRows = await db
       .select()
       .from(unlimitedSessions)
       .where(
@@ -39,7 +73,9 @@ export async function POST(req: Request) {
           eq(unlimitedSessions.status, "active")
         )
       )
-      .get();
+      .limit(1);
+
+    const active = activeRows[0];
 
     if (active) {
       const gamePrompts = await db
@@ -50,31 +86,30 @@ export async function POST(req: Request) {
         })
         .from(unlimitedPrompts)
         .where(eq(unlimitedPrompts.gameId, active.gameId))
-        .orderBy(asc(unlimitedPrompts.roundIndex))
-        .all();
+        .orderBy(asc(unlimitedPrompts.roundIndex));
 
-      const results = await db
-        .select()
-        .from(unlimitedResults)
-        .where(eq(unlimitedResults.runId, active.runId))
-        .orderBy(asc(unlimitedResults.roundIndex))
-        .all();
+      if (gamePrompts.length > 0) {
+        const results = await db
+          .select()
+          .from(unlimitedResults)
+          .where(eq(unlimitedResults.runId, active.runId))
+          .orderBy(asc(unlimitedResults.roundIndex));
 
-      const res = NextResponse.json({
-        runId: active.runId,
-        gameId: active.gameId,
-        prompts: gamePrompts,
-        session: {
+        return NextResponse.json({
+          displayName: userRecord?.displayName ?? null,
           runId: active.runId,
-          status: active.status,
-          currentRound: active.currentRound,
-          roundExpiresAt: active.roundExpiresAt,
-          totalScore: active.totalScore,
-          results,
-        },
-      });
-      if (isNew) res.cookies.set(buildPlayerCookie(playerId));
-      return res;
+          gameId: active.gameId,
+          prompts: gamePrompts,
+          session: {
+            runId: active.runId,
+            status: active.status,
+            currentRound: active.currentRound,
+            roundExpiresAt: active.roundExpiresAt,
+            totalScore: active.totalScore,
+            results,
+          },
+        });
+      }
     }
   }
 
@@ -82,38 +117,55 @@ export async function POST(req: Request) {
   const seenRows = await db
     .select({ gameId: userUnlimitedHistory.gameId })
     .from(userUnlimitedHistory)
-    .where(eq(userUnlimitedHistory.playerId, playerId))
-    .all();
+    .where(eq(userUnlimitedHistory.playerId, playerId));
   const seenIds = seenRows.map((r) => r.gameId);
 
-  let chosenGame =
+  const unseenCandidates =
     seenIds.length > 0
       ? await db
           .select()
           .from(unlimitedGames)
           .where(notInArray(unlimitedGames.id, seenIds))
           .orderBy(sql`RANDOM()`)
-          .limit(1)
-          .get()
+          .limit(3)
       : await db
           .select()
           .from(unlimitedGames)
           .orderBy(sql`RANDOM()`)
-          .limit(1)
-          .get();
+          .limit(3);
+
+  let chosenGame: { id: string; createdAt: number } | undefined =
+    unseenCandidates[0];
+
+  // Low-pool background refill: if unseen games drop below 3, top up 10 in background
+  if (
+    unseenCandidates.length > 0 &&
+    unseenCandidates.length < 3 &&
+    process.env.GEMINI_API_KEY?.trim()
+  ) {
+    const poolCountRows = await db
+      .select({ total: count() })
+      .from(unlimitedGames);
+    const poolCountRow = poolCountRows[0];
+    if ((poolCountRow?.total ?? 0) < MAX_UNLIMITED_POOL) {
+      void generateUnlimitedBatch(10).catch((err) =>
+        console.error("[Unlimited] Background refill failed:", err)
+      );
+    }
+  }
 
   // 3. If user exhausted unseen games, generate 10 more into the global pool (up to 50,000)
   if (!chosenGame) {
-    const poolCountRow = await db
+    const poolCountRows = await db
       .select({ total: count() })
-      .from(unlimitedGames)
-      .get();
+      .from(unlimitedGames);
+    const poolCountRow = poolCountRows[0];
     const poolCount = poolCountRow?.total ?? 0;
 
     if (poolCount < MAX_UNLIMITED_POOL && process.env.GEMINI_API_KEY?.trim()) {
       try {
         await generateUnlimitedBatch(10);
-        chosenGame =
+        const refilled =
           seenIds.length > 0
             ? await db
                 .select()
@@ -121,27 +173,26 @@ export async function POST(req: Request) {
                 .where(notInArray(unlimitedGames.id, seenIds))
                 .orderBy(sql`RANDOM()`)
                 .limit(1)
-                .get()
             : await db
                 .select()
                 .from(unlimitedGames)
                 .orderBy(sql`RANDOM()`)
-                .limit(1)
-                .get();
+                .limit(1);
+        chosenGame = refilled[0];
       } catch (err) {
         console.error("[Unlimited] Failed to generate batch:", err);
       }
     }
   }
 
-  // 4. Fallback if pool is at 50k cap or no API key is set: pick oldest played / random
+  // 4. Fallback if pool is at 50k cap or no API key is set: pick random
   if (!chosenGame) {
-    chosenGame = await db
+    const randomPick = await db
       .select()
       .from(unlimitedGames)
       .orderBy(sql`RANDOM()`)
-      .limit(1)
-      .get();
+      .limit(1);
+    chosenGame = randomPick[0];
   }
 
   if (!chosenGame) {
@@ -173,8 +224,7 @@ export async function POST(req: Request) {
     .select({ id: userUnlimitedHistory.id })
     .from(userUnlimitedHistory)
     .where(eq(userUnlimitedHistory.playerId, playerId))
-    .orderBy(asc(userUnlimitedHistory.playedAt))
-    .all();
+    .orderBy(asc(userUnlimitedHistory.playedAt));
 
   if (allHistory.length > MAX_USER_HISTORY) {
     const overflow = allHistory.length - MAX_USER_HISTORY;
@@ -211,10 +261,10 @@ export async function POST(req: Request) {
     })
     .from(unlimitedPrompts)
     .where(eq(unlimitedPrompts.gameId, chosenGame.id))
-    .orderBy(asc(unlimitedPrompts.roundIndex))
-    .all();
+    .orderBy(asc(unlimitedPrompts.roundIndex));
 
-  const res = NextResponse.json({
+  return NextResponse.json({
+    displayName: userRecord?.displayName ?? null,
     runId,
     gameId: chosenGame.id,
     prompts: gamePrompts,
@@ -227,7 +277,4 @@ export async function POST(req: Request) {
       results: [],
     },
   });
-
-  if (isNew) res.cookies.set(buildPlayerCookie(playerId));
-  return res;
 }

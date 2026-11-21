@@ -145,7 +145,7 @@ export const TIERS: Record<Exclude<TierId, "miss">, TierDefinition> = {
   },
   krillion: {
     id: "krillion",
-    name: "One in a Krillion",
+    name: "One in a LKrillion",
     score: 100,
     emoji: "🌟",
     blurb: "The designated gem. Trench floor.",
@@ -189,12 +189,95 @@ export const SCORE_BANDS: ScoreBand[] = [
     min: 450,
     tier: "krillion",
     range: "450+",
-    verdict: "One in a krillion. Trench dweller. Absurd.",
+    verdict: "One in a LKrillion. Trench dweller. Absurd.",
   },
 ];
 
 export function bandFor(score: number): ScoreBand {
   return [...SCORE_BANDS].reverse().find((b) => score >= b.min) ?? SCORE_BANDS[0];
+}
+
+const TIER_MOTIVATIONS: Record<TierId, string[]> = {
+  plankton: [
+    "The answer everyone blurts out.",
+    "Skimming right near the sunlit surface.",
+    "Safe harbor — everyone thought of that one.",
+  ],
+  tooclever: [
+    "A famously “obscure” pick. Everyone reaches for it.",
+    "Classic decoy! Half the boat tried that too.",
+    "Clever on paper, crowded in the net.",
+  ],
+  schooler: [
+    "Solid — swims with the school.",
+    "Steady dive past the first swell.",
+    "Cruising the twilight current.",
+  ],
+  rare: [
+    "Genuinely uncommon. Nice pull!",
+    "Below the thermocline. Clean find.",
+    "Rare! Most divers never think of that.",
+  ],
+  deepcut: [
+    "True obscurity. Few go this deep.",
+    "Angler territory — sharp pull!",
+    "Deep cut! Barely a ripple on the radar.",
+  ],
+  krillion: [
+    "One in a LKrillion! Trench floor legend.",
+    "The designated gem. Pure abyssal gold.",
+    "Unbelievable pull — straight to the trench floor!",
+  ],
+  miss: [
+    "The clock beat you to it.",
+    "Nothing landed before the bell.",
+  ],
+};
+
+const TIER_FACTS: Record<TierId, string[]> = {
+  plankton: [
+    "Epipelagic zone (0–200m): sunlit water where 90% of marine life crowds.",
+    "Plankton drifts with surface currents rather than swimming against them.",
+  ],
+  tooclever: [
+    "Trap picks cluster right below the surface — too famous to be truly rare.",
+    "Counter-intuitive popularity: when everyone tries to be clever, it’s crowded.",
+  ],
+  schooler: [
+    "Mesopelagic twilight (200–1,000m): sunlight fades to faint blue.",
+    "Fish here migrate upward at dusk to feed and sink back down by dawn.",
+  ],
+  rare: [
+    "Thermocline boundary: water temperature drops sharply with every meter.",
+    "Giant squid patrol these cold, dim mid-water layers.",
+  ],
+  deepcut: [
+    "Bathypelagic midnight (1,000–4,000m): zero sunlight reaches here.",
+    "Anglerfish lures glow via symbiotic bioluminescent bacteria.",
+  ],
+  krillion: [
+    "Hadal trench floor (6,000m+): crushing pressure, home to the rarest finds.",
+    "Only a tiny fraction of players ever surface a One in a LKrillion gem.",
+  ],
+  miss: [
+    "Tip: any valid match beats an empty net when the clock hits zero.",
+  ],
+};
+
+export function getRevealFeedback(
+  tier: TierId,
+  seedText: string
+): { motivation: string; fact: string } {
+  let h = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    h = (h * 31 + seedText.charCodeAt(i)) >>> 0;
+  }
+  const motivations = TIER_MOTIVATIONS[tier];
+  const facts = TIER_FACTS[tier];
+  return {
+    motivation: motivations[h % motivations.length],
+    fact: facts[(h >>> 3) % facts.length],
+  };
 }
 
 export const EASING = {

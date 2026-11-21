@@ -2,21 +2,35 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { diveResults, diveSessions } from "@/lib/db/schema";
-import { GAME_CONFIG } from "@/lib/constants";
-import { getPlayerId } from "@/lib/player";
+import { GAME_CONFIG } from "@/lib/game/constants";
+import { getPlayerId } from "@/lib/auth/player";
 import {
   getDivePrompts,
   matchPromptAnswer,
   syncSessionState,
-} from "@/lib/dive-engine";
+} from "@/lib/game/dive-engine";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { cacheDel } from "@/lib/cache/cache";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
   const playerId = await getPlayerId();
   if (!playerId) {
     return NextResponse.json(
       { error: "Missing player session cookie." },
       { status: 401 }
     );
+  }
+
+  // Rate limit: 15 answer checks per minute per IP + playerId (3x = 45 triggers 15-minute auto-jail)
+  const rl = await checkRateLimit("check_answer", `${ip}:${playerId}`, {
+    limit: 15,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
   }
 
   const body = (await req.json()) as {
@@ -64,6 +78,15 @@ export async function POST(req: Request) {
   }
 
   const now = Date.now();
+
+  // Sub-second bot protection: physically impossible human typist check (under 300ms from round start)
+  if (session.roundStartedAt && now - session.roundStartedAt < 300 && body.answer?.trim()) {
+    return NextResponse.json(
+      { error: "Submission too fast. Please take a breath." },
+      { status: 429 }
+    );
+  }
+
   const withinDeadline =
     session.roundExpiresAt === null || now <= session.roundExpiresAt + 1500;
 
@@ -138,6 +161,10 @@ export async function POST(req: Request) {
         eq(diveSessions.playerId, playerId)
       )
     );
+
+  if (isComplete) {
+    await cacheDel("leaderboards:daily:v1");
+  }
 
   return NextResponse.json({
     needsConfirmation: false,

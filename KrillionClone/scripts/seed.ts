@@ -3,8 +3,8 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "../src/lib/db";
 import { dailyDives, promptAnswers, prompts } from "../src/lib/db/schema";
-import { TIERS, TierId } from "../src/lib/constants";
-import { normalizeAnswer } from "../src/lib/normalize";
+import { TIERS, TierId } from "../src/lib/game/constants";
+import { normalizeAnswer } from "../src/lib/game/normalize";
 
 interface SeedAnswer {
   canonical: string;
@@ -37,7 +37,8 @@ function tierScore(tier: string): number {
 async function main() {
   const filePath = path.join(process.cwd(), "data", "dives.json");
   if (!fs.existsSync(filePath)) {
-    throw new Error(`Seed file not found at ${filePath}`);
+    console.log(`[Seed] Seed file not found at ${filePath}. Nothing to seed.`);
+    return;
   }
 
   const raw = JSON.parse(fs.readFileSync(filePath, "utf-8")) as SeedFile;

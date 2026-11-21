@@ -1,13 +1,28 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
-import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/player";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/auth/player";
 import {
   getActiveDive,
   getDivePrompts,
   syncSessionState,
-} from "@/lib/dive-engine";
+} from "@/lib/game/dive-engine";
+import { getClientIp } from "@/lib/security/ip";
+import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function GET(req: Request) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit("today_read", ip, {
+    limit: 60,
+    windowSec: 60,
+    jailMultiplier: 3,
+  });
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+
   const { searchParams } = new URL(req.url);
   const requestedDate = searchParams.get("date") ?? undefined;
 
@@ -24,9 +39,20 @@ export async function GET(req: Request) {
 
   const divePrompts = await getDivePrompts(dive.date);
   const synced = await syncSessionState(playerId, dive.date);
+  let userDisplayName: string | null = null;
+
+  if (authUser) {
+    const userRows = await db
+      .select({ displayName: users.displayName })
+      .from(users)
+      .where(eq(users.id, authUser.userId))
+      .limit(1);
+    userDisplayName = userRows[0]?.displayName ?? null;
+  }
 
   const res = NextResponse.json({
     isLoggedIn: Boolean(authUser),
+    displayName: userDisplayName,
     date: dive.date,
     dayNumber: dive.dayNumber,
     resetsAt: dive.resetsAt,

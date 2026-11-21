@@ -3,7 +3,7 @@ import {
   AUTH_COOKIE_NAME,
   getAuthenticatedUser,
   invalidateSession,
-} from "@/lib/auth";
+} from "@/lib/auth/auth";
 
 export async function POST() {
   const user = await getAuthenticatedUser();
