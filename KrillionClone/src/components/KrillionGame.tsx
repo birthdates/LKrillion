@@ -6,7 +6,7 @@ import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
 import { getDescentAudio, playSfx } from "@/lib/sfx";
 import { DailyWeather, getDailyWeather } from "@/lib/weather";
 import OceanCanvas from "./OceanCanvas";
-import ResultsLog from "./ResultsLog";
+import ResultsLog, { RevealLogItem } from "./ResultsLog";
 import SettingsModal, { LKrillionSettings } from "./SettingsModal";
 
 interface PromptItem {
@@ -77,7 +77,7 @@ export default function KrillionGame({
   const [pendingConfirmation, setPendingConfirmation] = useState<string | null>(
     null
   );
-  const [revealed, setRevealed] = useState<RevealPrompt[] | null>(null);
+  const [revealed, setRevealed] = useState<RevealLogItem[] | null>(null);
   const [muted, setMuted] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -819,9 +819,12 @@ export default function KrillionGame({
               </div>
             ) : (
               <ResultsLog
+                mode="daily"
                 titleLabel={`DIVE #${dayNumber}`}
+                diveDate={date}
                 totalScore={totalScore}
                 results={session.results}
+                prompts={prompts}
                 revealed={revealed}
                 shareLink={settings.shareLink}
               />

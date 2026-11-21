@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
 import { getDescentAudio, playSfx } from "@/lib/sfx";
 import OceanCanvas from "@/components/OceanCanvas";
-import ResultsLog from "@/components/ResultsLog";
+import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 
 interface PromptItem {
   id: string;
@@ -55,9 +55,7 @@ export default function UnlimitedPage() {
   const [clearRejected, setClearRejected] = useState(false);
   const [shareLink, setShareLink] = useState(false);
   const [lowPower, setLowPower] = useState(false);
-  const [revealed, setRevealed] = useState<
-    { id: string; krillionGems: { canonical: string }[] }[] | null
-  >(null);
+  const [revealed, setRevealed] = useState<RevealLogItem[] | null>(null);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -124,15 +122,9 @@ export default function UnlimitedPage() {
     if (session?.status !== "completed") return;
     fetch(`/api/unlimited/reveal?runId=${encodeURIComponent(session.runId)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          d: {
-            prompts?: { id: string; krillionGems: { canonical: string }[] }[];
-          } | null
-        ) => {
-          if (d?.prompts) setRevealed(d.prompts);
-        }
-      )
+      .then((d: { prompts?: RevealLogItem[] } | null) => {
+        if (d?.prompts) setRevealed(d.prompts);
+      })
       .catch(() => {});
   }, [session?.status, session?.runId]);
 
@@ -564,9 +556,11 @@ export default function UnlimitedPage() {
 
         {!pendingReveal && session?.status === "completed" && (
           <ResultsLog
+            mode="unlimited"
             titleLabel="UNLIMITED ∞"
             totalScore={totalScore}
             results={session.results}
+            prompts={prompts}
             revealed={revealed}
             shareLink={shareLink}
             onPlayAgain={() => void startUnlimited(true)}

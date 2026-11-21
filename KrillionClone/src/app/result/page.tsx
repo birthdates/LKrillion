@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import OceanCanvas from "@/components/OceanCanvas";
+import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
+import { GAME_CONFIG } from "@/lib/constants";
+import { decodeResultToken } from "@/lib/result-codec";
+
+function ResultViewInner() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("r") ?? "";
+
+  const payload = useMemo(() => {
+    if (!token) return null;
+    return decodeResultToken(token);
+  }, [token]);
+
+  if (!payload) {
+    return (
+      <main className="flex-1 flex flex-col items-center justify-center min-h-screen bg-[#050a14] px-4 text-center">
+        <h1 className="text-3xl text-[#ff5d8f] tracking-[0.2em] mb-3">
+          INVALID RESULT LINK
+        </h1>
+        <p className="text-lg text-[#7d93b8] mb-6">
+          This packed dive link is incomplete or corrupted.
+        </p>
+        <Link
+          href="/"
+          className="px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47]"
+        >
+          GO TO DAILY DIVE →
+        </Link>
+      </main>
+    );
+  }
+
+  const totalDepth = payload.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
+
+  const results = payload.rounds.map((r, idx) => ({
+    roundIndex: r.i ?? idx,
+    promptId: `shared-${idx}`,
+    promptText: r.p,
+    submittedAnswer: r.a,
+    matchedCanonical: r.m,
+    tier: r.t,
+    score: r.s,
+  }));
+
+  const prompts = payload.rounds.map((r, idx) => ({
+    id: `shared-${idx}`,
+    roundIndex: r.i ?? idx,
+    text: r.p,
+  }));
+
+  const revealed: RevealLogItem[] | null = payload.revealed
+    ? payload.revealed.map((rev, idx) => ({
+        id: `shared-${idx}`,
+        roundIndex: rev.roundIndex ?? idx,
+        text: payload.rounds[idx]?.p,
+        krillionGems: rev.krillionGems ?? [],
+        deepCuts: rev.deepCuts ?? [],
+        rare: rev.rare ?? [],
+        schooler: rev.schooler ?? [],
+        plankton: rev.plankton ?? [],
+      }))
+    : null;
+
+  return (
+    <main className="flex-1 flex flex-col items-center min-h-screen relative bg-[#050a14] px-4 py-6 overflow-hidden">
+      <OceanCanvas
+        targetDepth={totalDepth}
+        isLanding={false}
+        lowPower={false}
+        isTypingStage={false}
+        lowTimeUrgent={false}
+      />
+      <div className="crt-scanlines fixed inset-0 z-40" />
+
+      <div className="w-full max-w-2xl z-10 my-auto py-4">
+        <ResultsLog
+          mode={payload.mode}
+          titleLabel={payload.titleLabel}
+          diveDate={payload.diveDate}
+          totalScore={payload.totalScore}
+          results={results}
+          prompts={prompts}
+          revealed={revealed}
+          isSharedView
+        />
+      </div>
+    </main>
+  );
+}
+
+export default function ResultPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex-1 flex items-center justify-center min-h-screen bg-[#050a14] text-2xl text-[#7d93b8]">
+          unpacking dive...
+        </main>
+      }
+    >
+      <ResultViewInner />
+    </Suspense>
+  );
+}

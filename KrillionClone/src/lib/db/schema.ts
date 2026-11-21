@@ -273,7 +273,27 @@ export const refWikidata = sqliteTable(
 );
 
 // ============================================================================
-// 5. SCHEDULER STATE
+// 5. ACCOUNT SAVED ARCHIVE (MAX 100 GAMES FIFO PER USER)
+// ============================================================================
+export const archivedGames = sqliteTable(
+  "archived_games",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    mode: text("mode").notNull(), // "daily" | "unlimited"
+    titleLabel: text("title_label").notNull(),
+    diveDate: text("dive_date"),
+    totalScore: integer("total_score").notNull(),
+    payloadJson: text("payload_json").notNull(),
+    savedAt: integer("saved_at").notNull(),
+  },
+  (t) => [index("archived_games_user_time_idx").on(t.userId, t.savedAt)]
+);
+
+// ============================================================================
+// 6. SCHEDULER STATE
 // ============================================================================
 export const schedulerState = sqliteTable("scheduler_state", {
   key: text("key").primaryKey(),

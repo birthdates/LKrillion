@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ASSETS } from "@/lib/constants";
+import { encodeResultToken, PackedResultPayload } from "@/lib/result-codec";
 
 interface AccountData {
   googleConfigured: boolean;
@@ -43,6 +44,16 @@ interface AccountData {
       startedAt: number;
     }[];
   };
+  savedArchive?: {
+    id: string;
+    mode: string;
+    titleLabel: string;
+    diveDate: string | null;
+    totalScore: number;
+    depth: number;
+    payload: PackedResultPayload;
+    savedAt: number;
+  }[];
 }
 
 export default function AccountPage() {
@@ -291,6 +302,46 @@ export default function AccountPage() {
                 </div>
               </section>
             </div>
+
+            {/* Saved Game Archive (Max 100 FIFO) */}
+            {data?.user && (
+              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-[#ffd166]">
+                    SAVED ARCHIVE
+                  </h2>
+                  <span className="text-sm text-[#7d93b8]">
+                    {data.savedArchive?.length ?? 0} / 100 saved
+                  </span>
+                </div>
+                {data.savedArchive && data.savedArchive.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                    {data.savedArchive.map((g) => {
+                      const token = encodeResultToken(g.payload);
+                      return (
+                        <Link
+                          key={g.id}
+                          href={`/result?r=${encodeURIComponent(token)}`}
+                          className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] hover:border-[#4de3ff] px-3 py-2"
+                        >
+                          <span className="text-[#e8f1ff] tracking-wider">
+                            {g.titleLabel}
+                          </span>
+                          <span className="text-[#4de3ff]">
+                            {g.totalScore} pts (–{g.depth.toLocaleString()}m)
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#7d93b8]">
+                    No games archived yet. Press ARCHIVE ⟲ on any completed
+                    end screen to save up to 100 dives.
+                  </p>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>

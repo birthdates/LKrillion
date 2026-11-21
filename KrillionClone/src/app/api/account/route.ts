@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  archivedGames,
   diveSessions,
   unlimitedGames,
   unlimitedSessions,
@@ -123,6 +124,26 @@ export async function GET() {
         startedAt: r.startedAt,
       })),
     },
+    savedArchive: authUser
+      ? (
+          await db
+            .select()
+            .from(archivedGames)
+            .where(eq(archivedGames.userId, authUser.userId))
+            .orderBy(desc(archivedGames.savedAt))
+            .limit(100)
+            .all()
+        ).map((g) => ({
+          id: g.id,
+          mode: g.mode,
+          titleLabel: g.titleLabel,
+          diveDate: g.diveDate,
+          totalScore: g.totalScore,
+          depth: g.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+          payload: JSON.parse(g.payloadJson),
+          savedAt: g.savedAt,
+        }))
+      : [],
   });
 }
 

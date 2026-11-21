@@ -53,9 +53,11 @@ export async function GET(req: Request) {
           id: p.id,
           roundIndex: p.roundIndex,
           text: p.text,
-          krillionGems: ds.krillionGems,
-          deepCuts: ds.deepCuts,
-          plankton: ds.plankton,
+          krillionGems: ds.krillionGems.slice(0, 1),
+          deepCuts: ds.deepCuts.slice(0, 5),
+          rare: ds.rare.slice(0, 5),
+          schooler: ds.schooler.slice(0, 5),
+          plankton: ds.plankton.slice(0, 5),
         };
       }
 
@@ -73,8 +75,10 @@ export async function GET(req: Request) {
         id: p.id,
         roundIndex: p.roundIndex,
         text: p.text,
-        krillionGems: answers.filter((a) => a.tier === "krillion"),
+        krillionGems: answers.filter((a) => a.tier === "krillion").slice(0, 1),
         deepCuts: answers.filter((a) => a.tier === "deepcut").slice(0, 5),
+        rare: answers.filter((a) => a.tier === "rare").slice(0, 5),
+        schooler: answers.filter((a) => a.tier === "schooler").slice(0, 5),
         plankton: answers.filter((a) => a.tier === "plankton").slice(0, 5),
       };
     })

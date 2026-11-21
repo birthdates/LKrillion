@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   ASSETS,
@@ -9,29 +10,103 @@ import {
   TierId,
   bandFor,
 } from "@/lib/constants";
+import { encodeResultToken, PackedResultPayload } from "@/lib/result-codec";
 
 export interface ResultLogItem {
   roundIndex: number;
   promptId: string;
+  promptText?: string;
   submittedAnswer: string;
   matchedCanonical: string | null;
   tier: TierId;
   score: number;
 }
 
+export interface RevealAnswerEntry {
+  canonical: string;
+  score: number;
+}
+
 export interface RevealLogItem {
   id: string;
-  krillionGems: { canonical: string }[];
+  roundIndex?: number;
+  text?: string;
+  krillionGems: RevealAnswerEntry[];
+  deepCuts?: RevealAnswerEntry[];
+  rare?: RevealAnswerEntry[];
+  schooler?: RevealAnswerEntry[];
+  plankton?: RevealAnswerEntry[];
 }
 
 interface ResultsLogProps {
+  mode?: "daily" | "unlimited";
   titleLabel: string; // e.g. "DIVE #128" or "UNLIMITED ∞"
+  diveDate?: string | null;
   totalScore: number;
   results: ResultLogItem[];
+  prompts?: { id: string; roundIndex: number; text: string }[];
   revealed: RevealLogItem[] | null;
-  shareLink: boolean;
+  shareLink?: boolean;
   onPlayAgain?: () => void;
   playAgainLabel?: string;
+  isSharedView?: boolean;
+}
+
+function tierIconSrc(tier: TierId): string | null {
+  switch (tier) {
+    case "krillion":
+      return ASSETS.tiers.krillion;
+    case "deepcut":
+      return ASSETS.tiers.deepcut;
+    case "rare":
+      return ASSETS.tiers.rare;
+    case "schooler":
+      return ASSETS.tiers.schooler;
+    case "plankton":
+    case "tooclever":
+      return ASSETS.tiers.fossil;
+    default:
+      return null;
+  }
+}
+
+function bandIconSrc(tier: Exclude<TierId, "miss" | "tooclever">): string {
+  switch (tier) {
+    case "krillion":
+      return ASSETS.tiers.krillion;
+    case "deepcut":
+      return ASSETS.tiers.deepcut;
+    case "rare":
+      return ASSETS.tiers.rare;
+    case "schooler":
+      return ASSETS.tiers.schooler;
+    case "plankton":
+      return ASSETS.tiers.fossil;
+  }
+}
+
+function estimateOtherPlayers(tier: TierId, answer: string): number {
+  if (tier === "miss") return 0;
+  let hash = 2166136261;
+  for (let i = 0; i < answer.length; i++) {
+    hash ^= answer.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const u = (hash >>> 0) / 0xffffffff;
+  switch (tier) {
+    case "plankton":
+      return Math.round(220_000 + u * 240_000);
+    case "tooclever":
+      return Math.round(110_000 + u * 90_000);
+    case "schooler":
+      return Math.round(45_000 + u * 185_000);
+    case "rare":
+      return Math.round(5_500 + u * 58_000);
+    case "deepcut":
+      return Math.round(650 + u * 7_500);
+    case "krillion":
+      return Math.round(12 + u * 380);
+  }
 }
 
 /**
@@ -52,15 +127,22 @@ function computePercentile(score: number): number {
 }
 
 export default function ResultsLog({
+  mode = "daily",
   titleLabel,
+  diveDate = null,
   totalScore,
   results,
+  prompts,
   revealed,
-  shareLink,
   onPlayAgain,
-  playAgainLabel = "PLAY AGAIN ∞",
+  playAgainLabel = "KEEP DIVING ∞",
+  isSharedView = false,
 }: ResultsLogProps) {
   const [copied, setCopied] = useState(false);
+  const [archiveStatus, setArchiveStatus] = useState<
+    "idle" | "saving" | "saved" | "auth" | "error"
+  >("idle");
+  const [expandedRound, setExpandedRound] = useState<number | null>(null);
 
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const band = bandFor(totalScore);
@@ -94,48 +176,120 @@ export default function ResultsLog({
   const youX = scoreToX(totalScore);
   const youY = gaussianY(totalScore);
 
-  const handleCopy = async () => {
-    const emojis = results
-      .map((r) =>
-        r.tier === "miss" ? GAME_CONFIG.MISS_EMOJI : TIERS[r.tier].emoji
-      )
-      .join(" ");
-    const depthText =
-      totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m";
-    const lines = [
-      `LKrillion ${titleLabel} · ${totalScore}/700 (${depthText})`,
-      emojis,
-    ];
-    if (shareLink && typeof window !== "undefined") {
-      lines.push(window.location.origin);
-    }
+  const buildPayload = (): PackedResultPayload => ({
+    v: 1,
+    mode,
+    titleLabel,
+    diveDate,
+    totalScore,
+    rounds: results.map((r, idx) => ({
+      i: r.roundIndex ?? idx,
+      p:
+        r.promptText ??
+        prompts?.[idx]?.text ??
+        revealed?.[idx]?.text ??
+        `Round ${idx + 1}`,
+      a: r.submittedAnswer,
+      m: r.matchedCanonical,
+      t: r.tier,
+      s: r.score,
+    })),
+    revealed: revealed
+      ? revealed.map((rev, idx) => ({
+          roundIndex: rev.roundIndex ?? idx,
+          krillionGems: (rev.krillionGems ?? []).slice(0, 1),
+          deepCuts: (rev.deepCuts ?? []).slice(0, 5),
+          rare: (rev.rare ?? []).slice(0, 5),
+          schooler: (rev.schooler ?? []).slice(0, 5),
+          plankton: (rev.plankton ?? []).slice(0, 5),
+        }))
+      : undefined,
+  });
+
+  const buildShareUrl = (): string => {
+    const token = encodeResultToken(buildPayload());
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/result?r=${encodeURIComponent(token)}`;
+  };
+
+  const handleCopyResult = async () => {
+    const url = buildShareUrl();
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+      await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 2200);
     } catch {
       // ignore
     }
   };
 
+  const handleShare = async () => {
+    const url = buildShareUrl();
+    const depthText =
+      totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m";
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `LKrillion ${titleLabel}`,
+          text: `I scored ${totalScore}/700 (${depthText}) on LKrillion ${titleLabel}!`,
+          url,
+        });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    await handleCopyResult();
+  };
+
+  const handleArchiveSave = async () => {
+    if (archiveStatus === "saving" || archiveStatus === "saved") return;
+    setArchiveStatus("saving");
+    try {
+      const res = await fetch("/api/account/archive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payload: buildPayload() }),
+      });
+      if (res.status === 401) {
+        setArchiveStatus("auth");
+        return;
+      }
+      if (!res.ok) {
+        setArchiveStatus("error");
+        return;
+      }
+      setArchiveStatus("saved");
+    } catch {
+      setArchiveStatus("error");
+    }
+  };
+
   return (
-    <div className="bg-[#050a14]/92 border border-[#1b2c47] p-5 sm:p-6 flex flex-col gap-6">
-      {/* Score & Bell Curve Percentile */}
+    <div className="bg-[#050a14]/92 border border-[#1b2c47] p-5 sm:p-6 flex flex-col gap-6 select-none">
+      {/* Top Header: LKRILLION + DIVE #X COMPLETE */}
+      <div className="flex items-center justify-between border-b border-[#1b2c47]/80 pb-3">
+        <span
+          className="text-2xl tracking-[0.18em] text-[#e8f1ff]"
+          style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
+        >
+          LKRILLION
+        </span>
+        <span className="text-sm tracking-[0.22em] text-[#9eb4d4]">
+          {titleLabel} COMPLETE
+        </span>
+      </div>
+
+      {/* SECTION 1 (Image 2): Score, Bell Curve & Dive Log */}
       <div>
-        <div className="flex items-baseline justify-between mb-2">
-          <div className="flex items-baseline gap-3">
-            <span className="text-5xl text-[#e8f1ff] leading-none">
-              {totalScore}
-            </span>
-            <span className="text-lg text-[#7d93b8]">
-              {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
-            </span>
-          </div>
-          <img
-            src={ASSETS.tiers.krillion}
-            alt="LKrillion"
-            className="w-10 h-10"
-          />
+        <div className="flex items-baseline gap-3 mb-2">
+          <span className="text-5xl text-[#e8f1ff] leading-none">
+            {totalScore}
+          </span>
+          <span className="text-lg text-[#4de3ff]">
+            {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
+          </span>
         </div>
 
         <svg
@@ -150,14 +304,8 @@ export default function ResultsLog({
           </defs>
 
           <path d={areaPath} fill="url(#bellFill)" />
-          <path
-            d={linePath}
-            fill="none"
-            stroke="#4de3ff"
-            strokeWidth="2"
-          />
+          <path d={linePath} fill="none" stroke="#4de3ff" strokeWidth="2" />
 
-          {/* Baseline + ticks */}
           <line
             x1={padX}
             y1={baseY}
@@ -179,7 +327,6 @@ export default function ResultsLog({
             </text>
           ))}
 
-          {/* YOU marker */}
           <line
             x1={youX}
             y1={youY}
@@ -201,20 +348,22 @@ export default function ResultsLog({
         </svg>
 
         <p className="text-sm tracking-[0.2em] text-[#4de3ff] mt-1">
-          BETTER THAN {percentile}% OF PLAYERS
+          BETTER THAN {percentile}% OF{" "}
+          {mode === "daily" ? "TODAY'S PLAYERS" : "PLAYERS"}
         </p>
       </div>
 
       {/* 7-Round Visual Dive Log Plot */}
-      <div className="border-t border-[#7d93b838] pt-4">
-        <div className="flex items-center justify-between text-xs tracking-[0.22em] text-[#7d93b8] mb-2">
-          <span>DIVE LOG</span>
+      <div className="pt-2">
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-2">
+          <span className="text-[#e8f1ff]">DIVE LOG</span>
           <span>DEEPER = RARER</span>
+          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
         </div>
 
-        <svg viewBox="0 0 520 135" className="w-full h-auto">
+        <svg viewBox="0 0 520 145" className="w-full h-auto">
           {[0, 25, 50, 75, 100].map((pt) => {
-            const y = 14 + (pt / 100) * 96;
+            const y = 16 + (pt / 100) * 102;
             return (
               <g key={pt}>
                 <line
@@ -241,25 +390,36 @@ export default function ResultsLog({
 
           {results.map((r, idx) => {
             const x = 68 + idx * 66;
-            const dropY = 14 + (r.score / 100) * 96;
+            const dropY = 16 + (r.score / 100) * 102;
             const color =
               r.tier === "miss" ? "#3d4f6e" : TIERS[r.tier].color;
+            const icon = tierIconSrc(r.tier);
 
             return (
               <g key={r.promptId}>
                 <line
                   x1={x}
-                  y1={14}
+                  y1={16}
                   x2={x}
                   y2={dropY}
                   stroke={color}
                   strokeOpacity="0.65"
                   strokeWidth="1.5"
                 />
-                <circle cx={x} cy={dropY} r="5" fill={color} />
+                {icon ? (
+                  <image
+                    href={icon}
+                    x={x - 9}
+                    y={dropY - 9}
+                    width="18"
+                    height="18"
+                  />
+                ) : (
+                  <circle cx={x} cy={dropY} r="4" fill={color} />
+                )}
                 <text
                   x={x}
-                  y={128}
+                  y={138}
                   textAnchor="middle"
                   fill="#7d93b8"
                   fontSize="12"
@@ -270,84 +430,290 @@ export default function ResultsLog({
             );
           })}
         </svg>
+      </div>
 
-        {/* Per-Round Answer Breakdown */}
-        <div className="flex flex-col gap-2 mt-3">
-          {results.map((r, idx) => {
-            const rev = revealed?.[idx];
-            const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
+      {/* SECTION 2 (Image 3): THE BEARING & Action Buttons */}
+      <div className="pt-1">
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
+          <span className="text-[#e8f1ff]">THE BEARING</span>
+          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
+        </div>
+
+        <div className="flex flex-col divide-y divide-[#1b2c47]/70 text-sm">
+          {SCORE_BANDS.map((b) => {
+            const active = b.min === band.min;
+            const tierColor = TIERS[b.tier].cssVar;
             return (
               <div
-                key={r.promptId}
-                className="border-b border-[#7d93b838] pb-1.5 flex flex-col gap-0.5"
+                key={b.min}
+                className="flex items-center gap-4 py-2"
+                style={{
+                  color: active ? "#e8f1ff" : "rgba(125,147,184,0.58)",
+                }}
               >
-                <div className="flex items-center justify-between text-base">
-                  <span className="text-[#e8f1ff]">
-                    {idx + 1}.{" "}
-                    {r.matchedCanonical ?? (r.submittedAnswer || "(timed out)")}
+                <img
+                  src={bandIconSrc(b.tier)}
+                  alt={b.tier}
+                  className={`w-5 h-5 shrink-0 ${active ? "opacity-100" : "opacity-55"}`}
+                />
+                <span
+                  className="w-20 shrink-0 tracking-wider"
+                  style={{ color: tierColor, opacity: active ? 1 : 0.72 }}
+                >
+                  {b.range}
+                </span>
+                <span className="flex-1">{b.verdict}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex flex-col gap-2.5 mt-5">
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={handleCopyResult}
+              className="flex-1 py-3 bg-[#ff5d8f] border-b-4 border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
+            >
+              {copied ? "COPIED LINK ✓" : "COPY RESULT"}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="px-5 py-3 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.18em] text-[#e8f1ff] cursor-pointer"
+            >
+              SHARE...
+            </button>
+          </div>
+
+          {onPlayAgain ? (
+            <button
+              type="button"
+              onClick={onPlayAgain}
+              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
+            >
+              {playAgainLabel}
+            </button>
+          ) : (
+            <Link
+              href="/unlimited"
+              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 text-center block"
+            >
+              KEEP DIVING ∞
+            </Link>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-0.5">
+            <button
+              type="button"
+              onClick={handleArchiveSave}
+              disabled={archiveStatus === "saving" || archiveStatus === "saved"}
+              className="px-5 py-2.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70"
+            >
+              {archiveStatus === "saving"
+                ? "SAVING..."
+                : archiveStatus === "saved"
+                  ? "ARCHIVED ✓"
+                  : "ARCHIVE ⟲"}
+            </button>
+            {archiveStatus === "auth" && (
+              <Link
+                href="/account"
+                className="text-sm text-[#ff9f43] underline tracking-wider"
+              >
+                Sign in with Google to save to your 100-game archive →
+              </Link>
+            )}
+            {archiveStatus === "error" && (
+              <span className="text-sm text-[#ff5d8f]">
+                Could not save game. Try again.
+              </span>
+            )}
+            {isSharedView && (
+              <Link
+                href="/"
+                className="ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest"
+              >
+                PLAY TODAY&apos;S DIVE →
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 3 (Image 1 & Image 4): THE CATCH */}
+      <div className="pt-2">
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
+          <span className="text-[#e8f1ff]">THE CATCH</span>
+          <span>TAP A ROUND FOR EVERY ANSWER</span>
+          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
+        </div>
+
+        <div className="flex flex-col divide-y divide-[#1b2c47]">
+          {results.map((r, idx) => {
+            const isExpanded = expandedRound === idx;
+            const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
+            const tierColor = tierInfo ? tierInfo.cssVar : "#7d93b8";
+            const icon = tierIconSrc(r.tier);
+            const promptLabel =
+              r.promptText ??
+              prompts?.[idx]?.text ??
+              revealed?.[idx]?.text ??
+              `Round ${idx + 1}`;
+            const displayAnswer =
+              r.matchedCanonical ?? (r.submittedAnswer || "—");
+            const rev = revealed?.[idx];
+            const othersCount = estimateOtherPlayers(r.tier, displayAnswer);
+
+            const tierBuckets: {
+              key: string;
+              label: string;
+              icon: string;
+              color: string;
+              items: RevealAnswerEntry[];
+            }[] = rev
+              ? [
+                  {
+                    key: "krillion",
+                    label: "ONE IN A KRILLION",
+                    icon: ASSETS.tiers.krillion,
+                    color: TIERS.krillion.cssVar,
+                    items: (rev.krillionGems ?? []).slice(0, 1),
+                  },
+                  {
+                    key: "deepcut",
+                    label: "DEEP CUT",
+                    icon: ASSETS.tiers.deepcut,
+                    color: TIERS.deepcut.cssVar,
+                    items: (rev.deepCuts ?? []).slice(0, 5),
+                  },
+                  {
+                    key: "rare",
+                    label: "RARE",
+                    icon: ASSETS.tiers.rare,
+                    color: TIERS.rare.cssVar,
+                    items: (rev.rare ?? []).slice(0, 5),
+                  },
+                  {
+                    key: "schooler",
+                    label: "SCHOOLER",
+                    icon: ASSETS.tiers.schooler,
+                    color: TIERS.schooler.cssVar,
+                    items: (rev.schooler ?? []).slice(0, 5),
+                  },
+                  {
+                    key: "plankton",
+                    label: "PLANKTON",
+                    icon: ASSETS.tiers.fossil,
+                    color: TIERS.plankton.cssVar,
+                    items: (rev.plankton ?? []).slice(0, 5),
+                  },
+                ]
+              : [];
+
+            return (
+              <div key={r.promptId} className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedRound((prev) => (prev === idx ? null : idx))
+                  }
+                  className={`w-full text-left px-3 py-3 flex items-center gap-3 transition-colors cursor-pointer border ${
+                    isExpanded
+                      ? "border-[#4de3ff] bg-[#7d93b8]/15"
+                      : "border-transparent hover:bg-[#7d93b8]/15"
+                  }`}
+                >
+                  <span className="w-4 text-sm text-[#7d93b8] shrink-0">
+                    {idx + 1}
                   </span>
-                  <span
-                    style={{
-                      color: tierInfo ? tierInfo.cssVar : "var(--tier-miss)",
-                    }}
-                  >
-                    {tierInfo
-                      ? `${tierInfo.emoji} ${tierInfo.name} (+${r.score})`
-                      : "⬛ Miss (+0)"}
-                  </span>
-                </div>
-                {rev && rev.krillionGems.length > 0 && (
-                  <div className="text-xs text-[#ffd166]">
-                    🌟 Krillion gem:{" "}
-                    {rev.krillionGems.map((g) => g.canonical).join(", ")}
+                  {icon ? (
+                    <img
+                      src={icon}
+                      alt={r.tier}
+                      className="w-6 h-6 shrink-0"
+                    />
+                  ) : (
+                    <span className="w-6 text-center text-sm shrink-0">⬛</span>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs tracking-[0.16em] text-[#7d93b8] uppercase truncate">
+                      {promptLabel}
+                    </div>
+                    <div className="text-xl text-[#e8f1ff] truncate">
+                      {displayAnswer}
+                    </div>
+                    <div
+                      className="text-xs tracking-wide"
+                      style={{ color: tierColor }}
+                    >
+                      {r.tier === "miss" ? (
+                        <span className="text-[#7d93b8]">
+                          the clock beat you to it.
+                        </span>
+                      ) : (
+                        <>
+                          {othersCount.toLocaleString()}{" "}
+                          <span className="text-[#7d93b8]">
+                            other players chose this
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className="text-xl tracking-wider"
+                      style={{ color: tierColor }}
+                    >
+                      {r.score}
+                    </span>
+                    <span className="text-lg text-[#7d93b8]">
+                      {isExpanded ? "−" : "+"}
+                    </span>
+                  </div>
+                </button>
+
+                {isExpanded && (
+                  <div className="bg-[#081120]/95 border-x border-b border-[#1b2c47] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
+                    {tierBuckets.some((b) => b.items.length > 0) ? (
+                      tierBuckets.map((bucket) =>
+                        bucket.items.map((item) => (
+                          <div
+                            key={`${bucket.key}-${item.canonical}`}
+                            className="flex items-center justify-between gap-3 py-1 border-b border-[#1b2c47]/40 last:border-b-0"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={bucket.icon}
+                                alt={bucket.label}
+                                className="w-4 h-4 shrink-0"
+                              />
+                              <span className="text-lg text-[#e8f1ff] truncate">
+                                {item.canonical}
+                              </span>
+                            </div>
+                            <span
+                              className="text-base shrink-0 tracking-wider"
+                              style={{ color: bucket.color }}
+                            >
+                              +{item.score}
+                            </span>
+                          </div>
+                        ))
+                      )
+                    ) : (
+                      <p className="text-sm text-[#7d93b8]">
+                        Answer breakdown unavailable for this round.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
-      </div>
-
-      {/* The Bearing */}
-      <div className="border-t border-[#7d93b838] pt-3">
-        <p className="text-xs tracking-[0.22em] text-[#7d93b8] uppercase mb-2">
-          THE BEARING
-        </p>
-        <div className="grid grid-cols-1 gap-1 text-sm">
-          {SCORE_BANDS.map((b) => (
-            <div
-              key={b.min}
-              className="flex justify-between gap-3"
-              style={{
-                color:
-                  b.min === band.min ? "#e8f1ff" : "rgba(125,147,184,0.65)",
-              }}
-            >
-              <span className="shrink-0">{b.range}</span>
-              <span className="text-right">{b.verdict}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 pt-1">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex-1 py-3 bg-[#101d33] border-2 border-[#4de3ff] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] cursor-pointer"
-        >
-          {copied ? "Copied ✓" : "Copy result"}
-        </button>
-        {onPlayAgain && (
-          <button
-            type="button"
-            onClick={onPlayAgain}
-            className="flex-1 py-3 bg-[#ff5d8f] text-[#050a14] text-xl tracking-[0.2em] hover:opacity-90 cursor-pointer"
-          >
-            {playAgainLabel}
-          </button>
-        )}
       </div>
     </div>
   );
