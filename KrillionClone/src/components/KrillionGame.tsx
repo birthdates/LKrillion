@@ -13,6 +13,7 @@ interface PromptItem {
   id: string;
   roundIndex: number;
   text: string;
+  category?: string | null;
 }
 
 interface RoundResult {
@@ -926,9 +927,16 @@ export default function KrillionGame({
             ) : session?.status === "active" && currentPrompt ? (
               <div className="flex flex-col gap-5">
                 <div className="bg-[#081120]/90 border border-[#1b2c47] p-6 text-center">
-                  <p className="text-sm tracking-[0.25em] text-[#ff5d8f] mb-2">
-                    PROMPT {session.currentRound + 1} OF {prompts.length}
-                  </p>
+                  <div className="flex items-center justify-center gap-3 mb-2 flex-wrap">
+                    <p className="text-sm tracking-[0.25em] text-[#ff5d8f]">
+                      PROMPT {session.currentRound + 1} OF {prompts.length}
+                    </p>
+                    {currentPrompt.category && (
+                      <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-[#4de3ff]/40 bg-[#4de3ff]/10 text-[#4de3ff]">
+                        {currentPrompt.category}
+                      </span>
+                    )}
+                  </div>
                   <h1 className="text-3xl sm:text-4xl text-[#e8f1ff] leading-snug">
                     {currentPrompt.text}
                   </h1>

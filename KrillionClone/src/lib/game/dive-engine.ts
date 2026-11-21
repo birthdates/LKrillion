@@ -59,6 +59,7 @@ export async function getDivePrompts(date: string) {
         id: prompts.id,
         roundIndex: prompts.roundIndex,
         text: prompts.text,
+        category: prompts.category,
         templateKey: prompts.templateKey,
         paramsJson: prompts.paramsJson,
       })

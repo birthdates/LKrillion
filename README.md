@@ -147,6 +147,7 @@ The codebase is organized into cleanly partitioned domain modules inside `Krilli
 ```
 KrillionClone/
 ├── drizzle/                    # Drizzle ORM schema migrations
+├── prompts/                    # Gemini web prompt templates (e.g., manual pack generator)
 ├── public/                     # Static media
 │   ├── tiers/                  # Pixel art creature sprites (krillion-gold, deepcut, rare, schooler, fossil)
 │   ├── fonts/                  # Custom VT323 pixel font
@@ -154,6 +155,7 @@ KrillionClone/
 ├── scripts/                    # CLI operational scripts
 │   ├── seed.ts                 # Database seed script (daily dive, prompts, answers)
 │   ├── generate-daily.ts       # Gemini-powered automated dive generator
+│   ├── regen-daily-questions.ts # Two-phase expansive dive regenerator
 │   └── sync-datasets.ts        # Canonical trivia corpus sync
 └── src/
     ├── app/                    # Next.js App Router
@@ -319,9 +321,18 @@ The application includes dedicated maintenance scripts in `KrillionClone/scripts
 | Command | Script | Description |
 | :--- | :--- | :--- |
 | `npm run db:push` | `drizzle-kit push` | Applies schema updates in `src/lib/db/schema.ts` directly to PostgreSQL |
-| `npm run seed` | `scripts/seed.ts` | Populates Dive #128, categories, trivia prompts, and tier answer dictionaries |
+| `npm run seed` | `scripts/seed.ts` | Populates dives, categories, trivia prompts, and tier answer dictionaries from `data/dives.json` |
 | `npm run generate` | `scripts/generate-daily.ts` | Calls Gemini API to generate 7 novel prompts and pre-ranked answer bands |
+| `npm run regen-daily-questions` | `scripts/regen-daily-questions.ts` | Regenerates today's daily dive with two-phase expansive validation |
 | `npm run sync-datasets` | `scripts/sync-datasets.ts` | Refreshes offline canonical dictionaries for instant local fuzzy matching |
+
+#### Manual Pack Generation (`prompts/gemini-pack-generator.md`)
+
+If you want to generate daily trivia packs without using automated Gemini API calls (e.g., using a Gemini web/mobile subscription directly):
+1. Copy the prompt template from [`KrillionClone/prompts/gemini-pack-generator.md`](file:///Users/liam/Documents/GitHub/Krillion/KrillionClone/prompts/gemini-pack-generator.md).
+2. Paste it into the Gemini web or mobile app.
+3. Save the resulting JSON payload to `KrillionClone/data/dives.json`.
+4. Run `npm run seed` to load the generated dive packs and tiered answers into the database.
 
 ---
 

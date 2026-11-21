@@ -38,6 +38,7 @@ async function main() {
   const filePath = path.join(process.cwd(), "data", "dives.json");
   if (!fs.existsSync(filePath)) {
     console.log(`[Seed] Seed file not found at ${filePath}. Nothing to seed.`);
+    console.log(`[Seed] Tip: Generate questions with 'npm run generate' or copy prompts/gemini-pack-generator.md into Gemini web and save the output to data/dives.json.`);
     return;
   }
 

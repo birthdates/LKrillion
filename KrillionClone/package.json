@@ -11,6 +11,12 @@
     "db:studio": "drizzle-kit studio",
     "seed": "tsx scripts/seed.ts",
     "generate": "tsx scripts/generate-daily.ts",
+    "regen-daily-questions": "tsx scripts/regen-daily-questions.ts",
+    "regen:today": "tsx scripts/regen-daily-questions.ts",
+    "dives:check": "tsx scripts/health-check-dives.ts --check",
+    "dives:heal": "tsx scripts/health-check-dives.ts --heal",
+    "dives:buffer": "tsx scripts/health-check-dives.ts --heal --days 3",
+    "dives:daemon": "tsx scripts/health-check-dives.ts --daemon",
     "sync-datasets": "tsx scripts/sync-datasets.ts"
   },
   "dependencies": {

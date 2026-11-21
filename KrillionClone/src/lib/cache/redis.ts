@@ -1,11 +1,28 @@
+import fs from "node:fs";
+import path from "node:path";
 import Redis from "ioredis";
 
 const globalForRedis = globalThis as unknown as {
   __krillionRedis?: Redis;
 };
 
-const redisUrl =
-  process.env.REDIS_URL as string;
+function getRedisUrl(): string {
+  if (process.env.REDIS_URL) return process.env.REDIS_URL;
+  try {
+    const envPath = path.join(process.cwd(), ".env.local");
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, "utf-8");
+      const match = content.match(/^REDIS_URL=["']?([^"'\r\n]+)["']?/m);
+      if (match) {
+        process.env.REDIS_URL = match[1];
+        return match[1];
+      }
+    }
+  } catch {}
+  return "redis://127.0.0.1:6379";
+}
+
+const redisUrl = getRedisUrl();
 let isReady = false;
 
 function createRedisClient(): Redis {

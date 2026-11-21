@@ -18,16 +18,33 @@ export interface DatasetMatchResult {
   wasFuzzy: boolean;
 }
 
-function tierFromPercentile(
+export function tierFromPercentile(
   rankIndexZeroBased: number,
   totalCount: number
 ): Exclude<TierId, "miss"> {
-  if (totalCount <= 1) return "krillion";
+  if (totalCount <= 0) return "plankton";
+  if (totalCount === 1) return "krillion";
+
+  // Reverse-cascade guarantees: last item is always Krillion (trench-floor obscurity)
+  if (rankIndexZeroBased === totalCount - 1) return "krillion";
+
+  // For small pools (< 20 items), assign exact index slots to guarantee all 6 tiers exist
+  if (totalCount < 20) {
+    if (rankIndexZeroBased === 0) return "plankton";
+    if (rankIndexZeroBased === 1) return "tooclever"; // False obscurity trap
+    const deepCutFloor = Math.max(totalCount - 3, 3);
+    if (rankIndexZeroBased >= deepCutFloor) return "deepcut";
+    const rareFloor = Math.max(Math.floor(totalCount * 0.5), 2);
+    if (rankIndexZeroBased >= rareFloor) return "rare";
+    return "schooler";
+  }
+
+  // Proportional percentile scaling for medium/large pools (>= 20 items)
   const pct = rankIndexZeroBased / totalCount;
-  if (pct < 0.02) return "plankton";
-  if (pct < 0.06) return "tooclever";
-  if (pct < 0.25) return "schooler";
-  if (pct < 0.65) return "rare";
+  if (rankIndexZeroBased === 0 || pct < 0.03) return "plankton";
+  if (rankIndexZeroBased === 1 || pct < 0.08) return "tooclever";
+  if (pct < 0.30) return "schooler";
+  if (pct < 0.70) return "rare";
   if (pct < 0.95) return "deepcut";
   return "krillion";
 }

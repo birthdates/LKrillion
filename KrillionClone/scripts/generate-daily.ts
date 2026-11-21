@@ -3,8 +3,14 @@ import path from "node:path";
 import { desc, eq } from "drizzle-orm";
 import { db } from "../src/lib/db";
 import { dailyDives, promptAnswers, prompts } from "../src/lib/db/schema";
-import { TIERS, TierId } from "../src/lib/game/constants";
+import { GAME_CONFIG, TIERS, TierId } from "../src/lib/game/constants";
 import { normalizeAnswer } from "../src/lib/game/normalize";
+import { cacheDel } from "../src/lib/cache/cache";
+import {
+  getPromptGenerationRules,
+  validatePromptAnswers,
+  TierAnswer,
+} from "../src/lib/ai/tier-validator";
 
 interface GeneratedAnswer {
   canonical: string;
@@ -44,6 +50,7 @@ function loadEnvLocal() {
     }
   }
 }
+loadEnvLocal();
 
 function addDays(dateStr: string, days: number): string {
   const d = new Date(`${dateStr}T00:00:00Z`);
@@ -82,14 +89,8 @@ Return ONLY valid JSON with shape:
 
 Rules:
 - Exactly 7 prompts per day (roundIndex 0..6) across varied categories (Geography, Movies, Music, Science, Food, Pop Culture, Animals).
-- Each prompt must have 45-70 valid answers distributed across these exact tiers:
-  - "plankton" (5-8): most obvious answers
-  - "tooclever" (4-6): cliché "trying to be obscure" picks
-  - "schooler" (12-18): solid mid-tier answers
-  - "rare" (12-18): uncommon valid answers
-  - "deepcut" (8-12): genuinely obscure valid answers
-  - "krillion" (2-3): ultra-obscure valid trench-floor gems
-- Include common abbreviations/short forms in "aliases".`;
+
+${getPromptGenerationRules()}`;
 
   let lastError: Error | null = null;
 
@@ -141,6 +142,87 @@ Rules:
   throw lastError ?? new Error("All Gemini models failed");
 }
 
+async function rerollSinglePrompt(
+  apiKey: string,
+  candidate: GeneratedPrompt,
+  category: string,
+  roundIndex: number,
+  maxRetries = 5
+): Promise<GeneratedPrompt> {
+  let current = candidate;
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const validation = validatePromptAnswers({
+      ...current,
+      answers: current.answers as TierAnswer[],
+    });
+
+    if (validation.valid) {
+      return current;
+    }
+
+    console.warn(
+      `[TierValidator] Round ${roundIndex + 1} ("${current.text || "unnamed"}") failed validation (attempt ${attempt}/${maxRetries}): ${validation.reasons.join("; ")}. Re-rolling slot in category "${category}"...`
+    );
+
+    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    const promptText = `Generate a single expansive replacement prompt with 65–85 valid answers (Round ${roundIndex + 1}) for LKrillion in category "${category}".
+The previous candidate failed validation: ${validation.reasons.join("; ")}.
+
+${getPromptGenerationRules()}
+
+Return ONLY valid JSON:
+{
+  "prompt": {
+    "roundIndex": ${roundIndex},
+    "category": "${category}",
+    "text": "Name a...",
+    "answers": [
+      { "canonical": "...", "aliases": [], "tier": "krillion" }
+    ]
+  }
+}`;
+
+    for (const model of models) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: promptText }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.9,
+            },
+          }),
+        });
+
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const raw = data.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text ?? "")
+          .join("")
+          .trim();
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as { prompt: GeneratedPrompt };
+        if (parsed?.prompt?.answers?.length) {
+          current = parsed.prompt;
+          break;
+        }
+      } catch {
+        // Try next model
+      }
+    }
+  }
+
+  return current;
+}
+
 async function main() {
   loadEnvLocal();
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -154,16 +236,44 @@ async function main() {
   const daysArg = process.argv.find((a) => a.startsWith("--days="));
   const daysCount = Math.min(7, Math.max(1, Number(daysArg?.split("=")[1] ?? 1)));
 
-  const latestDives = await db
-    .select()
-    .from(dailyDives)
-    .orderBy(desc(dailyDives.date))
-    .limit(1);
-  const lastDive = latestDives[0];
-  const startDate = lastDive
-    ? addDays(lastDive.date, 1)
-    : new Date().toISOString().slice(0, 10);
-  const startDayNumber = lastDive ? lastDive.dayNumber + 1 : 128;
+  const dateArg = process.argv.find((a) => a.startsWith("--date="));
+  const todayFlag = process.argv.includes("--today");
+
+  let startDate: string;
+  let startDayNumber: number;
+
+  const nowUtc = new Date();
+  const shifted = new Date(
+    nowUtc.getTime() - GAME_CONFIG.DAILY_RESET_UTC_HOUR * 60 * 60 * 1000
+  );
+  const actualToday = shifted.toISOString().slice(0, 10);
+
+  if (todayFlag || dateArg?.split("=")[1] === "today") {
+    startDate = actualToday;
+    const existing = await db
+      .select()
+      .from(dailyDives)
+      .where(eq(dailyDives.date, startDate))
+      .limit(1);
+    startDayNumber = existing[0]?.dayNumber ?? 128;
+  } else if (dateArg) {
+    startDate = dateArg.split("=")[1];
+    const existing = await db
+      .select()
+      .from(dailyDives)
+      .where(eq(dailyDives.date, startDate))
+      .limit(1);
+    startDayNumber = existing[0]?.dayNumber ?? 128;
+  } else {
+    const latestDives = await db
+      .select()
+      .from(dailyDives)
+      .orderBy(desc(dailyDives.date))
+      .limit(1);
+    const lastDive = latestDives[0];
+    startDate = lastDive ? addDays(lastDive.date, 1) : actualToday;
+    startDayNumber = lastDive ? lastDive.dayNumber + 1 : 128;
+  }
 
   console.log(
     `Generating ${daysCount} day(s) starting at ${startDate} (Dive #${startDayNumber}) in 1 batch request...`
@@ -194,7 +304,30 @@ async function main() {
         set: { dayNumber: dive.dayNumber, resetsAt: resetDate.toISOString() },
       });
 
-    for (const p of dive.prompts) {
+    const finalPrompts: GeneratedPrompt[] = [];
+    for (let i = 0; i < dive.prompts.length; i++) {
+      const p = dive.prompts[i];
+      const category =
+        p.category ??
+        [
+          "Geography",
+          "Movies",
+          "Music",
+          "Science",
+          "Food",
+          "Pop Culture",
+          "Animals",
+        ][i % 7];
+      const validated = await rerollSinglePrompt(
+        apiKey,
+        p,
+        category,
+        p.roundIndex ?? i
+      );
+      finalPrompts.push(validated);
+    }
+
+    for (const p of finalPrompts) {
       const promptId = `${dive.date}:p${p.roundIndex + 1}`;
       await db
         .insert(prompts)
@@ -233,6 +366,12 @@ async function main() {
     console.log(
       `Generated & seeded Dive #${dive.dayNumber} (${dive.date}) with ${dive.prompts.length} prompts.`
     );
+
+    // Evict cached active dive and prompts so the app serves fresh questions immediately
+    await cacheDel("dive:active:today");
+    await cacheDel(`dive:active:${dive.date}`);
+    await cacheDel(`dive:prompts:${dive.date}`);
+    await cacheDel("leaderboards:daily:v1");
   }
 }
 

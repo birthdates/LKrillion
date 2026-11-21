@@ -61,6 +61,7 @@ export async function GET(req: Request) {
       id: p.id,
       roundIndex: p.roundIndex,
       text: p.text,
+      category: p.category ?? null,
     })),
     session: synced
       ? {

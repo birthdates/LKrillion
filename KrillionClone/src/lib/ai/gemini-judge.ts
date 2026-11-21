@@ -3,7 +3,7 @@ import { TierId } from "../game/constants";
 export interface JudgeResult {
   valid: boolean;
   canonical: string;
-  tier: Exclude<TierId, "miss" | "krillion">;
+  tier: Exclude<TierId, "miss">;
 }
 
 const ALLOWED_FALLBACK_TIERS = new Set([
@@ -12,6 +12,7 @@ const ALLOWED_FALLBACK_TIERS = new Set([
   "schooler",
   "rare",
   "deepcut",
+  "krillion",
 ]);
 
 /**
@@ -35,12 +36,14 @@ export async function judgeAnswerWithGemini(
   const systemPrompt = `You are the strict answer judge for LKrillion, a trivia game.
 Given a prompt and a player's answer, determine if the answer is factually real and STRICTLY satisfies every constraint of the prompt.
 Player answers may be common colloquial abbreviations, acronyms, or initialisms (e.g., 'bo4' for 'Call of Duty: Black Ops 4', 'botw' for 'The Legend of Zelda: Breath of the Wild', 'gta5' for 'Grand Theft Auto V'). If the abbreviation unambiguously identifies a valid candidate, return valid: true and the full canonical title.
-If valid, return its clean canonical display name and assign an obscurity tier:
-- "plankton": top obvious answer anyone thinks of
-- "tooclever": cliché "trying to be obscure" answer
-- "schooler": common/well-known answer
-- "rare": uncommon valid answer
-- "deepcut": genuinely obscure valid answer
+If valid, return its clean canonical display name and assign an obscurity tier.
+Note: The pre-seeded database bank already holds the top 60–80 common and notable answers. An unlisted valid entry is by definition niche:
+- "krillion": Trench-floor gem! Ultra-obscure, niche cult media, forgotten indie work, or deep cult lore (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", an obscure weapon from an anime/light novel/MUD).
+- "deepcut": Hardcore trivia or deep-lore entry from a recognizable franchise (e.g. a specific named weapon in the Tolkien or Star Wars extended universe, or a cult film like Krull).
+- "rare": Uncommon valid entry from recognizable mainstream works.
+- "tooclever": The false-obscurity trap (famous trivia pun, meme, or cliché technicality like BFG 9000 or Djibouti).
+- "schooler": Solid mid-tier answer if somehow missing from the pre-seeded bank.
+- "plankton": Top obvious answer anyone blurts out if somehow missing from the pre-seeded bank.
 
 STRICT CAPITALIZATION RULES FOR "canonical":
 - Sentence casing: The very first letter MUST be capitalized (e.g. "Cheetah", "Dustpan", "Northern pike", "Sordid snapper").
@@ -48,7 +51,7 @@ STRICT CAPITALIZATION RULES FOR "canonical":
 - Common nouns/adjectives (like pike, snapper, fish, shark, bear, pan, car, river, mountain) MUST be lowercase unless they are the first word.
 - Examples: "Northern pike", "Sordid snapper", "Atlantic salmon", "Bengal tiger", "Great white shark", "Dustpan", "Papua New Guinea", "New York City".
 
-Return ONLY JSON: {"valid": boolean, "canonical": string, "tier": "plankton"|"tooclever"|"schooler"|"rare"|"deepcut"}`;
+Return ONLY JSON: {"valid": boolean, "canonical": string, "tier": "plankton"|"tooclever"|"schooler"|"rare"|"deepcut"|"krillion"}`;
 
   try {
     const res = await fetch(url, {

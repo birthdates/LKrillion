@@ -16,6 +16,11 @@ import {
 } from "../db/schema";
 import { TIERS, TierId } from "../game/constants";
 import { normalizeAnswer } from "../game/normalize";
+import {
+  getPromptGenerationRules,
+  validatePromptAnswers,
+  TierAnswer,
+} from "./tier-validator";
 
 export const MAX_UNLIMITED_POOL = 50_000;
 
@@ -135,6 +140,64 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
   throw new Error(`All Gemini models failed: ${String(lastErr)}`);
 }
 
+export async function generateOrRerollPrompt(
+  candidate: GeneratedPrompt,
+  category: string,
+  roundIndex: number,
+  maxRetries = 5
+): Promise<GeneratedPrompt> {
+  let current = candidate;
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    // If it's a dataset template, validation passes automatically
+    if (current.templateKey) {
+      return current;
+    }
+
+    const validation = validatePromptAnswers({
+      ...current,
+      answers: current.answers as TierAnswer[] | undefined,
+    });
+
+    if (validation.valid) {
+      return current;
+    }
+
+    console.warn(
+      `[TierValidator] Round ${roundIndex} ("${current.text || "unnamed"}") failed validation (attempt ${attempt}/${maxRetries}): ${validation.reasons.join("; ")}. Re-rolling slot in category "${category}"...`
+    );
+
+    try {
+      const retryPrompt = `You are generating a single expansive replacement round with 65–85 valid answers (Round ${roundIndex + 1}) for LKrillion in category "${category}".
+The previous candidate failed validation: ${validation.reasons.join("; ")}.
+
+${getPromptGenerationRules()}
+
+Return ONLY valid JSON matching this shape:
+{
+  "prompt": {
+    "roundIndex": ${roundIndex},
+    "category": "${category}",
+    "text": "Name a...",
+    "templateKey": null,
+    "params": null,
+    "answers": [
+      { "canonical": "Answer", "aliases": [], "tier": "krillion" }
+    ]
+  }
+}`;
+      const res = await callGeminiJson<{ prompt: GeneratedPrompt }>(retryPrompt);
+      if (res?.prompt) {
+        current = res.prompt;
+      }
+    } catch (err) {
+      console.error(`[TierValidator] Slot re-roll call failed on attempt ${attempt}:`, err);
+    }
+  }
+
+  return current;
+}
+
 export async function generateDailyBatch(daysAhead = 7): Promise<number> {
   const latestRows = await db
     .select()
@@ -183,14 +246,7 @@ Return ONLY valid JSON matching:
   ]
 }
 
-Rules for pre-scored answers (when templateKey is null):
-- At least 40 answers per prompt.
-- Exactly 1 "krillion" gem.
-- 5+ "deepcut"
-- 8+ "rare"
-- 10+ "schooler"
-- 5+ "tooclever"
-- 5+ "plankton"`;
+${getPromptGenerationRules()}`;
 
   const parsed = await callGeminiJson<{ dives: GeneratedDive[] }>(promptText);
   if (!parsed.dives || !Array.isArray(parsed.dives)) {
@@ -218,7 +274,25 @@ Rules for pre-scored answers (when templateKey is null):
         },
       });
 
-    for (const p of dive.prompts) {
+    const finalPrompts: GeneratedPrompt[] = [];
+    for (let i = 0; i < dive.prompts.length; i++) {
+      const p = dive.prompts[i];
+      const cat =
+        p.category ??
+        [
+          "Geography",
+          "Pop Culture",
+          "Movies",
+          "Science",
+          "Literature",
+          "Sports",
+          "Music",
+        ][i % 7];
+      const validated = await generateOrRerollPrompt(p, cat, p.roundIndex ?? i);
+      finalPrompts.push(validated);
+    }
+
+    for (const p of finalPrompts) {
       const promptId = `${dive.date}:p${p.roundIndex + 1}`;
       await db
         .insert(prompts)
@@ -304,7 +378,9 @@ Return ONLY valid JSON:
 Rules:
 - Exactly 7 prompts per game.
 - Varied categories across trivia domains.
-- Mix dataset templates (templateKey + params, answers: []) with creative prompts (templateKey: null, answers: 40+).`;
+- Mix dataset templates (templateKey + params, answers: []) with creative prompts (templateKey: null).
+
+${getPromptGenerationRules()}`;
 
   const parsed = await callGeminiJson<{ games: GeneratedUnlimitedGame[] }>(
     promptText
@@ -319,13 +395,21 @@ Rules:
   for (const game of parsed.games) {
     if (!game.prompts || game.prompts.length < 7) continue;
 
+    const validatedPrompts: GeneratedPrompt[] = [];
+    for (let i = 0; i < 7; i++) {
+      const p = game.prompts[i];
+      const category = p.category ?? "General Trivia";
+      const validP = await generateOrRerollPrompt(p, category, p.roundIndex ?? i);
+      validatedPrompts.push(validP);
+    }
+
     const gameId = crypto.randomUUID();
     await db.insert(unlimitedGames).values({
       id: gameId,
       createdAt: now,
     });
 
-    for (const p of game.prompts.slice(0, 7)) {
+    for (const p of validatedPrompts) {
       const promptId = `${gameId}:p${p.roundIndex + 1}`;
       await db.insert(unlimitedPrompts).values({
         id: promptId,
