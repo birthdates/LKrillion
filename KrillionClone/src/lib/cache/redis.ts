@@ -5,9 +5,7 @@ const globalForRedis = globalThis as unknown as {
 };
 
 const redisUrl =
-  process.env.REDIS_URL ??
-  "redis://:f83f15690bbf2cc1d5e1254f13b914048aff295f796cd2fc@127.0.0.1:6379";
-
+  process.env.REDIS_URL as string;
 let isReady = false;
 
 function createRedisClient(): Redis {

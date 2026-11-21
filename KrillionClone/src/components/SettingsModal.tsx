@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PixelGoogleIcon from "./PixelGoogleIcon";
 
 export interface LKrillionSettings {
@@ -10,6 +10,8 @@ export interface LKrillionSettings {
   answerCorrections: boolean;
   clearRejected: boolean;
   shareLink: boolean;
+  weatherSounds: boolean;
+  ambientSounds: boolean;
 }
 
 interface SettingsModalProps {
@@ -39,7 +41,7 @@ function PixelToggle({
       className={`w-16 h-8 p-0.5 border flex items-center cursor-pointer transition-colors shrink-0 ${
         checked
           ? "border-[#4de3ff] bg-[#081726] justify-end shadow-[0_0_10px_rgba(77,227,255,0.28)]"
-          : "border-[#2a3b59] bg-[#050a14] justify-start"
+          : "border-[#2a3c5a] bg-[#050a14] justify-start"
       }`}
     >
       <span
@@ -64,6 +66,20 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -97,6 +113,16 @@ export default function SettingsModal({
       title: "SHARE LINK",
       desc: "Add an lkrillion.io link under shared results.",
     },
+    {
+      key: "weatherSounds",
+      title: "WEATHER SOUNDS",
+      desc: "Dynamic surface rain, wind, and storm atmosphere.",
+    },
+    {
+      key: "ambientSounds",
+      title: "AMBIENT SOUNDS",
+      desc: "Deep ocean hydrophone rumble and water atmosphere.",
+    },
   ];
 
   const handleDeleteAccount = async () => {
@@ -111,21 +137,24 @@ export default function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 overflow-y-auto py-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-black/75 backdrop-blur-sm select-none"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-[#081120] border border-[#2a3b59] p-6 relative shadow-[0_0_40px_rgba(0,0,0,0.85)]"
+        className="w-full max-w-md my-auto bg-[#081120]/95 border border-[#2a3c5a] p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.9)] backdrop-blur-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-end mb-4">
+        <div className="flex items-center justify-between mb-5 border-b border-[#2a3c5a]/70 pb-3">
+          <span className="text-xl tracking-[0.22em] text-[#e8f1ff]">
+            SETTINGS
+          </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="w-9 h-9 border border-[#2a3b59] bg-[#0c182c] text-[#7d93b8] hover:text-[#e8f1ff] hover:border-[#4de3ff] text-xl flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 border border-[#2a3c5a] bg-[#0c182c] text-[#7d93b8] hover:text-[#e8f1ff] hover:border-[#4de3ff] text-lg flex items-center justify-center cursor-pointer transition-colors"
           >
-            X
+            ✕
           </button>
         </div>
 
@@ -159,14 +188,30 @@ export default function SettingsModal({
           })}
         </div>
 
-        <div className="mt-7 pt-4 border-t border-dashed border-[#2a3b59] flex flex-col gap-3">
-          <Link
-            href="/leaderboards"
-            onClick={onClose}
-            className="block w-full py-2.5 bg-[#081120] border border-[#2a3b59] hover:border-[#4de3ff] text-center text-base tracking-[0.2em] text-[#4de3ff]"
-          >
-            LEADERBOARDS →
-          </Link>
+        <div className="mt-7 pt-4 border-t border-dashed border-[#2a3c5a] flex flex-col gap-3">
+          {!isLoggedIn ? (
+            <div className="flex flex-col gap-1.5">
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="w-full py-2.5 bg-[#060c16] border border-[#1b2537] text-center text-base tracking-[0.2em] text-[#4d5f7a] cursor-not-allowed select-none opacity-60"
+              >
+                LEADERBOARDS →
+              </button>
+              <p className="text-sm text-[#7d93b8] text-center tracking-wide">
+                You must login to view leaderboards.
+              </p>
+            </div>
+          ) : (
+            <Link
+              href="/leaderboards"
+              onClick={onClose}
+              className="block w-full py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-center text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
+            >
+              LEADERBOARDS →
+            </Link>
+          )}
 
           <p className="text-xs tracking-[0.2em] text-[#7d93b8] pt-1">
             ACCOUNT &amp; PURCHASES
@@ -185,7 +230,7 @@ export default function SettingsModal({
               <Link
                 href="/account"
                 onClick={onClose}
-                className="block w-full py-3 bg-[#101d33] border border-[#2a3b59] hover:border-[#4de3ff] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
+                className="block w-full py-3 bg-[#101d33] border border-[#2a3c5a] hover:border-[#4de3ff] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
               >
                 MY LKRILLION →
               </Link>
@@ -216,7 +261,7 @@ export default function SettingsModal({
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
-                      className="flex-1 py-2 bg-[#101d33] border border-[#2a3b59] text-[#7d93b8] text-sm tracking-[0.18em] cursor-pointer"
+                      className="flex-1 py-2 bg-[#101d33] border border-[#2a3c5a] text-[#7d93b8] text-sm tracking-[0.18em] cursor-pointer"
                     >
                       CANCEL
                     </button>

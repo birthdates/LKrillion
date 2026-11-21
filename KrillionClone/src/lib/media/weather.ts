@@ -1,4 +1,4 @@
-export type PrecipitationType = "none" | "rain" | "snow" | "storm";
+export type PrecipitationType = "none" | "rain" | "snow" | "storm" | "blizzard";
 export type TimeOfDay = "day" | "golden" | "night";
 
 export interface DailyWeather {
@@ -66,12 +66,45 @@ export function getMoonPhase(now = new Date()): {
 
 /**
  * Deterministic daily weather seeded strictly by local calendar date (YYYY-MM-DD):
- * - 30% rain, 10% snow, 10% rain storm (50% clear)
- * - 10% fog (combinable with any precipitation & time of day)
+ * - 22% rain, 13% gentle snow, 10% thunderstorm, 8% blizzard / snow storm (47% clear)
+ * - 12% fog (combinable with any precipitation & time of day)
  * - Nighttime: 7 PM - 6 AM | Golden Hour: 6-7 AM & 5-7 PM
- * - Night rare events: Bioluminescence (12%), Aurora (12%), Meteors (15%)
+ * - Night rare events:
+ *     - Aurora Borealis: 38% on snowy nights (arctic northern lights), 20% in blizzard, 15% on clear nights
+ *     - Bioluminescence: 14% at night in non-freezing seas
+ *     - Meteors: 16% on clear or gentle snowy nights
+ * - Supports dev/testing query overrides: ?weather=snow | blizzard | storm | rain | none, ?aurora=1, ?time=night | golden | day
  */
 export function getDailyWeather(now = new Date()): DailyWeather {
+  let overridePrecip: PrecipitationType | null = null;
+  let overrideAurora: boolean | null = null;
+  let overrideTimeOfDay: TimeOfDay | null = null;
+
+  if (typeof window !== "undefined") {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const w = params.get("weather");
+      if (
+        w === "snow" ||
+        w === "blizzard" ||
+        w === "storm" ||
+        w === "rain" ||
+        w === "none"
+      ) {
+        overridePrecip = w;
+      }
+      if (params.get("aurora") === "1" || params.get("aurora") === "true") {
+        overrideAurora = true;
+      }
+      const tod = params.get("time");
+      if (tod === "night" || tod === "day" || tod === "golden") {
+        overrideTimeOfDay = tod;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
@@ -85,21 +118,35 @@ export function getDailyWeather(now = new Date()): DailyWeather {
   const meteorRoll = rng();
 
   let precipitation: PrecipitationType = "none";
-  if (precipRoll < 0.3) precipitation = "rain";
-  else if (precipRoll < 0.4) precipitation = "snow";
-  else if (precipRoll < 0.5) precipitation = "storm";
+  if (precipRoll < 0.22) precipitation = "rain";
+  else if (precipRoll < 0.35) precipitation = "snow";
+  else if (precipRoll < 0.45) precipitation = "storm";
+  else if (precipRoll < 0.53) precipitation = "blizzard";
 
-  const fog = fogRoll < 0.1;
+  if (overridePrecip) precipitation = overridePrecip;
+
+  const fog = fogRoll < 0.12;
   const hour = now.getHours();
-  const isNight = hour >= 19 || hour < 6;
-  const isGoldenHour = !isNight && (hour === 6 || hour >= 17);
-  const timeOfDay: TimeOfDay = isNight
-    ? "night"
-    : isGoldenHour
-      ? "golden"
-      : "day";
+  const isNight = overrideTimeOfDay
+    ? overrideTimeOfDay === "night"
+    : hour >= 19 || hour < 6;
+  const isGoldenHour = overrideTimeOfDay
+    ? overrideTimeOfDay === "golden"
+    : !isNight && (hour === 6 || hour >= 17);
+  const timeOfDay: TimeOfDay =
+    overrideTimeOfDay || (isNight ? "night" : isGoldenHour ? "golden" : "day");
 
   const { phase, name } = getMoonPhase(now);
+
+  const hasAurora =
+    overrideAurora !== null
+      ? overrideAurora
+      : isNight &&
+        (precipitation === "snow"
+          ? auroraRoll < 0.38
+          : precipitation === "blizzard"
+            ? auroraRoll < 0.20
+            : precipitation !== "storm" && auroraRoll < 0.15);
 
   return {
     dateKey,
@@ -108,9 +155,13 @@ export function getDailyWeather(now = new Date()): DailyWeather {
     timeOfDay,
     isNight,
     isGoldenHour,
-    bioluminescence: isNight && bioRoll < 0.12,
-    aurora: isNight && precipitation !== "storm" && auroraRoll < 0.12,
-    meteors: isNight && precipitation !== "storm" && meteorRoll < 0.15,
+    bioluminescence: isNight && precipitation !== "blizzard" && bioRoll < 0.14,
+    aurora: hasAurora,
+    meteors:
+      isNight &&
+      precipitation !== "storm" &&
+      precipitation !== "blizzard" &&
+      meteorRoll < 0.16,
     moonPhase: phase,
     moonName: name,
   };

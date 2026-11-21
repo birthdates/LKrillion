@@ -2,7 +2,13 @@ import { and, desc, eq, gte, like, lte } from "drizzle-orm";
 import { db } from "../db";
 import { refMovies, refPlaces, refWikidata } from "../db/schema";
 import { TIERS, TierId } from "../game/constants";
-import { damerauLevenshtein, normalizeAnswer } from "../game/normalize";
+import {
+  damerauLevenshtein,
+  getCandidateAcronyms,
+  getCandidateSegments,
+  normalizeAnswer,
+  normalizeRoman,
+} from "../game/normalize";
 import { getOrSet } from "../cache/cache";
 
 export interface DatasetMatchResult {
@@ -26,7 +32,9 @@ function tierFromPercentile(
   return "krillion";
 }
 
-function findBestCandidate<T extends { normalized: string; aliasesJson?: string }>(
+function findBestCandidate<
+  T extends { normalized: string; canonical: string; aliasesJson?: string }
+>(
   norm: string,
   rows: T[]
 ): { row: T; index: number; wasFuzzy: boolean } | null {
@@ -45,7 +53,57 @@ function findBestCandidate<T extends { normalized: string; aliasesJson?: string 
     }
   }
 
-  if (norm.length < 5) return null;
+  // Subtitle / Segment match & Roman numeral equivalence for dataset entries
+  const normRoman = normalizeRoman(norm);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (normalizeRoman(r.normalized) === normRoman) {
+      return { row: r, index: i, wasFuzzy: true };
+    }
+    const segments = getCandidateSegments(r.canonical);
+    for (const seg of segments) {
+      const segNorm = normalizeAnswer(seg);
+      const segRoman = normalizeRoman(segNorm);
+      if (segNorm === norm || segRoman === normRoman) {
+        return { row: r, index: i, wasFuzzy: true };
+      }
+      if (
+        Math.abs(segRoman.length - normRoman.length) <= 1 &&
+        segRoman.length >= 5
+      ) {
+        const dist = damerauLevenshtein(normRoman, segRoman);
+        if (dist <= 1) {
+          return { row: r, index: i, wasFuzzy: true };
+        }
+      }
+    }
+  }
+
+  // Acronym match for dataset entries (e.g. "car" -> "Central African Republic", "lotr" -> "The Lord of the Rings")
+  const normCompact = norm.replace(/\s+/g, "");
+  if (normCompact.length >= 2 && normCompact.length <= 7) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const acronyms = getCandidateAcronyms(r.canonical);
+      for (const acr of acronyms) {
+        if (acr.replace(/\s+/g, "") === normCompact) {
+          return { row: r, index: i, wasFuzzy: true };
+        }
+      }
+      if (r.aliasesJson) {
+        const aliases: string[] = JSON.parse(r.aliasesJson || "[]");
+        for (const a of aliases) {
+          for (const acr of getCandidateAcronyms(a)) {
+            if (acr.replace(/\s+/g, "") === normCompact) {
+              return { row: r, index: i, wasFuzzy: true };
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (norm.length < 3) return null;
   const maxDist = norm.length >= 8 ? 2 : 1;
   let best: { row: T; index: number; dist: number } | null = null;
 

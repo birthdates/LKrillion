@@ -49,9 +49,10 @@ export default function UnlimitedPage() {
     result: RoundResult;
     isFinal: boolean;
   } | null>(null);
-  const [pendingConfirmation, setPendingConfirmation] = useState<string | null>(
-    null
-  );
+  const [pendingConfirmation, setPendingConfirmation] = useState<{
+    typed: string;
+    suggested: string;
+  } | null>(null);
   const [answerCorrections, setAnswerCorrections] = useState(true);
   const [clearRejected, setClearRejected] = useState(false);
   const [shareLink, setShareLink] = useState(false);
@@ -66,9 +67,16 @@ export default function UnlimitedPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [extraVisualDepth, setExtraVisualDepth] = useState(0);
+  const [isIntermissionDescending, setIsIntermissionDescending] =
+    useState(false);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const answerRef = useRef("");
+  answerRef.current = answer;
+  const rejectedGuessRef = useRef<string | null>(null);
+  rejectedGuessRef.current = rejectedGuess;
 
   useEffect(() => {
     try {
@@ -79,6 +87,8 @@ export default function UnlimitedPage() {
           clearRejected?: boolean;
           shareLink?: boolean;
           lowPower?: boolean;
+          weatherSounds?: boolean;
+          ambientSounds?: boolean;
         };
         if (typeof parsed.answerCorrections === "boolean")
           setAnswerCorrections(parsed.answerCorrections);
@@ -87,6 +97,10 @@ export default function UnlimitedPage() {
         if (typeof parsed.shareLink === "boolean")
           setShareLink(parsed.shareLink);
         if (typeof parsed.lowPower === "boolean") setLowPower(parsed.lowPower);
+        if (typeof parsed.weatherSounds === "boolean")
+          getDescentAudio().setWeatherSoundsEnabled(parsed.weatherSounds);
+        if (typeof parsed.ambientSounds === "boolean")
+          getDescentAudio().setAmbientSoundsEnabled(parsed.ambientSounds);
       }
     } catch {
       // ignore
@@ -117,6 +131,8 @@ export default function UnlimitedPage() {
     setPendingReveal(null);
     setPendingConfirmation(null);
     setRejectedGuess(null);
+    setExtraVisualDepth(0);
+    setIsIntermissionDescending(false);
     autoSubmittedRoundRef.current = null;
 
     try {
@@ -160,7 +176,7 @@ export default function UnlimitedPage() {
   }, [session?.status, session?.runId]);
 
   const submitAnswer = useCallback(
-    async (value: string) => {
+    async (value: string, isTimeout = false) => {
       if (
         !session ||
         session.status !== "active" ||
@@ -175,6 +191,8 @@ export default function UnlimitedPage() {
       setSubmitting(true);
       playSfx(value.trim() ? "submit" : "submit_soft");
 
+      const isConfirming = !!pendingConfirmation;
+
       try {
         const res = await fetch("/api/unlimited/check-answer", {
           method: "POST",
@@ -183,7 +201,8 @@ export default function UnlimitedPage() {
             runId: session.runId,
             promptId: currentPrompt.id,
             answer: value,
-            confirmCorrections: answerCorrections,
+            confirmCorrections: isConfirming ? false : answerCorrections,
+            isTimeout,
           }),
         });
         if (!res.ok) return;
@@ -192,9 +211,9 @@ export default function UnlimitedPage() {
           rejected?: boolean;
           needsConfirmation?: boolean;
           suggestedCanonical?: string;
+          submittedAnswer?: string;
           roundIndex: number;
           promptId: string;
-          submittedAnswer: string;
           matchedCanonical: string | null;
           tier: TierId;
           score: number;
@@ -215,9 +234,13 @@ export default function UnlimitedPage() {
 
         if (data.needsConfirmation && data.suggestedCanonical) {
           setRejectedGuess(null);
-          setPendingConfirmation(data.suggestedCanonical);
+          setPendingConfirmation({
+            typed: data.submittedAnswer || value,
+            suggested: data.suggestedCanonical,
+          });
           setAnswer(data.suggestedCanonical);
           playSfx("correction");
+          setTimeout(() => inputRef.current?.focus(), 30);
           return;
         }
 
@@ -227,8 +250,8 @@ export default function UnlimitedPage() {
         const result: RoundResult = {
           roundIndex: data.roundIndex,
           promptId: data.promptId,
-          submittedAnswer: data.submittedAnswer,
-          matchedCanonical: data.matchedCanonical,
+          submittedAnswer: data.submittedAnswer ?? value,
+          matchedCanonical: data.matchedCanonical ?? null,
           tier: data.tier,
           score: data.score,
         };
@@ -252,11 +275,11 @@ export default function UnlimitedPage() {
           playTierSfx("miss");
           setPendingReveal({ result, isFinal: data.completed });
         } else {
-          const label = data.matchedCanonical ?? data.submittedAnswer;
+          const label = data.matchedCanonical ?? data.submittedAnswer ?? value;
           setDescendingAnswer({ text: label, tier: data.tier });
           setKrillMotion("descending");
           playSfx("sink");
-          const descentDuration = data.tier === "krillion" ? 2200 : 1250;
+          const descentDuration = data.tier === "krillion" ? 3600 : 2800;
           setTimeout(() => {
             setDescendingAnswer(null);
             setKrillMotion("idle");
@@ -306,7 +329,12 @@ export default function UnlimitedPage() {
       });
       if (remainingMs <= 0 && autoSubmittedRoundRef.current !== round) {
         autoSubmittedRoundRef.current = round;
-        void submitAnswer("");
+        const fallback =
+          inputRef.current?.value?.trim() ||
+          answerRef.current?.trim() ||
+          rejectedGuessRef.current?.trim() ||
+          "";
+        void submitAnswer(fallback, true);
       }
     };
 
@@ -317,29 +345,49 @@ export default function UnlimitedPage() {
 
   const handleAdvanceFromReveal = () => {
     if (!pendingReveal) return;
+    autoSubmittedRoundRef.current = null;
+    setAnswer("");
+    setRejectedGuess(null);
     if (pendingReveal.isFinal) {
       playSfx("surface");
       playSfx("game_end");
       setKrillMotion("ascending");
       setTimeout(() => setKrillMotion("idle"), 1400);
+      setPendingReveal(null);
+      setRejectedGuess(null);
     } else {
       playSfx("descend");
       setKrillMotion("descending");
-      setTimeout(() => setKrillMotion("idle"), 900);
+      setPendingReveal(null);
+      setRejectedGuess(null);
+      setExtraVisualDepth((prev) => prev + 50);
+      setIsIntermissionDescending(true);
+
+      const nextExpiresAt =
+        Date.now() + 1200 + GAME_CONFIG.PROMPT_DURATION_MS;
+      setSession((prev) =>
+        prev ? { ...prev, roundExpiresAt: nextExpiresAt } : null
+      );
+
+      setTimeout(() => {
+        setIsIntermissionDescending(false);
+        setKrillMotion("idle");
+        setDescentCountdown(0);
+        inputRef.current?.focus();
+      }, 1200);
     }
-    setPendingReveal(null);
-    setRejectedGuess(null);
-    setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   const totalScore = session?.totalScore ?? 0;
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
+  const visualDepth = totalDepth + extraVisualDepth;
   const currentPrompt =
     session?.status === "active" ? prompts[session.currentRound] : null;
   const isTypingStage =
     session?.status === "active" &&
     !pendingReveal &&
     !descendingAnswer &&
+    !isIntermissionDescending &&
     descentCountdown === 0 &&
     Boolean(currentPrompt);
   const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
@@ -350,10 +398,12 @@ export default function UnlimitedPage() {
     lastTier === "krillion"
   );
 
+  const isResultsShown = !pendingReveal && session?.status === "completed";
+
   return (
     <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
       <OceanCanvas
-        targetDepth={totalDepth}
+        targetDepth={visualDepth}
         isLanding={!session}
         lowPower={lowPower}
         isTypingStage={isTypingStage}
@@ -363,13 +413,14 @@ export default function UnlimitedPage() {
         showLandingLine={Boolean(pendingReveal)}
         roundStartDepth={
           pendingReveal
-            ? Math.max(0, totalDepth - pendingReveal.result.score * 10)
+            ? Math.max(0, visualDepth - pendingReveal.result.score * 10)
             : descendingAnswer
-              ? Math.max(0, totalDepth - (session?.results[session.results.length - 1]?.score ?? 0) * 10)
-              : totalDepth
+              ? Math.max(0, visualDepth - (session?.results[session.results.length - 1]?.score ?? 0) * 10)
+              : visualDepth
         }
         krillMotion={krillMotion}
         hasKrillion={hasKrillion}
+        blurred={isResultsShown}
       />
 
       {!lowPower && <div className="crt-scanlines fixed inset-0 z-40" />}
@@ -395,7 +446,7 @@ export default function UnlimitedPage() {
         <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
           <div className="text-xs text-[#7d93b8]">DEPTH / SCORE</div>
           <div className="text-xl text-[#4de3ff] leading-none">
-            {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"} ·{" "}
+            {visualDepth > 0 ? `-${visualDepth.toLocaleString()}m` : "0m"} ·{" "}
             <span className="text-[#ff5d8f]">{totalScore}</span>
           </div>
         </div>
@@ -443,7 +494,15 @@ export default function UnlimitedPage() {
 
         {descendingAnswer && <div className="h-48" />}
 
-        {!descendingAnswer && pendingReveal && session && (
+        {isIntermissionDescending && (
+          <div className="flex items-center justify-center py-20 pointer-events-none">
+            <div className="bg-[#081120]/90 border border-[#4de3ff]/60 px-8 py-3 text-xl tracking-[0.25em] text-[#4de3ff] shadow-[0_0_24px_rgba(77,227,255,0.25)] animate-pulse">
+              DESCENDING 50m... ▼
+            </div>
+          </div>
+        )}
+
+        {!descendingAnswer && !isIntermissionDescending && pendingReveal && session && (
           <div className="relative flex flex-col items-center text-center gap-4 py-8">
             {(() => {
               const r = pendingReveal.result;
@@ -463,22 +522,40 @@ export default function UnlimitedPage() {
                       ? ASSETS.tiers.rare
                       : r.tier === "schooler"
                         ? ASSETS.tiers.schooler
-                        : ASSETS.tiers.fossil;
+                        : r.tier === "tooclever"
+                          ? ASSETS.tiers.tooclever
+                          : r.tier === "plankton"
+                            ? ASSETS.tiers.plankton
+                            : null;
 
               return (
                 <>
                   <div className="relative flex flex-col items-center mb-1">
                     <div
-                      className="w-28 h-28 rounded-full flex items-center justify-center"
+                      className="w-32 h-32 rounded-full flex items-center justify-center relative"
                       style={{
-                        background: `radial-gradient(circle, ${info ? info.color : "#7d93b8"}33 0%, rgba(5,10,20,0) 70%)`,
+                        background: `radial-gradient(circle, ${info ? info.color : "#7d93b8"}48 0%, ${info ? info.color : "#7d93b8"}18 48%, rgba(5,10,20,0) 74%)`,
                       }}
                     >
-                      <img
-                        src={tierSprite}
-                        alt={info ? info.name : "Miss"}
-                        className="w-14 h-14 drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
-                      />
+                      {/* Rising micro-bubbles around glowing creature */}
+                      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                        <span className="absolute bottom-2 left-6 w-2 h-2 rounded-full border border-white/60 animate-bounce" style={{ animationDuration: "2.4s" }} />
+                        <span className="absolute top-3 right-8 w-1.5 h-1.5 rounded-full border border-white/50 animate-bounce" style={{ animationDuration: "1.8s" }} />
+                        <span className="absolute top-8 left-8 w-2.5 h-2.5 rounded-full border border-white/70 animate-bounce" style={{ animationDuration: "2.8s" }} />
+                      </div>
+
+                      {tierSprite ? (
+                        <img
+                          src={tierSprite}
+                          alt={info ? info.name : "Miss"}
+                          className="w-20 h-20 object-contain transition-transform"
+                          style={{
+                            filter: `drop-shadow(0 0 16px ${info ? info.color : "#7d93b8"}) drop-shadow(0 0 32px ${info ? info.color : "#7d93b8"}99)`,
+                          }}
+                        />
+                      ) : (
+                        <div className="w-5 h-5 rounded-full bg-[#3d4f6e] shadow-[0_0_14px_#3d4f6e]" />
+                      )}
                     </div>
                   </div>
                   <h2
@@ -492,7 +569,9 @@ export default function UnlimitedPage() {
                   </h2>
                   <div className="text-2xl text-[#e8f1ff]">
                     {isMiss
-                      ? "—"
+                      ? r.submittedAnswer?.trim()
+                        ? `“${r.submittedAnswer.trim()}”`
+                        : "—"
                       : `“${r.matchedCanonical ?? r.submittedAnswer}”`}
                   </div>
                   <div className="text-xl tracking-wider">
@@ -507,9 +586,11 @@ export default function UnlimitedPage() {
                   <p className="text-base text-[#dbe5f5] tracking-wide">
                     {feedback.motivation}
                   </p>
-                  <p className="text-sm text-[#7d93b8] tracking-wide max-w-md">
-                    {feedback.fact}
-                  </p>
+                  {!isMiss && (
+                    <p className="text-sm text-[#7d93b8] tracking-wide max-w-md">
+                      {feedback.fact}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={handleAdvanceFromReveal}
@@ -585,9 +666,15 @@ export default function UnlimitedPage() {
               )}
 
               {pendingConfirmation && (
-                <div className="text-center text-lg text-[#4de3ff] tracking-wide bg-[#081120]/85 border border-[#4de3ff]/40 py-2 px-4">
-                  Did you mean <strong>{pendingConfirmation}</strong>? submit
-                  again to confirm · or edit
+                <div className="flex flex-col items-center justify-center text-center py-2.5 px-6 mx-auto bg-[#0a1628]/85 rounded-2xl border border-[#1f375a] shadow-[0_4px_24px_rgba(0,0,0,0.65)] backdrop-blur-md select-none -mb-2">
+                  <div className="text-2xl sm:text-3xl tracking-[0.08em] flex items-center justify-center">
+                    <span className="text-[#dbe5f5]">&ldquo;{pendingConfirmation.typed}&rdquo;</span>
+                    <span className="text-[#7d93b8] mx-2.5">→</span>
+                    <span className="text-[#4de3ff] font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
+                  </div>
+                  <div className="text-xs sm:text-sm tracking-[0.2em] text-[#7d93b8] mt-0.5 font-mono-ui">
+                    submit again to confirm · or edit
+                  </div>
                 </div>
               )}
 
@@ -616,10 +703,7 @@ export default function UnlimitedPage() {
                       onChange={(e) => {
                         setAnswer(e.target.value);
                         if (rejectedGuess) setRejectedGuess(null);
-                        if (
-                          pendingConfirmation &&
-                          e.target.value !== pendingConfirmation
-                        ) {
+                        if (pendingConfirmation) {
                           setPendingConfirmation(null);
                         }
                       }}
@@ -645,32 +729,48 @@ export default function UnlimitedPage() {
               </form>
             </div>
           )}
-
-        {!pendingReveal && session?.status === "completed" && (
-          <ResultsLog
-            mode="unlimited"
-            titleLabel="UNLIMITED ∞"
-            displayName={displayName}
-            totalScore={totalScore}
-            results={session.results}
-            prompts={prompts}
-            revealed={revealed}
-            shareLink={shareLink}
-            onPlayAgain={() => void startUnlimited(true)}
-            playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
-          />
-        )}
       </section>
 
-      <footer className="flex items-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest z-10">
-        <span>one in a lkrillion · unlimited pool</span>
-        <Link href="/leaderboards" className="hover:text-[#4de3ff]">
-          LEADERBOARDS
-        </Link>
-        <Link href="/account" className="hover:text-[#4de3ff]">
-          MY LKRILLION
-        </Link>
-      </footer>
+      {/* Unlimited Results Modal Overlay */}
+      {isResultsShown && (
+        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md">
+          <div className="w-full max-w-2xl my-auto">
+            <ResultsLog
+              mode="unlimited"
+              titleLabel="UNLIMITED ∞"
+              displayName={displayName}
+              totalScore={totalScore}
+              results={session.results}
+              prompts={prompts}
+              revealed={revealed}
+              shareLink={shareLink}
+              onPlayAgain={() => void startUnlimited(true)}
+              playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
+            />
+            <footer className="flex items-center justify-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest mt-6">
+              <span>one in a lkrillion · unlimited pool</span>
+              <Link href="/leaderboards" className="hover:text-[#4de3ff]">
+                LEADERBOARDS
+              </Link>
+              <Link href="/account" className="hover:text-[#4de3ff]">
+                MY LKRILLION
+              </Link>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {!isResultsShown && (
+        <footer className="flex items-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest z-10">
+          <span>one in a lkrillion · unlimited pool</span>
+          <Link href="/leaderboards" className="hover:text-[#4de3ff]">
+            LEADERBOARDS
+          </Link>
+          <Link href="/account" className="hover:text-[#4de3ff]">
+            MY LKRILLION
+          </Link>
+        </footer>
+      )}
     </main>
   );
 }

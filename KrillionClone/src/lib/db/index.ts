@@ -7,7 +7,7 @@ const globalForDb = globalThis as unknown as {
 };
 
 const connectionString =
-  process.env.DATABASE_URL ?? "postgres://localhost:5432/lkrillion";
+  process.env.DATABASE_URL as string;
 
 export const pool =
   globalForDb.__krillionPgPool ??

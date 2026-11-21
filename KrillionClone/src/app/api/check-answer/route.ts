@@ -9,6 +9,7 @@ import {
   matchPromptAnswer,
   syncSessionState,
 } from "@/lib/game/dive-engine";
+import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     promptId?: string;
     answer?: string;
     confirmCorrections?: boolean;
+    isTimeout?: boolean;
   };
 
   if (!body.date || !body.runId || !body.promptId) {
@@ -107,20 +109,27 @@ export async function POST(req: Request) {
           wasFuzzy: false,
         };
 
+  const isTimeout = Boolean(body.isTimeout);
+  const formattedCanonical = evalResult.matchedCanonical
+    ? await formatCanonicalWithAI(evalResult.matchedCanonical)
+    : null;
+
   if (
+    !isTimeout &&
     body.confirmCorrections &&
-    evalResult.wasFuzzy &&
-    evalResult.matchedCanonical &&
-    withinDeadline
+    formattedCanonical &&
+    evalResult.tier !== "miss" &&
+    withinDeadline &&
+    (evalResult.wasFuzzy || rawAnswer !== formattedCanonical)
   ) {
     return NextResponse.json({
       needsConfirmation: true,
-      suggestedCanonical: evalResult.matchedCanonical,
+      suggestedCanonical: formattedCanonical,
       submittedAnswer: rawAnswer,
     });
   }
 
-  if (withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
+  if (!isTimeout && withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
     return NextResponse.json({
       rejected: true,
       submittedAnswer: rawAnswer,
@@ -139,7 +148,7 @@ export async function POST(req: Request) {
     promptId: currentPrompt.id,
     roundIndex: session.currentRound,
     submittedAnswer: rawAnswer,
-    matchedCanonical: evalResult.matchedCanonical,
+    matchedCanonical: formattedCanonical,
     tier: evalResult.tier,
     score: evalResult.score,
     submittedAt: now,
@@ -171,7 +180,7 @@ export async function POST(req: Request) {
     roundIndex: session.currentRound,
     promptId: currentPrompt.id,
     submittedAnswer: rawAnswer,
-    matchedCanonical: evalResult.matchedCanonical,
+    matchedCanonical: formattedCanonical,
     tier: evalResult.tier,
     score: evalResult.score,
     depthMeters: evalResult.score * GAME_CONFIG.DEPTH_METERS_PER_POINT,

@@ -10,6 +10,7 @@ import {
 import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { findBestAnswerMatch, normalizeAnswer } from "@/lib/game/normalize";
+import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
 import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
 import { judgeAnswerWithGemini } from "@/lib/ai/gemini-judge";
 import { getClientIp } from "@/lib/security/ip";
@@ -73,7 +74,7 @@ async function matchUnlimitedAnswer(
       tier: judged.tier,
       score,
       matchedCanonical: judged.canonical,
-      wasFuzzy: canonNorm !== norm && canonNorm.length >= 5,
+      wasFuzzy: canonNorm !== norm && canonNorm.length >= 3,
     };
   }
 
@@ -106,6 +107,7 @@ export async function POST(req: Request) {
     promptId?: string;
     answer?: string;
     confirmCorrections?: boolean;
+    isTimeout?: boolean;
   };
 
   if (!body.runId || !body.promptId) {
@@ -179,20 +181,27 @@ export async function POST(req: Request) {
           wasFuzzy: false,
         };
 
+  const isTimeout = Boolean(body.isTimeout);
+  const formattedCanonical = evalResult.matchedCanonical
+    ? await formatCanonicalWithAI(evalResult.matchedCanonical)
+    : null;
+
   if (
+    !isTimeout &&
     body.confirmCorrections &&
-    evalResult.wasFuzzy &&
-    evalResult.matchedCanonical &&
-    withinDeadline
+    formattedCanonical &&
+    evalResult.tier !== "miss" &&
+    withinDeadline &&
+    (evalResult.wasFuzzy || rawAnswer !== formattedCanonical)
   ) {
     return NextResponse.json({
       needsConfirmation: true,
-      suggestedCanonical: evalResult.matchedCanonical,
+      suggestedCanonical: formattedCanonical,
       submittedAnswer: rawAnswer,
     });
   }
 
-  if (withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
+  if (!isTimeout && withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
     return NextResponse.json({
       rejected: true,
       submittedAnswer: rawAnswer,
@@ -211,7 +220,7 @@ export async function POST(req: Request) {
     promptId: currentPrompt.id,
     roundIndex: session.currentRound,
     submittedAnswer: rawAnswer,
-    matchedCanonical: evalResult.matchedCanonical,
+    matchedCanonical: formattedCanonical,
     tier: evalResult.tier,
     score: evalResult.score,
     submittedAt: now,

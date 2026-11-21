@@ -229,6 +229,7 @@ const TIER_MOTIVATIONS: Record<TierId, string[]> = {
     "Unbelievable pull — straight to the trench floor!",
   ],
   miss: [
+    "never made it onto the reef.",
     "The clock beat you to it.",
     "Nothing landed before the bell.",
   ],
@@ -305,6 +306,8 @@ export const ASSETS = {
     rareGold: "/tiers/rare-gold.png",
     schooler: "/tiers/schooler.png",
     schoolerGold: "/tiers/schooler-gold.png",
+    tooclever: "/tiers/tooclever.png",
+    plankton: "/tiers/plankton.png",
     fossil: "/tiers/fossil-krill.png",
     fossilGold: "/tiers/fossil-krill-gold.png",
     leviathan: "/tiers/leviathan.png",

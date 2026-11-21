@@ -34,12 +34,19 @@ export async function judgeAnswerWithGemini(
 
   const systemPrompt = `You are the strict answer judge for LKrillion, a trivia game.
 Given a prompt and a player's answer, determine if the answer is factually real and STRICTLY satisfies every constraint of the prompt.
+Player answers may be common colloquial abbreviations, acronyms, or initialisms (e.g., 'bo4' for 'Call of Duty: Black Ops 4', 'botw' for 'The Legend of Zelda: Breath of the Wild', 'gta5' for 'Grand Theft Auto V'). If the abbreviation unambiguously identifies a valid candidate, return valid: true and the full canonical title.
 If valid, return its clean canonical display name and assign an obscurity tier:
 - "plankton": top obvious answer anyone thinks of
 - "tooclever": cliché "trying to be obscure" answer
 - "schooler": common/well-known answer
 - "rare": uncommon valid answer
 - "deepcut": genuinely obscure valid answer
+
+STRICT CAPITALIZATION RULES FOR "canonical":
+- Sentence casing: The very first letter MUST be capitalized (e.g. "Cheetah", "Dustpan", "Northern pike", "Sordid snapper").
+- Proper nouns and proper adjectives (names of people, places, countries, nationalities, geographic adjectives like Northern, Atlantic, Bengal, etc.) MUST be capitalized regardless of where they appear.
+- Common nouns/adjectives (like pike, snapper, fish, shark, bear, pan, car, river, mountain) MUST be lowercase unless they are the first word.
+- Examples: "Northern pike", "Sordid snapper", "Atlantic salmon", "Bengal tiger", "Great white shark", "Dustpan", "Papua New Guinea", "New York City".
 
 Return ONLY JSON: {"valid": boolean, "canonical": string, "tier": "plankton"|"tooclever"|"schooler"|"rare"|"deepcut"}`;
 

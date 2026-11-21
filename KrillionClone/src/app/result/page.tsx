@@ -76,21 +76,29 @@ function ResultViewInner() {
         isTypingStage={false}
         lowTimeUrgent={false}
         hasKrillion={Boolean(results?.some((r) => r.tier === "krillion"))}
+        blurred={true}
       />
       <div className="crt-scanlines fixed inset-0 z-40" />
 
-      <div className="w-full max-w-2xl z-10 my-auto py-4">
-        <ResultsLog
-          mode={payload.mode}
-          titleLabel={payload.titleLabel}
-          displayName={payload.displayName}
-          diveDate={payload.diveDate}
-          totalScore={payload.totalScore}
-          results={results}
-          prompts={prompts}
-          revealed={revealed}
-          isSharedView
-        />
+      <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md">
+        <div className="w-full max-w-2xl my-auto">
+          <ResultsLog
+            mode={payload.mode}
+            titleLabel={payload.titleLabel}
+            displayName={payload.displayName}
+            diveDate={payload.diveDate}
+            totalScore={payload.totalScore}
+            results={results}
+            prompts={prompts}
+            revealed={revealed}
+            isSharedView
+          />
+          <footer className="text-center text-sm text-[#7d93b8]/70 tracking-widest mt-6">
+            <Link href="/" className="hover:text-[#4de3ff]">
+              ← PLAY TODAY&apos;S DAILY DIVE
+            </Link>
+          </footer>
+        </div>
       </div>
     </main>
   );

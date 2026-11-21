@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 
 type TabId = "today" | "average" | "streak" | "perfectStreak";
 
@@ -115,7 +116,26 @@ export default function LeaderboardsPage() {
           STATS
         </div>
 
-        {/* Warning if user has no display name set */}
+        {/* Not logged in gate */}
+        {!loading && data && !data.currentUser.isLoggedIn ? (
+          <div className="bg-[#081120]/95 border border-[#1b2c47] p-8 text-center flex flex-col items-center gap-4 my-2">
+            <p className="text-xl tracking-[0.2em] text-[#e8f1ff]">
+              YOU MUST LOGIN TO VIEW LEADERBOARDS
+            </p>
+            <p className="text-sm text-[#7d93b8] max-w-md">
+              Sign in with your Google account to view global daily rankings, streaks, and community scores.
+            </p>
+            <a
+              href="/api/auth/google"
+              className="mt-2 px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] hover:bg-[#1b2c47] text-lg tracking-[0.2em] text-[#e8f1ff] inline-flex items-center gap-2.5 transition-colors"
+            >
+              <PixelGoogleIcon size={18} color="currentColor" className="text-[#4de3ff]" />
+              <span>LOGIN WITH GOOGLE →</span>
+            </a>
+          </div>
+        ) : (
+          <>
+            {/* Warning if user has no display name set */}
         {data && !data.currentUser.hasDisplayName && (
           <Link
             href="/account"
@@ -314,6 +334,8 @@ export default function LeaderboardsPage() {
             })()
           )}
         </section>
+          </>
+        )}
       </div>
     </main>
   );

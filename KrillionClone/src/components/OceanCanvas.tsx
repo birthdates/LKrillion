@@ -33,6 +33,8 @@ interface OceanCanvasProps {
   krillMotion?: "idle" | "descending" | "ascending";
   /** True when player has achieved a One in a LKrillion in this dive */
   hasKrillion?: boolean;
+  /** True when background should be blurred (e.g. results screen) */
+  blurred?: boolean;
 }
 
 interface Bubble {
@@ -180,6 +182,7 @@ export default function OceanCanvas({
   roundStartDepth = 0,
   krillMotion = "idle",
   hasKrillion = false,
+  blurred = false,
 }: OceanCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetDepthRef = useRef(targetDepth);
@@ -258,8 +261,8 @@ export default function OceanCanvas({
     const krillGoldImg = new Image();
     krillGoldImg.src = ASSETS.tiers.krillionGold;
 
-    const anglerImg = new Image();
-    anglerImg.src = ASSETS.tiers.deepcut;
+    const deepcutImg = new Image();
+    deepcutImg.src = ASSETS.tiers.deepcut;
 
     const rareImg = new Image();
     rareImg.src = ASSETS.tiers.rare;
@@ -267,8 +270,11 @@ export default function OceanCanvas({
     const schoolerImg = new Image();
     schoolerImg.src = ASSETS.tiers.schooler;
 
+    const toocleverImg = new Image();
+    toocleverImg.src = ASSETS.tiers.tooclever;
+
     const planktonImg = new Image();
-    planktonImg.src = ASSETS.tiers.fossil;
+    planktonImg.src = ASSETS.tiers.plankton;
 
     let animId = 0;
     let width = window.innerWidth;
@@ -289,8 +295,10 @@ export default function OceanCanvas({
     void getDescentAudio().startWeatherAmbience(weather);
 
     const isStorm = weather.precipitation === "storm";
+    const isBlizzard = weather.precipitation === "blizzard";
     const isRain = weather.precipitation === "rain" || isStorm;
-    const isSnow = weather.precipitation === "snow";
+    const isSnow = weather.precipitation === "snow" || isBlizzard;
+    const isGentleSnow = weather.precipitation === "snow";
 
     // Pixel clouds drifting right (same direction as wave phase)
     const clouds: PixelCloud[] = [
@@ -343,28 +351,55 @@ export default function OceanCanvas({
       twinkleOffset: i * 0.7,
     }));
 
-    const drops: WeatherDrop[] = Array.from(
-      { length: isStorm ? 140 : isRain ? 75 : isSnow ? 55 : 0 },
-      () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        len: isSnow ? 3 + Math.random() * 2 : isStorm ? 18 : 13,
-        speed: isSnow ? 28 + Math.random() * 25 : isStorm ? 560 : 400,
-        drift: isSnow ? 18 + Math.random() * 14 : isStorm ? 85 : 35,
-      })
-    );
+    const dropCount = isStorm
+      ? 150
+      : isBlizzard
+        ? 160
+        : isRain
+          ? 80
+          : isGentleSnow
+            ? 85
+            : 0;
 
-    // More bubbles (48) so deeper biomes & fast descents show dense small packs
-    const bubbles: Bubble[] = Array.from({ length: 48 }, (_, i) => ({
+    const drops: WeatherDrop[] = Array.from({ length: dropCount }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
+      len: isBlizzard
+        ? 3 + Math.random() * 3
+        : isGentleSnow
+          ? 2.5 + Math.random() * 2.5
+          : isStorm
+            ? 16 + Math.random() * 8
+            : 12 + Math.random() * 4,
+      speed: isBlizzard
+        ? 260 + Math.random() * 180
+        : isGentleSnow
+          ? 28 + Math.random() * 32
+          : isStorm
+            ? 540 + Math.random() * 140
+            : 400 + Math.random() * 80,
+      drift: isBlizzard
+        ? 280 + Math.random() * 140
+        : isGentleSnow
+          ? 12 + Math.random() * 18
+          : isStorm
+            ? 85 + Math.random() * 35
+            : 35 + Math.random() * 15,
+    }));
+
+    // More bubbles (48) so deeper biomes & fast descents show dense small packs
+    const initWaterY =
+      (isLandingRef.current ? height * 0.52 : height * 0.26) + 30;
+    const bubbles: Bubble[] = Array.from({ length: 48 }, (_, i) => ({
+      x: Math.random() * width,
+      y: initWaterY + Math.random() * Math.max(100, height - initWaterY),
       r: i % 3 === 0 ? 1.5 + Math.random() * 1.4 : 2.2 + Math.random() * 2.2,
       speed: 22 + Math.random() * 34,
     }));
 
     const dust: Dust[] = Array.from({ length: 75 }, () => ({
       x: Math.random() * width,
-      y: Math.random() * height,
+      y: initWaterY + Math.random() * Math.max(100, height - initWaterY),
       size: Math.random() < 0.7 ? 2 : 3,
       alpha: 0.15 + Math.random() * 0.4,
     }));
@@ -381,9 +416,13 @@ export default function OceanCanvas({
 
     let krillX = width * 0.14;
     let krillY = height * 0.72;
-    let anglerX = width * 0.24;
-    let anglerY = height * 0.36;
     let lastTime = performance.now();
+    let descStartTime = 0;
+    let lastDescText = "";
+    let depthAnimStart = targetDepthRef.current;
+    let depthAnimTarget = targetDepthRef.current;
+    let depthAnimStartTime = performance.now();
+    let depthAnimDuration = 2.8;
 
     const drawPixelCloud = (
       cx: number,
@@ -492,22 +531,60 @@ export default function OceanCanvas({
     };
 
     const drawBoat = (x: number, y: number, tiltRad: number) => {
+      const t = performance.now() / 1000;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tiltRad);
-      ctx.fillStyle = "#0a1322";
-      ctx.fillRect(-42, -10, 84, 12);
-      ctx.fillRect(-32, 2, 64, 6);
-      ctx.fillRect(38, -14, 10, 6);
-      ctx.fillRect(-16, -28, 30, 18);
+
+      const hullDark = "#081220";
+      const cabinDark = "#0c1a2e";
+
+      // Hull - lower keel
+      ctx.fillStyle = hullDark;
+      ctx.fillRect(-52, 4, 98, 8);
+      // Hull - main body
+      ctx.fillRect(-64, -8, 124, 14);
+      // Hull - raised transom at stern (left)
+      ctx.fillRect(-68, -16, 16, 10);
+      // Hull - raised prow at bow (right)
+      ctx.fillRect(50, -16, 16, 10);
+      ctx.fillRect(60, -20, 10, 6);
+
+      // Cabin / Wheelhouse
+      ctx.fillStyle = cabinDark;
+      ctx.fillRect(-18, -34, 44, 26);
+      // Cabin roof overhang
+      ctx.fillStyle = hullDark;
+      ctx.fillRect(-22, -37, 52, 4);
+
+      // Pixel snow dusting on boat during snowy weather
+      if (isSnow) {
+        ctx.fillStyle = "rgba(240, 248, 255, 0.88)";
+        ctx.fillRect(-22, -39, 52, 2); // roof dusting
+        ctx.fillRect(-68, -17, 16, 2); // stern transom dusting
+        ctx.fillRect(50, -17, 18, 2); // prow dusting
+      }
+
+      // Cabin window (glowing yellow at night, bright cyan/white in day)
       ctx.fillStyle = weather.isNight ? "#ffd166" : "#4de3ff";
-      ctx.fillRect(-8, -22, 6, 6);
-      ctx.fillRect(2, -22, 6, 6);
-      ctx.fillStyle = "#0a1322";
-      ctx.fillRect(2, -58, 4, 30);
+      ctx.fillRect(-4, -28, 14, 14);
+      // Window frame divider
+      ctx.fillStyle = cabinDark;
+      ctx.fillRect(2, -28, 2, 14);
+
+      // Mast rising tall above cabin
+      ctx.fillStyle = "#0a1526";
+      ctx.fillRect(6, -80, 4, 44);
+
+      // Pink flag on mast (#ff5d8f) fluttering with weather intensity
+      const flagSpeed = isBlizzard ? 17 : isStorm ? 13 : 7;
+      const flagAmp = isBlizzard ? 4.5 : isStorm ? 3.8 : 2.5;
+      const flagFlutter = Math.sin(t * flagSpeed) * flagAmp;
       ctx.fillStyle = "#ff5d8f";
-      ctx.fillRect(-18, -56, 20, 10);
-      ctx.fillRect(-22, -54, 4, 6);
+      ctx.fillRect(-26 + flagFlutter, -78, 32, 14);
+      ctx.fillRect(-30 + flagFlutter, -76, 6, 10);
+      ctx.fillRect(-34 + flagFlutter, -74, 5, 6);
+
       ctx.restore();
     };
 
@@ -617,11 +694,35 @@ export default function OceanCanvas({
 
       const target = targetDepthRef.current;
       const prevDepth = displayDepthRef.current;
-      const diff = target - prevDepth;
-      if (Math.abs(diff) > 0.25) {
-        displayDepthRef.current = prevDepth + diff * Math.min(1, dt * 8.5);
+
+      if (target !== depthAnimTarget) {
+        depthAnimStart = prevDepth;
+        depthAnimTarget = target;
+        depthAnimStartTime = now;
+        const isAscending = target < depthAnimStart;
+        depthAnimDuration = isAscending
+          ? 3.2
+          : descendingAnswerRef.current?.tier === "krillion"
+            ? 3.6
+            : descendingAnswerRef.current
+              ? 2.8
+              : Math.abs(target - depthAnimStart) <= 60
+                ? 1.2
+                : 2.4;
+      }
+
+      if (depthAnimDuration > 0 && Math.abs(depthAnimTarget - displayDepthRef.current) > 0.05) {
+        const elapsed = (now - depthAnimStartTime) / 1000;
+        const progress = Math.min(1, Math.max(0, elapsed / depthAnimDuration));
+        // Ken Perlin smootherstep (6p^5 - 15p^4 + 10p^3) for butter-smooth fluid water physics
+        const ease =
+          progress >= 1
+            ? 1
+            : progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+        displayDepthRef.current =
+          depthAnimStart + (depthAnimTarget - depthAnimStart) * ease;
       } else {
-        displayDepthRef.current = target;
+        displayDepthRef.current = depthAnimTarget;
       }
 
       const currDepth = displayDepthRef.current;
@@ -663,12 +764,115 @@ export default function OceanCanvas({
         : height * 0.26;
       const surfaceY = baseSurfaceY - currDepth * pxPerMeter;
 
-      const waveAmp = isStorm ? 12 : isRain ? 6.5 : 4.5;
-      const waveSpeed = isStorm ? 2.8 : 1.5;
-      const waveYAt = (x: number) =>
-        surfaceY +
-        Math.sin(x * 0.011 - t * waveSpeed) * waveAmp +
-        Math.cos(x * 0.021 - t * waveSpeed * 0.65) * (waveAmp * 0.42);
+      // Distinct wave equations for each weather condition
+      let waveYAt: (x: number) => number;
+
+      if (isStorm) {
+        // --- 1. THUNDERSTORM / RAIN STORM ---
+        // Trochoidal steepened wave profile with traveling wave packet modulation
+        // (uneven peaks: surging rogue crests up to 38px and deep troughs, plus turbulent cross-seas chop)
+        waveYAt = (x: number) => {
+          const theta1 = x * 0.0092 - t * 3.4;
+          // Trochoidal harmonic steepening: sharp pointed crests, broad deep troughs
+          const steepCrest =
+            Math.sin(theta1) +
+            0.44 * Math.sin(theta1 * 2) -
+            0.18 * Math.sin(theta1 * 3);
+          // Wave packet envelope creates uneven peaks (surging sets vs intermediate waves)
+          const envelope = 0.68 + 0.44 * Math.sin(x * 0.0031 - t * 0.75);
+          // Turbulent secondary cross-seas and chaotic chop
+          const crossChop =
+            Math.sin(x * 0.022 + t * 4.2) * Math.cos(x * 0.011 - t * 2.1) * 6.5 +
+            Math.sin(x * 0.045 - t * 6.0) * 2.8;
+
+          return surfaceY + envelope * 32 * steepCrest + crossChop;
+        };
+      } else if (isBlizzard) {
+        // --- 2. SNOW STORM / BLIZZARD ---
+        // Wind-shear asymmetric leaning sawtooth waves driven by gale-force arctic winds
+        // (steep breaking leeward face, gust surge modulation, and high-frequency frozen spray chop)
+        waveYAt = (x: number) => {
+          const theta = x * 0.0084 - t * 3.1;
+          // Skewed phase angle creates asymmetric leaning waves (wind-shear Stokes drift)
+          const thetaSkew = theta + 0.46 * Math.sin(theta);
+          const windWave =
+            Math.sin(thetaSkew) + 0.35 * Math.cos(thetaSkew * 1.75);
+          // Gust envelope surges
+          const gust = 0.72 + 0.38 * Math.sin(x * 0.0038 - t * 0.95);
+          // High-frequency frozen slush/spray chop
+          const freezeChop =
+            Math.sin(x * 0.034 - t * 4.8) * 5.2 +
+            Math.sin(x * 0.068 + t * 3.5) * 2.8;
+
+          return surfaceY + gust * 26 * windWave + freezeChop;
+        };
+      } else if (isRain) {
+        // --- 3. STEADY RAIN ---
+        // Moderate accelerated swells with raindrop surface dimpling ripples
+        waveYAt = (x: number) => {
+          const swell =
+            Math.sin(x * 0.0095 - t * 1.95) * 17 +
+            Math.sin(x * 0.0048 + t * 0.85) * 6.5;
+          const rainRipples =
+            Math.sin(x * 0.042 - t * 3.6) *
+            Math.cos(x * 0.021 + t * 1.8) *
+            3.2;
+          return surfaceY + swell + rainRipples;
+        };
+      } else if (isGentleSnow) {
+        // --- 4. GENTLE SNOW ---
+        // Serene, glassy arctic rollers with long wavelength and slow, hypnotic rhythm
+        // (reflective canvas for the aurora borealis dancing overhead)
+        waveYAt = (x: number) =>
+          surfaceY +
+          Math.sin(x * 0.0062 - t * 0.95) * 12 +
+          Math.sin(x * 0.0125 + t * 0.45) * 4.5;
+      } else {
+        // --- 5. CALM / CLEAR / GOLDEN HOUR / NIGHT (DEFAULT) ---
+        // Classic dual undulating rolling ocean swells
+        waveYAt = (x: number) =>
+          surfaceY +
+          Math.sin(x * 0.0095 - t * 1.25) * 14 +
+          Math.sin(x * 0.0045 + t * 0.62) * 5.3;
+      }
+
+      const boatX = width * 0.19;
+      const boatY = waveYAt(boatX) + 2;
+      const boatTilt =
+        Math.atan2(waveYAt(boatX + 24) - waveYAt(boatX - 24), 48) * 0.85;
+
+      const isPointInBoat = (px: number, py: number, padding = 3) => {
+        if (surfaceY < -120 || boatY < -120 || boatY > height + 100) return false;
+        const dx = px - boatX;
+        const dy = py - boatY;
+        if (Math.abs(dx) > 100 || Math.abs(dy) > 120) return false;
+
+        const cos = Math.cos(-boatTilt);
+        const sin = Math.sin(-boatTilt);
+        const lx = dx * cos - dy * sin;
+        const ly = dx * sin + dy * cos;
+
+        // Boat footprint in local rotated coordinates:
+        // 1. Keel + Hull body:
+        if (
+          lx >= -72 - padding &&
+          lx <= 74 + padding &&
+          ly >= -24 - padding &&
+          ly <= 14 + padding
+        ) {
+          return true;
+        }
+        // 2. Wheelhouse cabin + mast + flag:
+        if (
+          lx >= -40 - padding &&
+          lx <= 34 + padding &&
+          ly >= -84 - padding &&
+          ly <= -18
+        ) {
+          return true;
+        }
+        return false;
+      };
 
       // 2. Sky, Sun/Moon, Aurora, Meteors, Clouds, Boat, & Weather
       if (surfaceY > -40) {
@@ -676,8 +880,14 @@ export default function OceanCanvas({
         const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(10, skyH));
 
         if (weather.isNight) {
-          skyGrad.addColorStop(0, isStorm ? "#040812" : "#071022");
-          skyGrad.addColorStop(1, isStorm ? "#0c172b" : "#112545");
+          skyGrad.addColorStop(
+            0,
+            isStorm ? "#040812" : isBlizzard ? "#071224" : "#071022"
+          );
+          skyGrad.addColorStop(
+            1,
+            isStorm ? "#0c172b" : isBlizzard ? "#13233e" : "#112545"
+          );
         } else if (weather.isGoldenHour) {
           skyGrad.addColorStop(0, "#4a4e8c");
           skyGrad.addColorStop(0.55, "#e07a6b");
@@ -685,9 +895,15 @@ export default function OceanCanvas({
         } else if (isStorm) {
           skyGrad.addColorStop(0, "#4b627a");
           skyGrad.addColorStop(1, "#7c94ab");
+        } else if (isBlizzard) {
+          skyGrad.addColorStop(0, "#637d96");
+          skyGrad.addColorStop(1, "#9bb5cc");
         } else if (isRain || weather.fog) {
           skyGrad.addColorStop(0, "#85adc4");
           skyGrad.addColorStop(1, "#bed7e6");
+        } else if (isSnow) {
+          skyGrad.addColorStop(0, "#92b6cb");
+          skyGrad.addColorStop(1, "#c8dfed");
         } else {
           skyGrad.addColorStop(0, "#a8d8ee");
           skyGrad.addColorStop(1, "#dcf0fa");
@@ -700,7 +916,7 @@ export default function OceanCanvas({
           drawPixelAurora(skyH, t);
         }
 
-        if (weather.isNight && !isStorm) {
+        if (weather.isNight && !isStorm && !isBlizzard) {
           for (const st of stars) {
             const tw = 0.45 + 0.55 * Math.sin(t * 1.8 + st.twinkleOffset);
             ctx.fillStyle = `rgba(232, 241, 255, ${tw * 0.8})`;
@@ -787,12 +1003,6 @@ export default function OceanCanvas({
           );
         }
 
-        const boatX = width * 0.29;
-        const boatY = isStorm ? waveYAt(boatX) + 2 : surfaceY + 2;
-        const boatTilt = isStorm
-          ? Math.atan2(waveYAt(boatX + 24) - waveYAt(boatX - 24), 48)
-          : 0;
-        drawBoat(boatX, boatY, boatTilt);
 
         if (!lowPowerRef.current && !isStorm) {
           ctx.save();
@@ -823,19 +1033,81 @@ export default function OceanCanvas({
           ctx.restore();
         }
 
-        ctx.fillStyle = weather.isNight
-          ? "#0d2540"
-          : weather.isGoldenHour
-            ? "#204266"
-            : "#164268";
+        // Deep water gradient body following the rolling sine wave
+        const waterGrad = ctx.createLinearGradient(
+          0,
+          surfaceY - 20,
+          0,
+          surfaceY + 480
+        );
+        if (weather.isNight) {
+          waterGrad.addColorStop(0, "#0c233c");
+          waterGrad.addColorStop(0.2, "#08192e");
+          waterGrad.addColorStop(1, "#050a14");
+        } else if (weather.isGoldenHour) {
+          waterGrad.addColorStop(0, "#22476d");
+          waterGrad.addColorStop(0.25, "#142d4a");
+          waterGrad.addColorStop(1, "#050a14");
+        } else if (isStorm) {
+          waterGrad.addColorStop(0, "#132b40");
+          waterGrad.addColorStop(0.3, "#0c1b29");
+          waterGrad.addColorStop(1, "#050a14");
+        } else if (isBlizzard) {
+          waterGrad.addColorStop(0, weather.isNight ? "#0d2035" : "#1a3956");
+          waterGrad.addColorStop(0.3, weather.isNight ? "#081422" : "#0e2235");
+          waterGrad.addColorStop(1, "#050a14");
+        } else {
+          waterGrad.addColorStop(0, "#14416a");
+          waterGrad.addColorStop(0.25, "#0b2642");
+          waterGrad.addColorStop(1, "#050a14");
+        }
+
+        ctx.fillStyle = waterGrad;
         ctx.beginPath();
         ctx.moveTo(0, height);
-        for (let x = 0; x <= width + 20; x += 14) {
+        for (let x = 0; x <= width + 12; x += 6) {
           ctx.lineTo(x, waveYAt(x));
         }
         ctx.lineTo(width, height);
         ctx.closePath();
         ctx.fill();
+
+        // Wave surface crest highlight (customized per weather condition)
+        ctx.strokeStyle = isStorm
+          ? "rgba(180, 235, 255, 0.85)"
+          : isBlizzard
+            ? "rgba(240, 248, 255, 0.9)"
+            : isSnow
+              ? weather.isNight
+                ? "rgba(140, 205, 240, 0.6)"
+                : "rgba(215, 240, 255, 0.7)"
+              : weather.isNight
+                ? "rgba(100, 160, 215, 0.45)"
+                : weather.isGoldenHour
+                  ? "rgba(255, 215, 165, 0.55)"
+                  : "rgba(135, 210, 255, 0.6)";
+        ctx.lineWidth = isStorm ? 3.2 : isBlizzard ? 2.8 : 2.4;
+        ctx.beginPath();
+        for (let x = 0; x <= width + 12; x += 6) {
+          if (x === 0) ctx.moveTo(x, waveYAt(x));
+          else ctx.lineTo(x, waveYAt(x));
+        }
+        ctx.stroke();
+
+        // Boat floating on the animated sine wave
+        drawBoat(boatX, boatY, boatTilt);
+
+        // Water ripples / wake around the boat's hull
+        ctx.strokeStyle = weather.isNight
+          ? "rgba(120, 175, 225, 0.38)"
+          : "rgba(160, 225, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(boatX - 74, waveYAt(boatX - 74) + 1);
+        ctx.lineTo(boatX - 48, waveYAt(boatX - 48) + 1);
+        ctx.moveTo(boatX + 48, waveYAt(boatX + 48) + 1);
+        ctx.lineTo(boatX + 74, waveYAt(boatX + 74) + 1);
+        ctx.stroke();
 
         if (weather.bioluminescence && !lowPowerRef.current) {
           for (let x = 16; x < width; x += 28) {
@@ -849,20 +1121,6 @@ export default function OceanCanvas({
             }
           }
         }
-
-        const waterWash = ctx.createLinearGradient(
-          0,
-          surfaceY,
-          0,
-          surfaceY + 460
-        );
-        waterWash.addColorStop(
-          0,
-          weather.isNight ? "rgba(10, 26, 48, 0.4)" : "rgba(18, 56, 88, 0.35)"
-        );
-        waterWash.addColorStop(1, "rgba(5, 10, 20, 0.94)");
-        ctx.fillStyle = waterWash;
-        ctx.fillRect(0, surfaceY + 8, width, height - surfaceY);
 
         if (!lowPowerRef.current) {
           for (let i = 0; i < 9; i++) {
@@ -938,11 +1196,31 @@ export default function OceanCanvas({
           }
         }
 
+        // Whiteout windblown haze in blizzard
+        if (isBlizzard && !lowPowerRef.current) {
+          const hazeGrad = ctx.createLinearGradient(
+            0,
+            surfaceY - 70,
+            0,
+            surfaceY + 50
+          );
+          hazeGrad.addColorStop(0, "rgba(220, 235, 250, 0)");
+          hazeGrad.addColorStop(0.5, "rgba(220, 240, 255, 0.2)");
+          hazeGrad.addColorStop(1, "rgba(220, 235, 250, 0)");
+          ctx.fillStyle = hazeGrad;
+          ctx.fillRect(0, surfaceY - 70, width, 120);
+        }
+
         if (!lowPowerRef.current && drops.length > 0) {
           ctx.save();
           for (const d of drops) {
             d.y += d.speed * dt;
-            d.x += d.drift * dt;
+            if (isGentleSnow) {
+              // Gentle horizontal waver for soft snowflakes
+              d.x += (d.drift + Math.sin(t * 2.2 + d.y * 0.04) * 16) * dt;
+            } else {
+              d.x += d.drift * dt;
+            }
             const waterTop = waveYAt(d.x);
             if (d.y > waterTop) {
               if (isRain && splashes.length < 70 && Math.random() < 0.45) {
@@ -954,20 +1232,35 @@ export default function OceanCanvas({
                   life: 0,
                   maxLife: 0.24,
                 });
+              } else if (isBlizzard && splashes.length < 50 && Math.random() < 0.25) {
+                // Windblown icy spray when gale snow impacts crests
+                splashes.push({
+                  x: d.x,
+                  y: waterTop,
+                  vx: 32 + Math.random() * 45,
+                  vy: -(12 + Math.random() * 18),
+                  life: 0,
+                  maxLife: 0.2,
+                });
               }
               d.y = -10;
               d.x = Math.random() * width;
             }
             if (d.x > width) d.x -= width;
+            if (d.x < 0) d.x += width;
 
-            if (isSnow) {
-              ctx.fillStyle = "rgba(240, 248, 255, 0.85)";
+            if (isBlizzard) {
+              ctx.fillStyle = "rgba(240, 248, 255, 0.9)";
+              // Diagonal windblown snow streaks
+              ctx.fillRect(d.x, d.y, d.len * 1.5, d.len * 0.7);
+            } else if (isGentleSnow) {
+              ctx.fillStyle = "rgba(240, 248, 255, 0.88)";
               ctx.fillRect(d.x, d.y, d.len, d.len);
             } else {
               ctx.strokeStyle = weather.isNight
                 ? "rgba(140, 190, 235, 0.45)"
                 : "rgba(195, 230, 255, 0.55)";
-              ctx.lineWidth = isStorm ? 1.5 : 1;
+              ctx.lineWidth = isStorm ? 1.8 : 1;
               ctx.beginPath();
               ctx.moveTo(d.x, d.y);
               ctx.lineTo(d.x + d.drift * 0.03, d.y + d.len);
@@ -1002,16 +1295,21 @@ export default function OceanCanvas({
         drawDepthBiomeWalls(currDepth, surfaceY);
       }
 
-      // 3. Ambient dust
+      // 3. Ambient dust (marine snow strictly in water)
       ctx.fillStyle = "#7d93b8";
       for (const d of dust) {
         d.y -= (10 + depthVelocity * 0.35) * dt;
-        if (d.y < 0) {
-          d.y = height;
+        const waterTop = waveYAt(d.x);
+        if (d.y <= waterTop + 2) {
+          d.y = height + 10 + Math.random() * 20;
           d.x = Math.random() * width;
+        } else if (d.y > height + 40) {
+          d.y = waterTop + 20 + Math.random() * 30;
         }
-        ctx.globalAlpha = d.alpha;
-        ctx.fillRect(d.x, d.y, d.size, d.size);
+        if (d.y > waterTop + 2 && !isPointInBoat(d.x, d.y, 2)) {
+          ctx.globalAlpha = d.alpha;
+          ctx.fillRect(d.x, d.y, d.size, d.size);
+        }
       }
       ctx.globalAlpha = 1;
 
@@ -1023,138 +1321,74 @@ export default function OceanCanvas({
         ctx.lineWidth = 1;
         for (let i = 0; i < activeCount; i++) {
           const b = bubbles[i];
-          const boost =
-            krillMotionRef.current === "ascending"
-              ? -120
-              : depthVelocity * 0.65;
+          const isAscending = krillMotionRef.current === "ascending";
+          const boost = isAscending ? -340 : depthVelocity * 0.65;
           b.y -= (b.speed + boost) * dt;
-          if (b.y < Math.max(0, surfaceY)) {
-            b.y = height - 20;
-            b.x = Math.random() * width;
-          } else if (b.y > height) {
-            b.y = Math.max(20, surfaceY + 20);
+
+          const waterTop = waveYAt(b.x);
+          const hitWaterSurface = b.y - b.r <= waterTop + 1.5;
+          const hitBoat = isPointInBoat(b.x, b.y, b.r + 2);
+
+          if (isAscending) {
+            if (b.y > height + 20) {
+              b.y = Math.max(0, waterTop) + 15 + Math.random() * 25;
+              b.x = Math.random() * width;
+              if (isPointInBoat(b.x, b.y, b.r + 4)) {
+                b.x += b.x < boatX ? -80 : 80;
+              }
+            }
+          } else {
+            if (hitWaterSurface || hitBoat) {
+              // Bubble pops at the water surface or bottom of the boat hull
+              b.y = height + 10 + Math.random() * 25;
+              b.x = Math.random() * width;
+            } else if (b.y > height + 40) {
+              b.y = Math.max(0, waterTop) + 20 + Math.random() * 40;
+            }
           }
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          ctx.stroke();
+
+          // Strict rendering check:
+          // Center and radius must be strictly underwater below the wave crest highlight,
+          // AND outside the boat bounding box
+          if (
+            b.y - b.r > waterTop + 1.5 &&
+            !isPointInBoat(b.x, b.y, b.r + 1) &&
+            b.y <= height + b.r + 10
+          ) {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
       }
 
-      // 5. Deep Abyssal Creature: Angler Fish, or Golden Krill (glows gold in the dark & replaces angler fish)
+      // 5. Active Answer & Krillion State
       const desc = descendingAnswerRef.current;
       const isGoldKrill =
         hasKrillionRef.current ||
         desc?.tier === "krillion" ||
         lastTierRef.current === "krillion";
 
-      if (!isLandingRef.current) {
-        if (isGoldKrill && krillGoldImg.complete) {
-          // GOLDEN KRILL REPLACES ANGLER FISH & GLOWS GOLD IN THE DARK (Image: media_1795232999491_2b574d0e.jpg)
-          const motion = krillMotionRef.current;
-          const targetX = desc
-            ? width * 0.56 + Math.sin(t * 2.2) * 16
-            : isTypingRef.current
-              ? width * 0.65 + Math.sin(t * 0.8) * 20
-              : width * 0.70 + Math.sin(t * 0.7) * 24;
-          const targetY = desc
-            ? height * 0.42 + Math.cos(t * 2.8) * 10
-            : motion === "ascending"
-              ? Math.max(40, height * 0.15)
-              : height * 0.35 + Math.cos(t * 1.1) * 14;
-
-          anglerX += (targetX - anglerX) * Math.min(1, dt * 3.4);
-          anglerY += (targetY - anglerY) * Math.min(1, dt * 3.4);
-
-          const tilt =
-            motion === "descending" || desc
-              ? 0.32
-              : motion === "ascending"
-                ? -0.42
-                : -0.06 + Math.sin(t * 2.4) * 0.05;
-
-          ctx.save();
-          // Large circular golden spotlight in the dark (Image: media_1795232999491_2b574d0e.jpg)
-          const auraRadius = currDepth >= 100 ? 92 : 48;
-          const pulse = 1 + Math.sin(t * 3.5) * 0.08;
-          const aura = ctx.createRadialGradient(
-            anglerX,
-            anglerY,
-            8,
-            anglerX,
-            anglerY,
-            auraRadius * pulse
-          );
-          aura.addColorStop(0, "rgba(255, 225, 135, 0.58)");
-          aura.addColorStop(0.35, "rgba(255, 195, 75, 0.36)");
-          aura.addColorStop(0.68, "rgba(220, 155, 45, 0.14)");
-          aura.addColorStop(1, "rgba(5, 10, 20, 0)");
-          ctx.fillStyle = aura;
-          ctx.beginPath();
-          ctx.arc(anglerX, anglerY, auraRadius * pulse, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.translate(anglerX, anglerY);
-          ctx.rotate(tilt);
-          ctx.shadowColor = "rgba(255, 209, 102, 0.95)";
-          ctx.shadowBlur = 18;
-          ctx.drawImage(krillGoldImg, -22, -22, 44, 44);
-          ctx.restore();
-
-          // Golden stardust sparkles drifting behind the Golden Krill
-          if (!lowPowerRef.current && goldSparkles.length < 20 && Math.random() < 0.45) {
-            goldSparkles.push({
-              x: anglerX + (Math.random() - 0.5) * 26,
-              y: anglerY + (Math.random() - 0.5) * 26,
-              vx: (Math.random() - 0.5) * 16,
-              vy: (Math.random() - 0.5) * 16 - 8,
-              size: Math.random() < 0.6 ? 2 : 3,
-              life: 0,
-              maxLife: 0.7 + Math.random() * 0.6,
-            });
-          }
-        } else if (!isGoldKrill && currDepth >= 100 && anglerImg.complete) {
-          // NORMAL ANGLER FISH (only when player does not have Golden Krill)
-          const anglerGlowColor = tierHexColor(desc?.tier ?? lastTierRef.current);
-          const targetAnglerX = desc
-            ? width * 0.56 + Math.sin(t * 2.2) * 18
-            : width * 0.72 + Math.sin(t * 0.7) * 26;
-          const targetAnglerY = desc
-            ? height * 0.44 + Math.cos(t * 2.8) * 10
-            : height * 0.34 + Math.cos(t * 1.1) * 14;
-
-          anglerX += (targetAnglerX - anglerX) * Math.min(1, dt * 3.2);
-          anglerY += (targetAnglerY - anglerY) * Math.min(1, dt * 3.2);
-
-          ctx.save();
-          const aura = ctx.createRadialGradient(
-            anglerX,
-            anglerY,
-            8,
-            anglerX,
-            anglerY,
-            72
-          );
-          aura.addColorStop(0, `${anglerGlowColor}55`);
-          aura.addColorStop(0.5, `${anglerGlowColor}22`);
-          aura.addColorStop(1, "rgba(5, 10, 20, 0)");
-          ctx.fillStyle = aura;
-          ctx.beginPath();
-          ctx.arc(anglerX, anglerY, 72, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.shadowColor = anglerGlowColor;
-          ctx.shadowBlur = 16;
-          ctx.drawImage(anglerImg, anglerX - 22, anglerY - 22, 44, 44);
-          ctx.restore();
-        }
-      }
-
       // 6. Descending Answer Pill ("GREAT PYRENEES" ▼) + Krillion companion / Swarm
       if (desc && !isLandingRef.current) {
         const isKrillion = desc.tier === "krillion";
         const pillColor = tierHexColor(desc.tier);
-        const pillX = width * 0.44;
-        const pillY = height * 0.48 + Math.sin(t * 6) * 4;
+
+        if (desc.text !== lastDescText) {
+          descStartTime = now;
+          lastDescText = desc.text;
+        }
+        const animDur = isKrillion ? 3.6 : 2.8;
+        const elapsed = (now - descStartTime) / 1000;
+        const progress = Math.min(1, Math.max(0, elapsed / animDur));
+        const ease =
+          progress >= 1
+            ? 1
+            : progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+
+        const pillX = width * 0.44 + Math.sin(t * 3.2) * 5;
+        const pillY =
+          height * 0.32 + ease * (height * 0.22) + Math.sin(t * 5.5) * 3;
 
         // Spawn bubbles from swarm as it sinks
         if (isKrillion && !lowPowerRef.current && swarmBubbles.length < 24 && Math.random() < 0.65) {
@@ -1175,7 +1409,7 @@ export default function OceanCanvas({
         ctx.translate(pillX, pillY);
         ctx.rotate(-0.06);
         ctx.font = '26px "VT323", monospace';
-        const label = `"${desc.text.toUpperCase()}"  ▼`;
+        const label = `“${desc.text.toUpperCase()}”  ▼`;
         const textW = ctx.measureText(label).width;
         const boxW = Math.max(180, textW + 40);
 
@@ -1225,7 +1459,12 @@ export default function OceanCanvas({
           for (let i = swarmBubbles.length - 1; i >= 0; i--) {
             const b = swarmBubbles[i];
             b.life += dt;
-            if (b.life >= b.maxLife) {
+            const waterTop = waveYAt(b.x);
+            if (
+              b.life >= b.maxLife ||
+              b.y - b.r <= waterTop + 1.5 ||
+              isPointInBoat(b.x, b.y, b.r + 1)
+            ) {
               swarmBubbles.splice(i, 1);
               continue;
             }
@@ -1233,29 +1472,40 @@ export default function OceanCanvas({
             b.x += b.drift * dt + Math.sin(t * 6 + b.r) * 0.4;
             const a = Math.max(0, 1 - b.life / b.maxLife);
 
-            if (b.isHollow) {
-              ctx.strokeStyle = `rgba(180, 235, 255, ${a * 0.75})`;
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = `rgba(220, 245, 255, ${a * 0.85})`;
-              ctx.fillRect(b.x - b.r / 2, b.y - b.r / 2, b.r, b.r);
+            if (
+              b.y - b.r > waterTop + 1.5 &&
+              !isPointInBoat(b.x, b.y, b.r + 1)
+            ) {
+              if (b.isHollow) {
+                ctx.strokeStyle = `rgba(180, 235, 255, ${a * 0.75})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.stroke();
+              } else {
+                ctx.fillStyle = `rgba(220, 245, 255, ${a * 0.85})`;
+                ctx.fillRect(b.x - b.r / 2, b.y - b.r / 2, b.r, b.r);
+              }
             }
           }
           ctx.restore();
         }
+      } else {
+        lastDescText = "";
       }
 
-      // 7. Roaming / Descending / Ascending Krill buddy (only drawn when not replaced by Golden Krill)
-      if (!isLandingRef.current && !isGoldKrill && krillImg.complete) {
+      // 7. Roaming / Descending / Ascending Krill buddy (turns into Golden Krill when player gets a Krillion)
+      if (!isLandingRef.current && (krillImg.complete || krillGoldImg.complete)) {
+        const activeImg = isGoldKrill && krillGoldImg.complete ? krillGoldImg : krillImg;
         const motion = krillMotionRef.current;
         const targetKrillX = desc
           ? width * 0.56
-          : isTypingRef.current
-            ? width * 0.14 + Math.sin(t * 0.8) * 32
-            : width * 0.22 + Math.cos(t * 0.9) * 24;
+          : Math.max(
+              75,
+              isTypingRef.current
+                ? width * 0.14 + Math.sin(t * 0.8) * 32
+                : width * 0.22 + Math.cos(t * 0.9) * 24
+            );
         const targetKrillY = desc
           ? height * 0.36 + Math.sin(t * 4) * 6
           : motion === "ascending"
@@ -1277,10 +1527,43 @@ export default function OceanCanvas({
         ctx.save();
         ctx.translate(krillX, krillY);
         ctx.rotate(tilt);
-        ctx.shadowColor = "rgba(255, 93, 143, 0.65)";
-        ctx.shadowBlur = 14;
-        ctx.drawImage(krillImg, -20, -20, 40, 40);
+
+        if (isGoldKrill) {
+          // Warm circular golden spotlight in the dark (Image 6)
+          const auraRadius = currDepth >= 100 ? 150 : 96;
+          const pulse = 1 + Math.sin(t * 3.5) * 0.08;
+          const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraRadius * pulse);
+          aura.addColorStop(0, "rgba(255, 225, 135, 0.62)");
+          aura.addColorStop(0.35, "rgba(255, 195, 75, 0.38)");
+          aura.addColorStop(0.68, "rgba(220, 155, 45, 0.16)");
+          aura.addColorStop(1, "rgba(5, 10, 20, 0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, auraRadius * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.shadowColor = "rgba(255, 209, 102, 0.95)";
+          ctx.shadowBlur = 36;
+        } else {
+          ctx.shadowColor = "rgba(255, 93, 143, 0.75)";
+          ctx.shadowBlur = 32;
+        }
+
+        ctx.drawImage(activeImg, -60, -60, 120, 120);
         ctx.restore();
+
+        // Golden stardust sparkles drifting behind the Golden Krill
+        if (isGoldKrill && !lowPowerRef.current && goldSparkles.length < 20 && Math.random() < 0.45) {
+          goldSparkles.push({
+            x: krillX + (Math.random() - 0.5) * 36,
+            y: krillY + (Math.random() - 0.5) * 36,
+            vx: (Math.random() - 0.5) * 16,
+            vy: (Math.random() - 0.5) * 16 - 8,
+            size: Math.random() < 0.6 ? 2 : 3,
+            life: 0,
+            maxLife: 0.7 + Math.random() * 0.6,
+          });
+        }
       }
 
       // Update & render trailing gold sparkles (from Golden Krill)
@@ -1340,7 +1623,7 @@ export default function OceanCanvas({
             ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(width * 0.12, y);
+            ctx.moveTo(0, y);
             ctx.lineTo(rulerX, y);
             ctx.stroke();
           }
@@ -1364,7 +1647,7 @@ export default function OceanCanvas({
         }
 
         // Tier milestone dashed lines (Plankton, Too Clever, Schooler, Rare, Deep Cut, Krillion)
-        if (descendingAnswerRef.current || showLandingLineRef.current) {
+        if (!isLandingRef.current && (descendingAnswerRef.current || showLandingLineRef.current)) {
           const baseD = roundStartDepthRef.current;
           const activeTier = descendingAnswerRef.current?.tier ?? lastTierRef.current;
           const tierMarkers: {
@@ -1375,10 +1658,10 @@ export default function OceanCanvas({
             offsetM: number;
           }[] = [
             { id: "plankton", label: "PLANKTON", img: planktonImg, color: TIERS.plankton.color, offsetM: 100 },
-            { id: "tooclever", label: "TOO CLEVER", img: planktonImg, color: TIERS.tooclever.color, offsetM: 150 },
+            { id: "tooclever", label: "TOO CLEVER", img: toocleverImg, color: TIERS.tooclever.color, offsetM: 150 },
             { id: "schooler", label: "SCHOOLER", img: schoolerImg, color: TIERS.schooler.color, offsetM: 300 },
             { id: "rare", label: "RARE", img: rareImg, color: TIERS.rare.color, offsetM: 600 },
-            { id: "deepcut", label: "DEEP CUT", img: anglerImg, color: TIERS.deepcut.color, offsetM: 850 },
+            { id: "deepcut", label: "DEEP CUT", img: deepcutImg, color: TIERS.deepcut.color, offsetM: 850 },
             { id: "krillion", label: "LKRILLION", img: krillGoldImg.complete ? krillGoldImg : krillImg, color: TIERS.krillion.color, offsetM: 1000 },
           ];
 
@@ -1390,19 +1673,29 @@ export default function OceanCanvas({
             const isTargetLanded = showLandingLineRef.current && activeTier === tm.id;
             const isPassed = currDepth >= markerDepth;
 
-            ctx.save();
-            ctx.strokeStyle = isTargetLanded
-              ? tm.color
-              : isPassed
-                ? `${tm.color}66`
-                : "rgba(125, 147, 184, 0.36)";
-            ctx.lineWidth = isTargetLanded ? 1.8 : 1;
-            ctx.setLineDash([4, 5]);
-            ctx.beginPath();
-            ctx.moveTo(0, ty);
-            ctx.lineTo(rulerX - 30, ty);
-            ctx.stroke();
-            ctx.restore();
+            // Only draw full line across screen if this is the landed target tier line
+            if (isTargetLanded) {
+              ctx.save();
+              ctx.strokeStyle = tm.color;
+              ctx.lineWidth = 1.8;
+              ctx.setLineDash([4, 5]);
+              ctx.beginPath();
+              ctx.moveTo(0, ty);
+              ctx.lineTo(rulerX - 30, ty);
+              ctx.stroke();
+              ctx.restore();
+            } else if (descendingAnswerRef.current) {
+              // During descent, draw subtle milestone lines only on the right near ruler
+              ctx.save();
+              ctx.strokeStyle = isPassed ? `${tm.color}55` : "rgba(125, 147, 184, 0.25)";
+              ctx.lineWidth = 1;
+              ctx.setLineDash([3, 4]);
+              ctx.beginPath();
+              ctx.moveTo(rulerX - 140, ty);
+              ctx.lineTo(rulerX - 30, ty);
+              ctx.stroke();
+              ctx.restore();
+            }
 
             // Tier creature sprite + label on the right of the line (Image 2)
             ctx.save();
@@ -1421,13 +1714,13 @@ export default function OceanCanvas({
 
         // Dotted line from landed answer out to the YOU depth meter (Image 5)
         const lineColor = tierHexColor(lastTierRef.current);
-        if (showLandingLineRef.current) {
+        if (!isLandingRef.current && showLandingLineRef.current) {
           ctx.save();
           ctx.strokeStyle = lineColor;
           ctx.lineWidth = 1.8;
           ctx.setLineDash([4, 5]);
           ctx.beginPath();
-          ctx.moveTo(width * 0.25, youY);
+          ctx.moveTo(0, youY);
           ctx.lineTo(rulerX - 30, youY);
           ctx.stroke();
           ctx.restore();
@@ -1466,7 +1759,11 @@ export default function OceanCanvas({
     <>
       <canvas
         ref={canvasRef}
-        className="fixed inset-0 w-full h-full pointer-events-none z-0"
+        className={`fixed inset-0 w-full h-full pointer-events-none z-0 transition-[filter,transform] duration-700 ease-out will-change-[filter,transform] ${
+          blurred
+            ? "blur-[12px] brightness-[0.70] saturate-[0.75] scale-[1.03]"
+            : "blur-0 brightness-100 scale-100"
+        }`}
       />
       {lowTimeUrgent && (
         <div

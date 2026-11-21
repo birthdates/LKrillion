@@ -205,7 +205,7 @@ export async function matchPromptAnswer(
         tier: judged.tier,
         score,
         matchedCanonical: judged.canonical,
-        wasFuzzy: canonNorm !== norm && canonNorm.length >= 5,
+        wasFuzzy: canonNorm !== norm && canonNorm.length >= 3,
       };
     }
   }

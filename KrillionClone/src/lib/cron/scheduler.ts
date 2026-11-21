@@ -154,5 +154,3 @@ export function startDailyScheduler() {
     runScheduledCheck().catch(() => {});
   }, CHECK_INTERVAL_MS);
 }
-
-export const startWeeklyScheduler = startDailyScheduler;

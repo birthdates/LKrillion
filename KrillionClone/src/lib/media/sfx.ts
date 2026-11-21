@@ -78,6 +78,8 @@ class DescentAudio {
 
   private gestureBound = false;
   private muted = false;
+  private weatherSoundsEnabled = true;
+  private ambientSoundsEnabled = true;
   private isStartingAmbience = false;
   private noiseBuffer3: AudioBuffer | null = null;
   private noiseBuffer4: AudioBuffer | null = null;
@@ -92,6 +94,24 @@ class DescentAudio {
 
   isMuted(): boolean {
     return this.muted;
+  }
+
+  setWeatherSoundsEnabled(enabled: boolean) {
+    this.weatherSoundsEnabled = enabled;
+    this.syncAmbienceGains();
+  }
+
+  isWeatherSoundsEnabled(): boolean {
+    return this.weatherSoundsEnabled;
+  }
+
+  setAmbientSoundsEnabled(enabled: boolean) {
+    this.ambientSoundsEnabled = enabled;
+    this.syncAmbienceGains();
+  }
+
+  isAmbientSoundsEnabled(): boolean {
+    return this.ambientSoundsEnabled;
   }
 
   private bindUnlockGesture() {
@@ -177,21 +197,28 @@ class DescentAudio {
     const weatherBase = this.pendingWeather
       ? this.pendingWeather.precipitation === "storm"
         ? 0.13
-        : this.pendingWeather.precipitation === "rain"
-          ? 0.085
-          : this.pendingWeather.precipitation === "snow"
-            ? 0.04
-            : 0.045
+        : this.pendingWeather.precipitation === "blizzard"
+          ? 0.12
+          : this.pendingWeather.precipitation === "rain"
+            ? 0.085
+            : this.pendingWeather.precipitation === "snow"
+              ? 0.04
+              : 0.045
       : 0;
 
     if (this.weatherGain) {
       const targetW =
-        this.muted || this.isUnderwater ? 0 : weatherBase;
+        this.muted || !this.weatherSoundsEnabled || this.isUnderwater
+          ? 0
+          : weatherBase;
       this.weatherGain.gain.setTargetAtTime(targetW, now, 0.35);
     }
 
     if (this.underwaterGain && this.underwaterFilter) {
-      const targetU = this.muted || !this.isUnderwater ? 0 : 0.12;
+      const targetU =
+        this.muted || !this.ambientSoundsEnabled || !this.isUnderwater
+          ? 0
+          : 0.12;
       this.underwaterGain.gain.setTargetAtTime(targetU, now, 0.35);
       // Deeper water -> darker, lower-frequency hydrophone rumble
       const cutoff = Math.max(120, 360 - this.currentDepth * 0.08);
@@ -220,10 +247,11 @@ class DescentAudio {
       this.activeWeatherKey = key;
 
       const isStorm = weather.precipitation === "storm";
+      const isBlizzard = weather.precipitation === "blizzard";
       const isRain = weather.precipitation === "rain" || isStorm;
       const isSnow = weather.precipitation === "snow";
 
-      // 1. Surface Weather Loop (rain / storm / snow wind / night ocean hush)
+      // 1. Surface Weather Loop (rain / storm / blizzard / snow wind / night ocean hush)
       const weatherBuf = this.createPinkNoiseBuffer(3);
       if (weatherBuf) {
         const src = this.ac.createBufferSource();
@@ -231,7 +259,11 @@ class DescentAudio {
         src.loop = true;
 
         const filter = this.ac.createBiquadFilter();
-        if (isStorm) {
+        if (isBlizzard) {
+          filter.type = "bandpass";
+          filter.frequency.value = 650;
+          filter.Q.value = 3.2; // howling arctic gale resonance
+        } else if (isStorm) {
           filter.type = "lowpass";
           filter.frequency.value = 1150;
         } else if (isRain) {

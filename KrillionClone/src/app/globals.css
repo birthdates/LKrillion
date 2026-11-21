@@ -3,16 +3,49 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Completely hide scrollbars everywhere while preserving smooth scrolling */
+*,
+*::before,
+*::after {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 html,
 body {
   background-color: var(--color-abyss);
   color: var(--color-foam);
   font-family: var(--font-display);
   min-height: 100%;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .font-mono-ui {
   font-family: var(--font-mono-ui);
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none !important;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
 }
 
 /* Subtle CRT scanline overlay matching krillion.io */

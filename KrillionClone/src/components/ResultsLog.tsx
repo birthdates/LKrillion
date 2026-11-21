@@ -53,6 +53,8 @@ interface ResultsLogProps {
   onPlayAgain?: () => void;
   playAgainLabel?: string;
   isSharedView?: boolean;
+  onDailyReset?: () => void;
+  isLoggedIn?: boolean;
 }
 
 function tierIconSrc(tier: TierId): string | null {
@@ -65,9 +67,10 @@ function tierIconSrc(tier: TierId): string | null {
       return ASSETS.tiers.rare;
     case "schooler":
       return ASSETS.tiers.schooler;
-    case "plankton":
     case "tooclever":
-      return ASSETS.tiers.fossil;
+      return ASSETS.tiers.tooclever;
+    case "plankton":
+      return ASSETS.tiers.plankton;
     default:
       return null;
   }
@@ -84,7 +87,7 @@ function bandIconSrc(tier: Exclude<TierId, "miss" | "tooclever">): string {
     case "schooler":
       return ASSETS.tiers.schooler;
     case "plankton":
-      return ASSETS.tiers.fossil;
+      return ASSETS.tiers.plankton;
   }
 }
 
@@ -142,6 +145,8 @@ export default function ResultsLog({
   onPlayAgain,
   playAgainLabel = "KEEP DIVING ∞",
   isSharedView = false,
+  onDailyReset,
+  isLoggedIn,
 }: ResultsLogProps) {
   const [copied, setCopied] = useState(false);
   const [archiveStatus, setArchiveStatus] = useState<
@@ -153,10 +158,19 @@ export default function ResultsLog({
   useEffect(() => {
     if (mode !== "daily" || !resetsAt) return;
     const targetMs = new Date(resetsAt).getTime();
+    let triggered = false;
 
     const update = () => {
-      const ms = Math.max(0, targetMs - Date.now());
-      const totalSec = Math.floor(ms / 1000);
+      const remainingMs = targetMs - Date.now();
+      if (remainingMs <= 0) {
+        setCountdown("00:00:00");
+        if (!triggered) {
+          triggered = true;
+          onDailyReset?.();
+        }
+        return;
+      }
+      const totalSec = Math.floor(remainingMs / 1000);
       const h = Math.floor(totalSec / 3600);
       const m = Math.floor((totalSec % 3600) / 60);
       const s = totalSec % 60;
@@ -168,7 +182,7 @@ export default function ResultsLog({
     update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [mode, resetsAt]);
+  }, [mode, resetsAt, onDailyReset]);
 
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const band = bandFor(totalScore);
@@ -291,16 +305,16 @@ export default function ResultsLog({
   };
 
   return (
-    <div className="bg-[#050a14]/92 border border-[#1b2c47] p-5 sm:p-6 flex flex-col gap-6 select-none">
+    <div className="bg-[#091222]/75 border border-[#2a3c5a] shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-md p-5 sm:p-6 flex flex-col gap-6 select-none">
       {/* Next Dive Countdown (Image 1) */}
       {mode === "daily" && countdown && (
-        <div className="w-full text-center py-2 px-3 bg-[#081120] border border-[#1b2c47] text-sm tracking-[0.24em] text-[#7d93b8]">
+        <div className="w-full text-center py-2 px-3 bg-[#060d1b] border border-[#2a3c5a] text-sm tracking-[0.24em] text-[#7d93b8]">
           NEXT DIVE IN <span className="text-[#4de3ff] font-bold">{countdown}</span>
         </div>
       )}
 
       {/* Top Header: LKRILLION + DIVE #X COMPLETE */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#1b2c47]/80 pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[#2a3c5a]/70 pb-3">
         <div className="flex items-center gap-2.5">
           <span
             className="text-2xl tracking-[0.18em] text-[#e8f1ff]"
@@ -350,7 +364,7 @@ export default function ResultsLog({
             y1={baseY}
             x2={svgW - padX}
             y2={baseY}
-            stroke="#1b2c47"
+            stroke="#2a3c5a"
             strokeWidth="1"
           />
           {[0, 100, 200, 300, 400, 500, 600, 700].map((tick) => (
@@ -397,7 +411,7 @@ export default function ResultsLog({
         <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-2">
           <span className="text-[#e8f1ff]">DIVE LOG</span>
           <span>DEEPER = RARER</span>
-          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
+          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
         </div>
 
         <svg viewBox="0 0 520 145" className="w-full h-auto">
@@ -410,7 +424,7 @@ export default function ResultsLog({
                   y1={y}
                   x2="500"
                   y2={y}
-                  stroke="#1b2c47"
+                  stroke="#2a3c5a"
                   strokeDasharray="3 4"
                   strokeWidth="1"
                 />
@@ -475,10 +489,10 @@ export default function ResultsLog({
       <div className="pt-1">
         <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
           <span className="text-[#e8f1ff]">THE BEARING</span>
-          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
+          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
         </div>
 
-        <div className="flex flex-col divide-y divide-[#1b2c47]/70 text-sm">
+        <div className="flex flex-col divide-y divide-[#2a3c5a]/60 text-sm">
           {SCORE_BANDS.map((b) => {
             const active = b.min === band.min;
             const tierColor = TIERS[b.tier].cssVar;
@@ -520,7 +534,7 @@ export default function ResultsLog({
             <button
               type="button"
               onClick={handleShare}
-              className="px-5 py-3 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.18em] text-[#e8f1ff] cursor-pointer"
+              className="px-5 py-3 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.18em] text-[#e8f1ff] cursor-pointer"
             >
               SHARE...
             </button>
@@ -543,45 +557,80 @@ export default function ResultsLog({
             </Link>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-0.5">
-            <button
-              type="button"
-              onClick={handleArchiveSave}
-              disabled={archiveStatus === "saving" || archiveStatus === "saved"}
-              className="px-5 py-2.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70"
-            >
-              {archiveStatus === "saving"
-                ? "SAVING..."
-                : archiveStatus === "saved"
-                  ? "ARCHIVED ✓"
-                  : "ARCHIVE ⟲"}
-            </button>
+          <div className="flex flex-wrap items-start gap-4 pt-0.5">
+            <div className="flex flex-col items-start gap-1">
+              <button
+                type="button"
+                onClick={handleArchiveSave}
+                title="Saves this completed dive to your account logbook (up to 100 dives)"
+                disabled={archiveStatus === "saving" || archiveStatus === "saved"}
+                className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70 transition-colors"
+              >
+                {archiveStatus === "saving"
+                  ? "SAVING..."
+                  : archiveStatus === "saved"
+                    ? "ARCHIVED ✓"
+                    : "ARCHIVE ⟲"}
+              </button>
+              {archiveStatus === "auth" ? (
+                <Link
+                  href="/account"
+                  className="text-xs text-[#ff9f43] underline tracking-wide inline-flex items-center gap-1 hover:text-[#ffb775]"
+                >
+                  <PixelGoogleIcon size={12} />
+                  <span>Login to save to your 100-game archive →</span>
+                </Link>
+              ) : archiveStatus === "error" ? (
+                <p className="text-xs text-[#ff5d8f] tracking-wide">
+                  Could not save game. Try again.
+                </p>
+              ) : archiveStatus === "saved" ? (
+                <p className="text-xs text-[#4de3ff] tracking-wide">
+                  Saved to your account archive ✓
+                </p>
+              ) : (
+                <p className="text-xs text-[#7d93b8] tracking-wide">
+                  Save dive to your account history.
+                </p>
+              )}
+            </div>
+
             {mode === "daily" && (
-              <Link
-                href="/leaderboards"
-                className="px-5 py-2.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff]"
-              >
-                LEADERBOARDS
-              </Link>
+              isLoggedIn === false ? (
+                <div className="flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="You must login to view leaderboards"
+                    className="px-5 py-2.5 bg-[#060c16] border border-[#1b2537] text-base tracking-[0.2em] text-[#4d5f7a] cursor-not-allowed select-none opacity-60"
+                  >
+                    LEADERBOARDS
+                  </button>
+                  <p className="text-xs text-[#7d93b8] tracking-wide">
+                    You must login to view leaderboards.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-1">
+                  <Link
+                    href="/leaderboards"
+                    title="View daily and all-time leaderboards"
+                    className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
+                  >
+                    LEADERBOARDS
+                  </Link>
+                  <p className="text-xs text-[#7d93b8] tracking-wide">
+                    View today&apos;s dive rankings.
+                  </p>
+                </div>
+              )
             )}
-            {archiveStatus === "auth" && (
-              <Link
-                href="/account"
-                className="text-sm text-[#ff9f43] underline tracking-wider inline-flex items-center gap-1.5"
-              >
-                <PixelGoogleIcon size={14} />
-                <span>Sign in with Google to save to your 100-game archive →</span>
-              </Link>
-            )}
-            {archiveStatus === "error" && (
-              <span className="text-sm text-[#ff5d8f]">
-                Could not save game. Try again.
-              </span>
-            )}
+
             {isSharedView && (
               <Link
                 href="/"
-                className="ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest"
+                className="ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest self-center"
               >
                 PLAY TODAY&apos;S DIVE →
               </Link>
@@ -595,10 +644,10 @@ export default function ResultsLog({
         <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
           <span className="text-[#e8f1ff]">THE CATCH</span>
           <span>TAP A ROUND FOR EVERY ANSWER</span>
-          <span className="flex-1 border-b border-dashed border-[#1b2c47]" />
+          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
         </div>
 
-        <div className="flex flex-col divide-y divide-[#1b2c47]">
+        <div className="flex flex-col divide-y divide-[#2a3c5a]/60">
           {results.map((r, idx) => {
             const isExpanded = expandedRound === idx;
             const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
@@ -724,13 +773,13 @@ export default function ResultsLog({
                 </button>
 
                 {isExpanded && (
-                  <div className="bg-[#081120]/95 border-x border-b border-[#1b2c47] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
+                  <div className="bg-[#060d1b]/95 border-x border-b border-[#2a3c5a] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
                     {tierBuckets.some((b) => b.items.length > 0) ? (
                       tierBuckets.map((bucket) =>
                         bucket.items.map((item) => (
                           <div
                             key={`${bucket.key}-${item.canonical}`}
-                            className="flex items-center justify-between gap-3 py-1 border-b border-[#1b2c47]/40 last:border-b-0"
+                            className="flex items-center justify-between gap-3 py-1 border-b border-[#2a3c5a]/40 last:border-b-0"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <img
