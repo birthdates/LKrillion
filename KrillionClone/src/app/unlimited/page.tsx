@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ASSETS,
-  GAME_CONFIG,
-  TIERS,
-  TierId,
-  bandFor,
-} from "@/lib/constants";
+import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
 import { getDescentAudio, playSfx } from "@/lib/sfx";
+import OceanCanvas from "@/components/OceanCanvas";
+import ResultsLog from "@/components/ResultsLog";
 
 interface PromptItem {
   id: string;
@@ -45,23 +41,57 @@ export default function UnlimitedPage() {
   const [secondsLeft, setSecondsLeft] = useState<number>(
     GAME_CONFIG.PROMPT_DURATION_SECONDS
   );
-  const [lastFeedback, setLastFeedback] = useState<RoundResult | null>(null);
+  const [timerProgress, setTimerProgress] = useState(1);
+  const [descentCountdown, setDescentCountdown] = useState<number>(0);
+  const [rejectedGuess, setRejectedGuess] = useState<string | null>(null);
+  const [pendingReveal, setPendingReveal] = useState<{
+    result: RoundResult;
+    isFinal: boolean;
+  } | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<string | null>(
     null
   );
   const [answerCorrections, setAnswerCorrections] = useState(true);
+  const [clearRejected, setClearRejected] = useState(false);
+  const [shareLink, setShareLink] = useState(false);
+  const [lowPower, setLowPower] = useState(false);
   const [revealed, setRevealed] = useState<
-    { krillionGems: { canonical: string }[] }[] | null
+    { id: string; krillionGems: { canonical: string }[] }[] | null
   >(null);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("lkrillion-settings");
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          answerCorrections?: boolean;
+          clearRejected?: boolean;
+          shareLink?: boolean;
+          lowPower?: boolean;
+        };
+        if (typeof parsed.answerCorrections === "boolean")
+          setAnswerCorrections(parsed.answerCorrections);
+        if (typeof parsed.clearRejected === "boolean")
+          setClearRejected(parsed.clearRejected);
+        if (typeof parsed.shareLink === "boolean")
+          setShareLink(parsed.shareLink);
+        if (typeof parsed.lowPower === "boolean") setLowPower(parsed.lowPower);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const startUnlimited = useCallback(async (forceNew = false) => {
     setLoading(true);
     setError(null);
     setRevealed(null);
-    setLastFeedback(null);
+    setPendingReveal(null);
+    setPendingConfirmation(null);
+    setRejectedGuess(null);
     autoSubmittedRoundRef.current = null;
 
     try {
@@ -91,32 +121,31 @@ export default function UnlimitedPage() {
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("lkrillion-settings");
-      if (saved) {
-        const parsed = JSON.parse(saved) as { answerCorrections?: boolean };
-        if (typeof parsed.answerCorrections === "boolean") {
-          setAnswerCorrections(parsed.answerCorrections);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
     if (session?.status !== "completed") return;
     fetch(`/api/unlimited/reveal?runId=${encodeURIComponent(session.runId)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { prompts?: { krillionGems: { canonical: string }[] }[] } | null) => {
-        if (d?.prompts) setRevealed(d.prompts);
-      })
+      .then(
+        (
+          d: {
+            prompts?: { id: string; krillionGems: { canonical: string }[] }[];
+          } | null
+        ) => {
+          if (d?.prompts) setRevealed(d.prompts);
+        }
+      )
       .catch(() => {});
   }, [session?.status, session?.runId]);
 
   const submitAnswer = useCallback(
     async (value: string) => {
-      if (!session || session.status !== "active" || submitting) return;
+      if (
+        !session ||
+        session.status !== "active" ||
+        submitting ||
+        pendingReveal
+      ) {
+        return;
+      }
       const currentPrompt = prompts[session.currentRound];
       if (!currentPrompt) return;
 
@@ -137,6 +166,7 @@ export default function UnlimitedPage() {
         if (!res.ok) return;
 
         const data = (await res.json()) as {
+          rejected?: boolean;
           needsConfirmation?: boolean;
           suggestedCanonical?: string;
           roundIndex: number;
@@ -151,13 +181,24 @@ export default function UnlimitedPage() {
           completed: boolean;
         };
 
+        if (data.rejected) {
+          playSfx("reject");
+          setRejectedGuess(data.submittedAnswer || value);
+          setPendingConfirmation(null);
+          if (clearRejected) setAnswer("");
+          setTimeout(() => inputRef.current?.focus(), 30);
+          return;
+        }
+
         if (data.needsConfirmation && data.suggestedCanonical) {
+          setRejectedGuess(null);
           setPendingConfirmation(data.suggestedCanonical);
           setAnswer(data.suggestedCanonical);
           playSfx("submit_soft");
           return;
         }
 
+        setRejectedGuess(null);
         setPendingConfirmation(null);
 
         const result: RoundResult = {
@@ -168,7 +209,6 @@ export default function UnlimitedPage() {
           tier: data.tier,
           score: data.score,
         };
-        setLastFeedback(result);
         setAnswer("");
 
         if (data.tier === "krillion") playSfx("krillion");
@@ -177,7 +217,7 @@ export default function UnlimitedPage() {
         else if (data.tier === "miss") playSfx("miss");
         else playSfx("land_small");
 
-        if (data.completed) setTimeout(() => playSfx("surface"), 350);
+        setPendingReveal({ result, isFinal: data.completed });
 
         setSession((prev) =>
           prev
@@ -193,14 +233,18 @@ export default function UnlimitedPage() {
         );
       } finally {
         setSubmitting(false);
-        setTimeout(() => inputRef.current?.focus(), 50);
       }
     },
-    [session, submitting, prompts, answerCorrections]
+    [session, submitting, pendingReveal, prompts, answerCorrections, clearRejected]
   );
 
   useEffect(() => {
-    if (!session || session.status !== "active" || !session.roundExpiresAt) {
+    if (
+      !session ||
+      session.status !== "active" ||
+      !session.roundExpiresAt ||
+      pendingReveal
+    ) {
       return;
     }
     const expiresAt = session.roundExpiresAt;
@@ -208,6 +252,20 @@ export default function UnlimitedPage() {
 
     const tick = () => {
       const remainingMs = Math.max(0, expiresAt - Date.now());
+      if (remainingMs > GAME_CONFIG.PROMPT_DURATION_MS) {
+        const dSec = Math.ceil(
+          (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
+        );
+        setDescentCountdown(dSec);
+        setSecondsLeft(GAME_CONFIG.PROMPT_DURATION_SECONDS);
+        setTimerProgress(1);
+        return;
+      }
+
+      setDescentCountdown(0);
+      setTimerProgress(
+        Math.max(0, Math.min(1, remainingMs / GAME_CONFIG.PROMPT_DURATION_MS))
+      );
       const sec = Math.ceil(remainingMs / 1000);
       setSecondsLeft((prev) => {
         if (sec !== prev && sec <= 5 && sec > 0) playSfx("tick");
@@ -220,29 +278,49 @@ export default function UnlimitedPage() {
     };
 
     tick();
-    const id = setInterval(tick, 200);
+    const id = setInterval(tick, 50);
     return () => clearInterval(id);
-  }, [session, submitAnswer]);
+  }, [session, pendingReveal, submitAnswer]);
+
+  const handleAdvanceFromReveal = () => {
+    if (!pendingReveal) return;
+    if (pendingReveal.isFinal) {
+      playSfx("surface");
+    } else {
+      playSfx("descend");
+    }
+    setPendingReveal(null);
+    setRejectedGuess(null);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
 
   const totalScore = session?.totalScore ?? 0;
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const currentPrompt =
     session?.status === "active" ? prompts[session.currentRound] : null;
-  const band = bandFor(totalScore);
+  const isTypingStage =
+    session?.status === "active" &&
+    !pendingReveal &&
+    descentCountdown === 0 &&
+    Boolean(currentPrompt);
+  const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
 
   return (
-    <main
-      className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-cover bg-center bg-[#050a14]"
-      style={{
-        backgroundImage: `linear-gradient(180deg, rgba(5,10,20,0.45), rgba(5,10,20,0.92)), url(${ASSETS.backgrounds.mid})`,
-      }}
-    >
-      <div className="crt-scanlines fixed inset-0 z-40" />
+    <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden">
+      <OceanCanvas
+        targetDepth={totalDepth}
+        isLanding={!session}
+        lowPower={lowPower}
+        isTypingStage={isTypingStage}
+        lowTimeUrgent={lowTimeUrgent}
+      />
+
+      {!lowPower && <div className="crt-scanlines fixed inset-0 z-40" />}
 
       <header className="w-full max-w-2xl flex items-center justify-between z-10">
         <Link
           href="/"
-          className="px-3 py-1.5 bg-[#101d33]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+          className="px-3 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
         >
           ← DAILY
         </Link>
@@ -257,7 +335,7 @@ export default function UnlimitedPage() {
             UNLIMITED MODE
           </div>
         </div>
-        <div className="bg-[#101d33]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
+        <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
           <div className="text-xs text-[#7d93b8]">DEPTH / SCORE</div>
           <div className="text-xl text-[#4de3ff] leading-none">
             {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"} ·{" "}
@@ -288,168 +366,212 @@ export default function UnlimitedPage() {
           </div>
         )}
 
-        {session?.status === "active" && currentPrompt && (
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center justify-center gap-2">
-              {prompts.map((p, idx) => {
-                const done = session.results[idx];
-                const isCurrent = idx === session.currentRound;
-                return (
+        {pendingReveal && session && (
+          <div className="relative flex flex-col items-center text-center gap-4 py-8">
+            {(() => {
+              const r = pendingReveal.result;
+              const isMiss = r.tier === "miss";
+              const info = r.tier === "miss" ? null : TIERS[r.tier];
+              const tierColor = info ? info.cssVar : "#7d93b8";
+
+              return (
+                <>
                   <div
-                    key={p.id}
-                    className="w-5 h-5 border border-[#1b2c47]"
-                    style={{
-                      backgroundColor: done
-                        ? done.tier === "miss"
-                          ? "var(--tier-miss)"
-                          : TIERS[done.tier].cssVar
-                        : isCurrent
-                          ? "#ff5d8f"
-                          : "#101d33",
-                    }}
+                    className="w-screen border-t-2 border-dashed opacity-70 mb-2"
+                    style={{ borderColor: tierColor }}
                   />
-                );
-              })}
-            </div>
-
-            <div className="bg-[#050a14]/90 border border-[#1b2c47] p-6 text-center">
-              <p className="text-sm tracking-[0.25em] text-[#ff5d8f] mb-2">
-                PROMPT {session.currentRound + 1} OF {prompts.length}
-              </p>
-              <h2 className="text-3xl sm:text-4xl text-[#e8f1ff] leading-snug">
-                {currentPrompt.text}
-              </h2>
-            </div>
-
-            {pendingConfirmation && (
-              <div className="text-center text-lg text-[#4de3ff] tracking-wide">
-                Did you mean <strong>{pendingConfirmation}</strong>? Submit
-                again to confirm
-              </div>
-            )}
-
-            {lastFeedback && !pendingConfirmation && (
-              <div className="text-center text-xl">
-                {lastFeedback.tier === "miss" ? (
-                  <span className="text-[#7d93b8]">⬛ Miss (+0m)</span>
-                ) : (
-                  <span style={{ color: TIERS[lastFeedback.tier].cssVar }}>
-                    {TIERS[lastFeedback.tier].emoji}{" "}
-                    {lastFeedback.matchedCanonical} —{" "}
-                    {TIERS[lastFeedback.tier].name} (+{lastFeedback.score} pts)
-                  </span>
-                )}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitAnswer(answer);
-              }}
-              className="flex items-center gap-3"
-            >
-              <div
-                className={`w-14 h-14 shrink-0 rounded-full border-2 flex items-center justify-center text-2xl ${
-                  secondsLeft <= 5
-                    ? "border-[#ff5d8f] text-[#ff5d8f]"
-                    : "border-[#4de3ff] text-[#4de3ff]"
-                } bg-[#050a14]/90`}
-              >
-                {secondsLeft}
-              </div>
-              <input
-                ref={inputRef}
-                type="text"
-                value={answer}
-                onChange={(e) => {
-                  setAnswer(e.target.value);
-                  if (
-                    pendingConfirmation &&
-                    e.target.value !== pendingConfirmation
-                  ) {
-                    setPendingConfirmation(null);
-                  }
-                }}
-                placeholder="type one answer..."
-                disabled={submitting}
-                className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
-              >
-                DIVE
-              </button>
-            </form>
+                  <div className="relative flex flex-col items-center -mt-12 mb-1">
+                    <div
+                      className="w-36 h-36 rounded-full flex flex-col items-center justify-center"
+                      style={{
+                        background:
+                          "radial-gradient(circle, rgba(255,209,102,0.22) 0%, rgba(5,10,20,0) 70%)",
+                      }}
+                    >
+                      <img
+                        src={ASSETS.tiers.deepcut}
+                        alt="Angler fish"
+                        className="w-12 h-12 -mb-2 opacity-90"
+                      />
+                      <img
+                        src={ASSETS.tiers.krillion}
+                        alt="Krill"
+                        className="w-12 h-12 drop-shadow-[0_0_12px_rgba(255,93,143,0.75)]"
+                      />
+                    </div>
+                  </div>
+                  <h2
+                    className="text-4xl sm:text-5xl tracking-[0.28em]"
+                    style={{
+                      color: tierColor,
+                      textShadow: `0 0 18px ${tierColor}`,
+                    }}
+                  >
+                    {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
+                  </h2>
+                  <div className="text-2xl text-[#e8f1ff]">
+                    {isMiss
+                      ? "—"
+                      : `“${r.matchedCanonical ?? r.submittedAnswer}”`}
+                  </div>
+                  <div className="text-xl tracking-wider">
+                    <span style={{ color: tierColor }}>+{r.score} PTS</span>
+                    {!isMiss && (
+                      <span className="text-[#9eb4d4]">
+                        {" "}
+                        · sink {(r.score * 10).toLocaleString()}m
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-base text-[#7d93b8] tracking-wide">
+                    {isMiss ? "the clock beat you to it." : info!.blurb}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAdvanceFromReveal}
+                    className="mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] cursor-pointer"
+                  >
+                    {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         )}
 
-        {session?.status === "completed" && (
-          <div className="bg-[#050a14]/90 border border-[#1b2c47] p-6 flex flex-col gap-5">
-            <div className="flex items-baseline justify-between border-b border-[#7d93b838] pb-4">
-              <div>
-                <div className="text-5xl text-[#e8f1ff]">{totalScore}</div>
-                <div className="text-lg text-[#7d93b8]">
-                  {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"} ·{" "}
-                  {band.verdict}
-                </div>
+        {!pendingReveal &&
+          session?.status === "active" &&
+          descentCountdown > 0 && (
+            <div className="flex items-center justify-center py-20">
+              <div className="bg-[#081120]/95 border border-[#1b2c47] px-7 py-3 text-xl tracking-[0.18em] text-[#9eb4d4] shadow-[0_0_24px_rgba(0,0,0,0.65)]">
+                descending · the clock starts in{" "}
+                <span className="text-[#4de3ff] text-2xl">
+                  {descentCountdown}
+                </span>
               </div>
-              <img
-                src={ASSETS.tiers.krillion}
-                alt="LKrillion"
-                className="w-12 h-12"
-              />
             </div>
+          )}
 
-            <div className="flex flex-col gap-2">
-              {session.results.map((r, idx) => {
-                const rev = revealed?.[idx];
-                const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
-                return (
-                  <div
-                    key={r.promptId}
-                    className="border-b border-[#7d93b838] pb-2 flex flex-col gap-1"
-                  >
-                    <div className="flex items-center justify-between text-lg">
-                      <span className="text-[#e8f1ff]">
-                        {idx + 1}.{" "}
-                        {r.matchedCanonical ??
-                          (r.submittedAnswer || "(timed out)")}
-                      </span>
-                      <span
-                        style={{
-                          color: tierInfo
-                            ? tierInfo.cssVar
-                            : "var(--tier-miss)",
-                        }}
-                      >
-                        {tierInfo
-                          ? `${tierInfo.emoji} ${tierInfo.name} (+${r.score})`
-                          : "⬛ Miss (+0)"}
-                      </span>
-                    </div>
-                    {rev && rev.krillionGems.length > 0 && (
-                      <div className="text-sm text-[#ffd166]">
-                        🌟 Krillion gem:{" "}
-                        {rev.krillionGems.map((g) => g.canonical).join(", ")}
-                      </div>
-                    )}
+        {!pendingReveal &&
+          descentCountdown === 0 &&
+          session?.status === "active" &&
+          currentPrompt && (
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center justify-center gap-2">
+                {prompts.map((p, idx) => {
+                  const done = session.results[idx];
+                  const isCurrent = idx === session.currentRound;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`w-4 h-4 border transition-transform ${
+                        isCurrent
+                          ? "border-[#ff5d8f] bg-[#ff5d8f] animate-pulse scale-125 shadow-[0_0_10px_#ff5d8f]"
+                          : "border-[#1b2c47]"
+                      }`}
+                      style={
+                        isCurrent
+                          ? undefined
+                          : {
+                              backgroundColor: done
+                                ? done.tier === "miss"
+                                  ? "var(--tier-miss)"
+                                  : TIERS[done.tier].cssVar
+                                : "#101d33",
+                            }
+                      }
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="bg-[#081120]/90 border border-[#1b2c47] p-6 text-center">
+                <p className="text-sm tracking-[0.25em] text-[#ff5d8f] mb-2">
+                  PROMPT {session.currentRound + 1} OF {prompts.length}
+                </p>
+                <h2 className="text-3xl sm:text-4xl text-[#e8f1ff] leading-snug">
+                  {currentPrompt.text}
+                </h2>
+              </div>
+
+              {rejectedGuess && !pendingConfirmation && (
+                <div className="text-center text-lg text-[#ff9f43] tracking-wide">
+                  &ldquo;{rejectedGuess}&rdquo;: no echo. try again
+                </div>
+              )}
+
+              {pendingConfirmation && (
+                <div className="text-center text-lg text-[#4de3ff] tracking-wide bg-[#081120]/85 border border-[#4de3ff]/40 py-2 px-4">
+                  Did you mean <strong>{pendingConfirmation}</strong>? submit
+                  again to confirm · or edit
+                </div>
+              )}
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitAnswer(answer);
+                }}
+                className="flex items-center gap-3"
+              >
+                <div
+                  className={`w-14 h-14 shrink-0 rounded-full border-2 flex items-center justify-center text-2xl ${
+                    secondsLeft <= 5
+                      ? "border-[#ff5d8f] text-[#ff5d8f]"
+                      : "border-[#4de3ff] text-[#4de3ff]"
+                  } bg-[#050a14]/90`}
+                >
+                  {secondsLeft}
+                </div>
+                <div className="flex-1 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={answer}
+                      onChange={(e) => {
+                        setAnswer(e.target.value);
+                        if (rejectedGuess) setRejectedGuess(null);
+                        if (
+                          pendingConfirmation &&
+                          e.target.value !== pendingConfirmation
+                        ) {
+                          setPendingConfirmation(null);
+                        }
+                      }}
+                      placeholder="type one answer..."
+                      disabled={submitting}
+                      className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
+                    >
+                      DIVE
+                    </button>
                   </div>
-                );
-              })}
+                  <div className="w-full h-1 bg-[#101d33] overflow-hidden">
+                    <div
+                      className="h-full bg-[#4de3ff] transition-[width] duration-75"
+                      style={{ width: `${timerProgress * 100}%` }}
+                    />
+                  </div>
+                </div>
+              </form>
             </div>
+          )}
 
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void startUnlimited(true)}
-              className="w-full py-3 bg-[#101d33] border-2 border-[#4de3ff] text-xl tracking-[0.22em] text-[#e8f1ff] hover:bg-[#1b2c47] cursor-pointer"
-            >
-              {loading ? "LOADING NEXT DIVE..." : "PLAY AGAIN ∞"}
-            </button>
-          </div>
+        {!pendingReveal && session?.status === "completed" && (
+          <ResultsLog
+            titleLabel="UNLIMITED ∞"
+            totalScore={totalScore}
+            results={session.results}
+            revealed={revealed}
+            shareLink={shareLink}
+            onPlayAgain={() => void startUnlimited(true)}
+            playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
+          />
         )}
       </section>
 

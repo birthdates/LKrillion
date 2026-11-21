@@ -16,6 +16,7 @@ interface SettingsModalProps {
   onClose: () => void;
   settings: LKrillionSettings;
   onToggle: (key: keyof LKrillionSettings) => void;
+  isLoggedIn: boolean;
 }
 
 function PixelToggle({
@@ -58,6 +59,7 @@ export default function SettingsModal({
   onClose,
   settings,
   onToggle,
+  isLoggedIn,
 }: SettingsModalProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -160,45 +162,58 @@ export default function SettingsModal({
           <p className="text-xs tracking-[0.2em] text-[#7d93b8]">
             ACCOUNT &amp; PURCHASES
           </p>
-          <Link
-            href="/account"
-            onClick={onClose}
-            className="block w-full py-3 bg-[#101d33] border border-[#2a3b59] hover:border-[#4de3ff] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
-          >
-            MY LKRILLION →
-          </Link>
 
-          {!confirmDelete ? (
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="w-full py-2.5 bg-[#1a0b14] border border-[#ff5d8f]/50 hover:border-[#ff5d8f] text-sm tracking-[0.2em] text-[#ff5d8f] cursor-pointer"
+          {!isLoggedIn ? (
+            <a
+              href="/api/auth/google"
+              className="block w-full py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:bg-[#1b2c47] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
             >
-              DELETE ACCOUNT &amp; DATA
-            </button>
+              LOGIN WITH GOOGLE →
+            </a>
           ) : (
-            <div className="border border-[#ff5d8f] bg-[#1a0b14] p-3 flex flex-col gap-2">
-              <p className="text-sm text-[#e8f1ff] text-center">
-                Permanently delete your profile, Daily &amp; Unlimited history?
-              </p>
-              <div className="flex gap-2">
+            <>
+              <Link
+                href="/account"
+                onClick={onClose}
+                className="block w-full py-3 bg-[#101d33] border border-[#2a3b59] hover:border-[#4de3ff] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
+              >
+                MY LKRILLION →
+              </Link>
+
+              {!confirmDelete ? (
                 <button
                   type="button"
-                  disabled={deleting}
-                  onClick={handleDeleteAccount}
-                  className="flex-1 py-2 bg-[#ff5d8f] text-[#050a14] text-sm tracking-[0.18em] cursor-pointer disabled:opacity-50"
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-full py-2.5 bg-[#1a0b14] border border-[#ff5d8f]/50 hover:border-[#ff5d8f] text-sm tracking-[0.2em] text-[#ff5d8f] cursor-pointer"
                 >
-                  {deleting ? "DELETING..." : "CONFIRM DELETE"}
+                  DELETE ACCOUNT &amp; DATA
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="flex-1 py-2 bg-[#101d33] border border-[#2a3b59] text-[#7d93b8] text-sm tracking-[0.18em] cursor-pointer"
-                >
-                  CANCEL
-                </button>
-              </div>
-            </div>
+              ) : (
+                <div className="border border-[#ff5d8f] bg-[#1a0b14] p-3 flex flex-col gap-2">
+                  <p className="text-sm text-[#e8f1ff] text-center">
+                    Permanently delete your profile, Daily &amp; Unlimited
+                    history?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={handleDeleteAccount}
+                      className="flex-1 py-2 bg-[#ff5d8f] text-[#050a14] text-sm tracking-[0.18em] cursor-pointer disabled:opacity-50"
+                    >
+                      {deleting ? "DELETING..." : "CONFIRM DELETE"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="flex-1 py-2 bg-[#101d33] border border-[#2a3b59] text-[#7d93b8] text-sm tracking-[0.18em] cursor-pointer"
+                    >
+                      CANCEL
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

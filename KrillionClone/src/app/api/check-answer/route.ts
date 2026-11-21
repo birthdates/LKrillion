@@ -70,7 +70,13 @@ export async function POST(req: Request) {
   const rawAnswer = (body.answer ?? "").trim();
   const evalResult =
     withinDeadline && rawAnswer.length > 0
-      ? await matchPromptAnswer(currentPrompt.id, rawAnswer, currentPrompt.text)
+      ? await matchPromptAnswer(
+          currentPrompt.id,
+          rawAnswer,
+          currentPrompt.text,
+          currentPrompt.templateKey,
+          currentPrompt.paramsJson
+        )
       : {
           tier: "miss" as const,
           score: 0,
@@ -78,8 +84,6 @@ export async function POST(req: Request) {
           wasFuzzy: false,
         };
 
-  // If ANSWER CORRECTIONS is ON and a typo was detected within deadline,
-  // ask the player to submit again to confirm without advancing the round.
   if (
     body.confirmCorrections &&
     evalResult.wasFuzzy &&
@@ -93,11 +97,18 @@ export async function POST(req: Request) {
     });
   }
 
+  if (withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
+    return NextResponse.json({
+      rejected: true,
+      submittedAnswer: rawAnswer,
+    });
+  }
+
   const nextRound = session.currentRound + 1;
   const isComplete = nextRound >= divePrompts.length;
   const nextRoundExpiresAt = isComplete
     ? null
-    : now + GAME_CONFIG.PROMPT_DURATION_MS;
+    : now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
   const newTotalScore = session.totalScore + evalResult.score;
 
   await db.insert(diveResults).values({

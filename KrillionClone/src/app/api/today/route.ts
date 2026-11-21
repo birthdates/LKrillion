@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  buildPlayerCookie,
-  getOrCreatePlayerId,
-} from "@/lib/player";
+import { getAuthenticatedUser } from "@/lib/auth";
+import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/player";
 import {
   getActiveDive,
   getDivePrompts,
@@ -10,6 +8,7 @@ import {
 } from "@/lib/dive-engine";
 
 export async function GET() {
+  const authUser = await getAuthenticatedUser();
   const { playerId, isNew } = await getOrCreatePlayerId();
   const dive = await getActiveDive();
 
@@ -24,6 +23,7 @@ export async function GET() {
   const synced = await syncSessionState(playerId, dive.date);
 
   const res = NextResponse.json({
+    isLoggedIn: Boolean(authUser),
     date: dive.date,
     dayNumber: dive.dayNumber,
     resetsAt: dive.resetsAt,

@@ -61,7 +61,7 @@ async function callGeminiBatch(
   startDayNumber: number,
   daysCount: number
 ): Promise<GeneratedDive[]> {
-  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
   const promptText = `Generate ${daysCount} consecutive daily dives for LKrillion (a trivia/word-association game), starting at date "${startDate}" (dayNumber ${startDayNumber}).
 
 Return ONLY valid JSON with shape:

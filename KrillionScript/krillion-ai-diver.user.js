@@ -32,28 +32,28 @@
     const MODEL_MAP = {
         low: {
             label: 'LOW',
-            model: 'gemini-3.5-flash-lite',
+            model: 'gemini-3.1-flash-lite-preview',
             thinkingLevel: 'low',
         },
         medium: {
             label: 'MEDIUM',
-            model: 'gemini-4-hydrogen',
-            thinkingLevel: 'low',
+            model: 'gemini-3.1-flash-lite-preview',
+            thinkingLevel: 'medium',
         },
         high: {
             label: 'HIGH',
-            model: 'gemini-4-neon',
-            thinkingLevel: 'medium',
+            model: 'gemini-3.1-flash-lite-preview',
+            thinkingLevel: 'high',
         },
     };
 
     const FALLBACK_MODELS = [
-        { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
+        { model: 'gemini-3.1-flash-lite-preview', thinkingLevel: 'low' },
         { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low' },
         { model: 'gemini-3.6-flash', thinkingLevel: 'low' },
         { model: 'gemini-3.8-flash', thinkingLevel: 'low' },
+        { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
         { model: 'gemini-4-neon', thinkingLevel: 'low' },
-        { model: 'gemini-3.1-flash-lite-preview', thinkingLevel: 'low' },
         { model: 'gemini-2.5-flash-lite', thinkingLevel: 'low' },
     ];
 
@@ -276,7 +276,7 @@
                 text-shadow: inherit;
                 cursor: pointer;
                 transform: rotate(0deg);
-                transition: transform 0.18s ease, opacity 0.15s ease;
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
             }
 
             .kai-collapse-btn:hover {
@@ -288,12 +288,25 @@
             }
 
             #krillion-ai-hud.collapsed .kai-header {
-                border-bottom: none;
+                border-bottom-color: transparent;
             }
 
-            #krillion-ai-hud.collapsed .kai-tabs,
-            #krillion-ai-hud.collapsed .kai-body {
-                display: none;
+            .kai-drawer {
+                display: grid;
+                grid-template-rows: 1fr;
+                opacity: 1;
+                transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+            }
+
+            .kai-drawer-inner {
+                overflow: hidden;
+                min-height: 0;
+            }
+
+            #krillion-ai-hud.collapsed .kai-drawer {
+                grid-template-rows: 0fr;
+                opacity: 0;
+                pointer-events: none;
             }
 
             .kai-power-btn {
@@ -615,6 +628,8 @@
                     ${settings.enabled ? 'ON' : 'OFF'}
                 </button>
             </div>
+            <div class="kai-drawer">
+            <div class="kai-drawer-inner">
             <div class="kai-tabs">
                 <div class="kai-tab active" data-tab="status">STATUS</div>
                 <div class="kai-tab" data-tab="settings">SETTINGS</div>
@@ -721,12 +736,17 @@
                             Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>
                         </div>
                     </div>
+
+                    <!-- Reset Settings -->
+                    <div class="kai-row" style="margin-top:4px;">
+                        <button id="kai-reset-settings" class="kai-btn danger">RESET SETTINGS</button>
+                    </div>
                 </div>
 
                 <!-- GHOST PANEL -->
                 <div id="kai-panel-ghost" class="kai-panel">
                     <div class="kai-row" style="color:#94a3b8; line-height:1.45;">
-                        Ghost Mode completely hides this overlay and persists across page reloads via <span style="color:#38bdf8;">script storage</span>.
+                        Ghost Mode completely hides this overlay and persists across page reloads.
                     </div>
                     <div class="kai-row">
                         <div class="kai-label-row">
@@ -739,6 +759,8 @@
                         <button id="kai-ghost-now" class="kai-btn danger">ACTIVATE GHOST MODE</button>
                     </div>
                 </div>
+            </div>
+            </div>
             </div>
         `;
 
@@ -882,6 +904,38 @@
         bindBtn.addEventListener('click', () => {
             isListeningForKeybind = true;
             bindBtn.textContent = 'PRESS ANY KEY...';
+        });
+
+        // Reset Settings (keeps API key & Ghost Mode keybind)
+        hud.querySelector('#kai-reset-settings').addEventListener('click', () => {
+            const keptKeybind = settings.ghostKeybind;
+            settings = { ...DEFAULT_SETTINGS, ghostKeybind: keptKeybind };
+            runtime.preferredModel = null;
+            saveSettings();
+
+            tMin.value = settings.thinkMin;
+            tMax.value = settings.thinkMax;
+            hud.querySelector('#kai-val-think').textContent = `${settings.thinkMin}s - ${settings.thinkMax}s`;
+
+            wMin.value = settings.wpmMin;
+            wMax.value = settings.wpmMax;
+            hud.querySelector('#kai-val-wpm').textContent = `${settings.wpmMin} - ${settings.wpmMax} WPM`;
+
+            sMin.value = settings.scoreMin;
+            sMax.value = settings.scoreMax;
+            hud.querySelector('#kai-val-score').textContent = `${settings.scoreMin} - ${settings.scoreMax} pts`;
+
+            lvlSlider.value = settings.thinkingLevel;
+            const info = MODEL_MAP.medium;
+            hud.querySelector('#kai-val-level').textContent = info.label;
+            hud.querySelector('#kai-st-model').textContent = info.model;
+
+            powerBtn.textContent = settings.enabled ? 'ON' : 'OFF';
+            powerBtn.classList.toggle('active', settings.enabled);
+            hud.classList.toggle('collapsed', settings.collapsed);
+            collapseBtn.setAttribute('aria-expanded', String(!settings.collapsed));
+            setStatus(settings.enabled ? 'IDLE' : 'PAUSED');
+            updateSliderVisuals();
         });
 
         // Immediate Ghost Mode Button
@@ -1055,6 +1109,12 @@
         return null;
     }
 
+    function isDiveCompleteScreen() {
+        if (findAnswerInput()) return false;
+        return hasVisibleFeedback(/DIVE\s*(?:#\d+\s*)?COMPLETE/i) ||
+            hasVisibleFeedback(/BETTER THAN\s+\d+%\s+OF\s+TODAY/i);
+    }
+
     function hasVisibleFeedback(regex) {
         const nodes = document.querySelectorAll('div, p, span');
         for (const el of nodes) {
@@ -1176,7 +1236,11 @@
             }
             parts.push(`Current Prompt: ${promptQuestion}`);
             if (rejectedAnswers.length > 0) {
-                parts.push(`Do NOT use any of these previously rejected answers: ${rejectedAnswers.join(', ')}`);
+                const lastRejected = rejectedAnswers[rejectedAnswers.length - 1];
+                parts.push(
+                    `That answer ("${lastRejected}") was not accepted—try something a little more familiar that clearly fits the prompt.\n` +
+                    `Guessed answers already tried for this question (NEVER repeat any of these): ${rejectedAnswers.join(', ')}`
+                );
             }
             const userText = parts.join('\n\n');
 
@@ -1371,6 +1435,7 @@
             token !== runtime.roundToken ||
             !settings.enabled ||
             !!findDescendButton() ||
+            isDiveCompleteScreen() ||
             findActivePrompt() !== promptText
         );
 
@@ -1476,12 +1541,17 @@
                 }
 
                 if (hasRejectedFeedback()) {
-                    if (currentAnswer && !rejectedAnswers.includes(currentAnswer)) {
-                        rejectedAnswers.push(currentAnswer);
+                    const normalizedCur = currentAnswer ? currentAnswer.trim().toLowerCase() : '';
+                    if (currentAnswer && !rejectedAnswers.some(a => a.toLowerCase() === normalizedCur)) {
+                        rejectedAnswers.push(currentAnswer.trim());
                     }
                     setStatus('REJECTED — RETRYING...');
                     try {
-                        currentAnswer = await askGemini(promptText, rejectedAnswers, targetTier);
+                        let nextAnswer = await askGemini(promptText, rejectedAnswers, targetTier);
+                        if (rejectedAnswers.some(a => a.toLowerCase() === nextAnswer.trim().toLowerCase())) {
+                            nextAnswer = await askGemini(promptText, [...rejectedAnswers, nextAnswer.trim()], targetTier);
+                        }
+                        currentAnswer = nextAnswer;
                     } catch (err) {
                         if (!isStale()) setStatus(`ERR: ${err.message.slice(0, 90)}`);
                         return;
@@ -1507,6 +1577,7 @@
                     setStatus('SUBMITTED');
                     handledConfirm = false;
                     lastActionAt = performance.now();
+                    await sleep(300);
                     continue;
                 }
 
@@ -1528,6 +1599,18 @@
             }
 
             if (!settings.enabled) return;
+
+            // Pause on the end-of-dive summary screen (e.g. "DIVE #128 COMPLETE")
+            if (isDiveCompleteScreen()) {
+                if (runtime.state !== 'DIVE COMPLETE') {
+                    finalizePendingRoundScore();
+                    runtime.roundToken++;
+                    runtime.isHandling = false;
+                    runtime.processingPrompt = null;
+                    setStatus('DIVE COMPLETE');
+                }
+                return;
+            }
 
             // Pause and cancel any stale round tasks while waiting for user to click DESCEND
             if (findDescendButton()) {

@@ -10,12 +10,15 @@ import {
 import { GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
 import { getPlayerId } from "@/lib/player";
 import { findBestAnswerMatch, normalizeAnswer } from "@/lib/normalize";
+import { matchDatasetPrompt } from "@/lib/dataset-matcher";
 import { judgeAnswerWithGemini } from "@/lib/gemini-judge";
 
 async function matchUnlimitedAnswer(
   promptId: string,
   rawAnswer: string,
-  promptText: string
+  promptText: string,
+  templateKey?: string | null,
+  paramsJson?: string | null
 ): Promise<{
   tier: TierId;
   score: number;
@@ -25,6 +28,13 @@ async function matchUnlimitedAnswer(
   const norm = normalizeAnswer(rawAnswer);
   if (!norm) {
     return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
+  }
+
+  if (templateKey) {
+    const dsMatch = await matchDatasetPrompt(templateKey, paramsJson, rawAnswer);
+    if (dsMatch) {
+      return dsMatch;
+    }
   }
 
   const candidates = await db
@@ -135,7 +145,9 @@ export async function POST(req: Request) {
       ? await matchUnlimitedAnswer(
           currentPrompt.id,
           rawAnswer,
-          currentPrompt.text
+          currentPrompt.text,
+          currentPrompt.templateKey,
+          currentPrompt.paramsJson
         )
       : {
           tier: "miss" as const,
@@ -157,11 +169,18 @@ export async function POST(req: Request) {
     });
   }
 
+  if (withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
+    return NextResponse.json({
+      rejected: true,
+      submittedAnswer: rawAnswer,
+    });
+  }
+
   const nextRound = session.currentRound + 1;
   const isComplete = nextRound >= gamePrompts.length;
   const nextRoundExpiresAt = isComplete
     ? null
-    : now + GAME_CONFIG.PROMPT_DURATION_MS;
+    : now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
   const newTotalScore = session.totalScore + evalResult.score;
 
   await db.insert(unlimitedResults).values({

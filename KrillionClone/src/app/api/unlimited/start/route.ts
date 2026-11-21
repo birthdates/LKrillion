@@ -187,7 +187,8 @@ export async function POST(req: Request) {
 
   // 6. Start authoritative unlimited session
   const runId = crypto.randomUUID();
-  const roundExpiresAt = now + GAME_CONFIG.PROMPT_DURATION_MS;
+  const roundExpiresAt =
+    now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
 
   await db.insert(unlimitedSessions).values({
     runId,

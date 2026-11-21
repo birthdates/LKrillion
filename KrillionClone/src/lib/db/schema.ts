@@ -2,6 +2,7 @@ import {
   sqliteTable,
   text,
   integer,
+  real,
   uniqueIndex,
   index,
 } from "drizzle-orm/sqlite-core";
@@ -50,6 +51,8 @@ export const prompts = sqliteTable(
     roundIndex: integer("round_index").notNull(), // 0..6
     text: text("text").notNull(),
     category: text("category"),
+    templateKey: text("template_key"),
+    paramsJson: text("params_json"),
   },
   (t) => [uniqueIndex("prompts_date_round_idx").on(t.date, t.roundIndex)]
 );
@@ -77,11 +80,11 @@ export const diveSessions = sqliteTable(
   "dive_sessions",
   {
     runId: text("run_id").primaryKey(),
-    playerId: text("player_id").notNull(), // userId if logged in, else guest UUID
+    playerId: text("player_id").notNull(),
     date: text("date")
       .notNull()
       .references(() => dailyDives.date, { onDelete: "cascade" }),
-    status: text("status").notNull().default("active"), // active | completed
+    status: text("status").notNull().default("active"),
     currentRound: integer("current_round").notNull().default(0),
     roundStartedAt: integer("round_started_at"),
     roundExpiresAt: integer("round_expires_at"),
@@ -113,7 +116,7 @@ export const diveResults = sqliteTable(
 // 3. UNLIMITED POOLED GAMES (MAX 50,000) & 1,000-GAME ROLLING HISTORY
 // ============================================================================
 export const unlimitedGames = sqliteTable("unlimited_games", {
-  id: text("id").primaryKey(), // UUID
+  id: text("id").primaryKey(),
   createdAt: integer("created_at").notNull(),
 });
 
@@ -124,9 +127,11 @@ export const unlimitedPrompts = sqliteTable(
     gameId: text("game_id")
       .notNull()
       .references(() => unlimitedGames.id, { onDelete: "cascade" }),
-    roundIndex: integer("round_index").notNull(), // 0..6
+    roundIndex: integer("round_index").notNull(),
     text: text("text").notNull(),
     category: text("category"),
+    templateKey: text("template_key"),
+    paramsJson: text("params_json"),
   },
   (t) => [
     uniqueIndex("unlimited_prompts_game_round_idx").on(t.gameId, t.roundIndex),
@@ -160,7 +165,7 @@ export const unlimitedSessions = sqliteTable(
     gameId: text("game_id")
       .notNull()
       .references(() => unlimitedGames.id, { onDelete: "cascade" }),
-    status: text("status").notNull().default("active"), // active | completed
+    status: text("status").notNull().default("active"),
     currentRound: integer("current_round").notNull().default(0),
     roundStartedAt: integer("round_started_at"),
     roundExpiresAt: integer("round_expires_at"),
@@ -214,7 +219,61 @@ export const userUnlimitedHistory = sqliteTable(
 );
 
 // ============================================================================
-// 4. SCHEDULER STATE
+// 4. REFERENCE DATASETS (ZERO-COPY DATASET ENGINE)
+// ============================================================================
+export const refMovies = sqliteTable(
+  "ref_movies",
+  {
+    tconst: text("tconst").primaryKey(),
+    title: text("title").notNull(),
+    normalized: text("normalized").notNull(),
+    titleType: text("title_type").notNull(), // movie | tvSeries
+    startYear: integer("start_year"),
+    genres: text("genres").notNull().default(""),
+    numVotes: integer("num_votes").notNull(),
+    averageRating: real("average_rating").notNull().default(0),
+  },
+  (t) => [
+    index("ref_movies_norm_idx").on(t.normalized),
+    index("ref_movies_year_votes_idx").on(t.startYear, t.numVotes),
+  ]
+);
+
+export const refPlaces = sqliteTable(
+  "ref_places",
+  {
+    id: text("id").primaryKey(), // e.g. "country:PT", "capital:PT:lisbon"
+    kind: text("kind").notNull(), // country | capital | city
+    name: text("name").notNull(),
+    normalized: text("normalized").notNull(),
+    aliasesJson: text("aliases_json").notNull().default("[]"),
+    region: text("region").notNull().default(""),
+    population: integer("population").notNull().default(0),
+  },
+  (t) => [
+    index("ref_places_kind_norm_idx").on(t.kind, t.normalized),
+    index("ref_places_pop_idx").on(t.kind, t.population),
+  ]
+);
+
+export const refWikidata = sqliteTable(
+  "ref_wikidata",
+  {
+    id: text("id").primaryKey(), // e.g. "dog_breed:Q38518"
+    category: text("category").notNull(), // dog_breed | chemical_element | instrument | anime
+    label: text("label").notNull(),
+    normalized: text("normalized").notNull(),
+    aliasesJson: text("aliases_json").notNull().default("[]"),
+    sitelinks: integer("sitelinks").notNull().default(0),
+  },
+  (t) => [
+    index("ref_wikidata_cat_norm_idx").on(t.category, t.normalized),
+    index("ref_wikidata_sitelinks_idx").on(t.category, t.sitelinks),
+  ]
+);
+
+// ============================================================================
+// 5. SCHEDULER STATE
 // ============================================================================
 export const schedulerState = sqliteTable("scheduler_state", {
   key: text("key").primaryKey(),

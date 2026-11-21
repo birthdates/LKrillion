@@ -2,15 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ASSETS,
-  GAME_CONFIG,
-  SCORE_BANDS,
-  TIERS,
-  TierId,
-  bandFor,
-} from "@/lib/constants";
+import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/constants";
 import { getDescentAudio, playSfx } from "@/lib/sfx";
+import { DailyWeather, getDailyWeather } from "@/lib/weather";
+import OceanCanvas from "./OceanCanvas";
+import ResultsLog from "./ResultsLog";
 import SettingsModal, { LKrillionSettings } from "./SettingsModal";
 
 interface PromptItem {
@@ -57,6 +53,7 @@ const DEFAULT_SETTINGS: LKrillionSettings = {
 export default function KrillionGame() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [date, setDate] = useState("");
   const [dayNumber, setDayNumber] = useState(0);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
@@ -66,7 +63,13 @@ export default function KrillionGame() {
   const [secondsLeft, setSecondsLeft] = useState<number>(
     GAME_CONFIG.PROMPT_DURATION_SECONDS
   );
-  const [lastFeedback, setLastFeedback] = useState<RoundResult | null>(null);
+  const [timerProgress, setTimerProgress] = useState(1);
+  const [descentCountdown, setDescentCountdown] = useState<number>(0);
+  const [rejectedGuess, setRejectedGuess] = useState<string | null>(null);
+  const [pendingReveal, setPendingReveal] = useState<{
+    result: RoundResult;
+    isFinal: boolean;
+  } | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<string | null>(
     null
   );
@@ -75,6 +78,11 @@ export default function KrillionGame() {
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<LKrillionSettings>(DEFAULT_SETTINGS);
+  const [weather, setWeather] = useState<DailyWeather | null>(null);
+
+  useEffect(() => {
+    setWeather(getDailyWeather(new Date()));
+  }, []);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,11 +95,13 @@ export default function KrillionGame() {
         throw new Error(err.error ?? "Failed to load daily dive");
       }
       const data = (await res.json()) as {
+        isLoggedIn?: boolean;
         date: string;
         dayNumber: number;
         prompts: PromptItem[];
         session: SessionState | null;
       };
+      setIsLoggedIn(Boolean(data.isLoggedIn));
       setDate(data.date);
       setDayNumber(data.dayNumber);
       setPrompts(data.prompts);
@@ -119,6 +129,9 @@ export default function KrillionGame() {
       } else if (localStorage.getItem("krillion-contrast") === "1") {
         setSettings((prev) => ({ ...prev, colorblind: true }));
       }
+      const savedMute = localStorage.getItem("lkrillion-muted") === "1";
+      setMuted(savedMute);
+      getDescentAudio().setMuted(savedMute);
     } catch {
       // ignore
     }
@@ -136,7 +149,14 @@ export default function KrillionGame() {
 
   const submitAnswer = useCallback(
     async (value: string) => {
-      if (!session || session.status !== "active" || submitting) return;
+      if (
+        !session ||
+        session.status !== "active" ||
+        submitting ||
+        pendingReveal
+      ) {
+        return;
+      }
       const currentPrompt = prompts[session.currentRound];
       if (!currentPrompt) return;
 
@@ -162,6 +182,7 @@ export default function KrillionGame() {
         }
 
         const data = (await res.json()) as {
+          rejected?: boolean;
           needsConfirmation?: boolean;
           suggestedCanonical?: string;
           roundIndex: number;
@@ -176,13 +197,24 @@ export default function KrillionGame() {
           completed: boolean;
         };
 
+        if (data.rejected) {
+          playSfx("reject");
+          setRejectedGuess(data.submittedAnswer || value);
+          setPendingConfirmation(null);
+          if (settings.clearRejected) setAnswer("");
+          setTimeout(() => inputRef.current?.focus(), 30);
+          return;
+        }
+
         if (data.needsConfirmation && data.suggestedCanonical) {
+          setRejectedGuess(null);
           setPendingConfirmation(data.suggestedCanonical);
           setAnswer(data.suggestedCanonical);
           playSfx("submit_soft");
           return;
         }
 
+        setRejectedGuess(null);
         setPendingConfirmation(null);
 
         const result: RoundResult = {
@@ -194,7 +226,6 @@ export default function KrillionGame() {
           score: data.score,
         };
 
-        setLastFeedback(result);
         setAnswer("");
 
         if (data.tier === "krillion") playSfx("krillion");
@@ -203,9 +234,7 @@ export default function KrillionGame() {
         else if (data.tier === "miss") playSfx("miss");
         else playSfx("land_small");
 
-        if (data.completed) {
-          setTimeout(() => playSfx("surface"), 350);
-        }
+        setPendingReveal({ result, isFinal: data.completed });
 
         setSession((prev) =>
           prev
@@ -221,14 +250,28 @@ export default function KrillionGame() {
         );
       } finally {
         setSubmitting(false);
-        setTimeout(() => inputRef.current?.focus(), 50);
       }
     },
-    [session, submitting, prompts, date, loadToday, settings.answerCorrections]
+    [
+      session,
+      submitting,
+      pendingReveal,
+      prompts,
+      date,
+      loadToday,
+      settings.answerCorrections,
+      settings.clearRejected,
+    ]
   );
 
+  // Authoritative 3s descent + 30s clock
   useEffect(() => {
-    if (!session || session.status !== "active" || !session.roundExpiresAt) {
+    if (
+      !session ||
+      session.status !== "active" ||
+      !session.roundExpiresAt ||
+      pendingReveal
+    ) {
       return;
     }
 
@@ -237,6 +280,20 @@ export default function KrillionGame() {
 
     const tick = () => {
       const remainingMs = Math.max(0, expiresAt - Date.now());
+      if (remainingMs > GAME_CONFIG.PROMPT_DURATION_MS) {
+        const dSec = Math.ceil(
+          (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
+        );
+        setDescentCountdown(dSec);
+        setSecondsLeft(GAME_CONFIG.PROMPT_DURATION_SECONDS);
+        setTimerProgress(1);
+        return;
+      }
+
+      setDescentCountdown(0);
+      setTimerProgress(
+        Math.max(0, Math.min(1, remainingMs / GAME_CONFIG.PROMPT_DURATION_MS))
+      );
       const sec = Math.ceil(remainingMs / 1000);
       setSecondsLeft((prev) => {
         if (sec !== prev && sec <= 5 && sec > 0) {
@@ -252,9 +309,21 @@ export default function KrillionGame() {
     };
 
     tick();
-    const id = setInterval(tick, 200);
+    const id = setInterval(tick, 50);
     return () => clearInterval(id);
-  }, [session, submitAnswer]);
+  }, [session, pendingReveal, submitAnswer]);
+
+  const handleAdvanceFromReveal = () => {
+    if (!pendingReveal) return;
+    if (pendingReveal.isFinal) {
+      playSfx("surface");
+    } else {
+      playSfx("descend");
+    }
+    setPendingReveal(null);
+    setRejectedGuess(null);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
 
   const handleBeginDescent = async () => {
     await getDescentAudio().unlock();
@@ -272,9 +341,16 @@ export default function KrillionGame() {
   };
 
   const toggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    getDescentAudio().setMuted(next);
+    setMuted((prev) => {
+      const next = !prev;
+      getDescentAudio().setMuted(next);
+      try {
+        localStorage.setItem("lkrillion-muted", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   };
 
   const handleToggleSetting = (key: keyof LKrillionSettings) => {
@@ -318,7 +394,9 @@ export default function KrillionGame() {
       <main className="flex-1 flex flex-col items-center justify-center bg-[#050a14] p-6 text-center">
         <p className="text-2xl text-[#ff5d8f] mb-2">{error}</p>
         <p className="text-lg text-[#7d93b8]">
-          Run <code className="text-[#4de3ff]">npm run db:push && npm run seed</code> to initialize SQLite.
+          Run{" "}
+          <code className="text-[#4de3ff]">npm run db:push && npm run seed</code>{" "}
+          to initialize SQLite.
         </p>
       </main>
     );
@@ -328,41 +406,32 @@ export default function KrillionGame() {
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const currentPrompt =
     session?.status === "active" ? prompts[session.currentRound] : null;
-  const band = bandFor(totalScore);
   const isLanding = !session;
+  const isTypingStage =
+    session?.status === "active" &&
+    !pendingReveal &&
+    descentCountdown === 0 &&
+    Boolean(currentPrompt);
+  const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
 
   return (
     <main className="flex-1 flex flex-col min-h-screen relative bg-[#050a14] overflow-hidden">
-      {/* Background Layers */}
-      {isLanding ? (
-        <div
-          className="absolute inset-0 bg-no-repeat bg-top pointer-events-none"
-          style={{
-            backgroundImage: `url(${ASSETS.backgrounds.sky})`,
-            backgroundSize: "100% auto",
-          }}
-        />
-      ) : (
-        <div
-          className="absolute inset-0 bg-cover bg-center pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(180deg, rgba(5,10,20,0.42), rgba(5,10,20,0.9)), url(${
-              session?.status === "completed"
-                ? ASSETS.backgrounds.trench
-                : ASSETS.backgrounds.top
-            })`,
-          }}
-        />
-      )}
+      <OceanCanvas
+        targetDepth={totalDepth}
+        isLanding={isLanding}
+        lowPower={settings.lowPower}
+        isTypingStage={isTypingStage}
+        lowTimeUrgent={lowTimeUrgent}
+      />
 
       {!settings.lowPower && <div className="crt-scanlines fixed inset-0 z-40" />}
 
-      {/* Top Corner Pixel Controls (exact krillion.io layout) */}
+      {/* Top Corner Pixel Controls */}
       <button
         type="button"
         aria-label="Open menu"
         onClick={() => setSettingsOpen(true)}
-        className="fixed top-4 left-4 z-30 w-9 h-9 bg-[#2c3b50]/85 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
+        className="fixed top-4 left-4 z-50 w-9 h-9 bg-[#2c3b50]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
       >
         <svg
           viewBox="0 0 20 20"
@@ -374,12 +443,12 @@ export default function KrillionGame() {
         </svg>
       </button>
 
-      <div className="fixed top-14 right-4 z-30 flex flex-col gap-1.5">
+      <div className="fixed top-4 right-4 z-50 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={toggleMute}
           aria-label={muted ? "Unmute sound" : "Mute sound"}
-          className="w-9 h-9 bg-[#2c3b50]/85 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
+          className="w-9 h-9 bg-[#2c3b50]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
         >
           {muted ? (
             <svg
@@ -406,7 +475,7 @@ export default function KrillionGame() {
           type="button"
           onClick={() => setSettingsOpen(true)}
           aria-label="Open settings"
-          className="w-9 h-9 bg-[#2c3b50]/85 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
+          className="w-9 h-9 bg-[#2c3b50]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
         >
           <svg
             viewBox="0 0 20 20"
@@ -422,10 +491,9 @@ export default function KrillionGame() {
         </button>
       </div>
 
-      {/* Landing View (matches Image 2 & Image 6) */}
+      {/* Landing View */}
       {isLanding && (
         <div className="flex-1 flex flex-col items-center justify-between w-full max-w-2xl mx-auto px-4 pt-14 pb-8 z-10">
-          {/* Sky Hero */}
           <div className="text-center mt-4">
             <h1
               className="text-7xl sm:text-8xl tracking-[0.18em] text-white leading-none select-none"
@@ -435,27 +503,42 @@ export default function KrillionGame() {
             >
               LKRILLION
             </h1>
-            <p className="text-2xl sm:text-3xl tracking-[0.28em] text-[#3aa8c8] mt-3">
+            <p
+              className={`text-2xl sm:text-3xl tracking-[0.28em] mt-3 ${
+                weather?.isNight
+                  ? "text-[#4de3ff] drop-shadow-[0_0_8px_rgba(77,227,255,0.45)]"
+                  : weather?.isGoldenHour || weather?.precipitation === "storm"
+                    ? "text-[#e8f1ff] drop-shadow-[0_1px_3px_rgba(5,10,20,0.9)]"
+                    : "text-[#2892b5]"
+              }`}
+            >
               THE DAILY DIVE
             </p>
-            <p className="text-lg sm:text-xl text-[#1b2c47] mt-2 tracking-wide">
-              7 prompts · 25 seconds each · rarer answers sink deeper
+            <p
+              className={`text-lg sm:text-xl mt-2 tracking-wide ${
+                weather?.isNight
+                  ? "text-[#dbe5f5]"
+                  : weather?.isGoldenHour || weather?.precipitation === "storm"
+                    ? "text-[#e8f1ff] drop-shadow-[0_1px_3px_rgba(5,10,20,0.9)]"
+                    : "text-[#1b2c47]"
+              }`}
+            >
+              7 prompts · 30 seconds each · rarer answers sink deeper
             </p>
           </div>
 
-          {/* Below Waterline Controls */}
           <div className="w-full mt-auto pt-40 flex flex-col gap-3">
             <div>
               <button
                 type="button"
                 onClick={() => setHowToPlayOpen((v) => !v)}
-                className="text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff] cursor-pointer"
+                className="px-3 py-1 bg-[#050a14]/75 border border-[#1b2c47] text-sm tracking-[0.2em] text-[#e8f1ff] hover:border-[#4de3ff] cursor-pointer"
               >
                 {howToPlayOpen ? "▾ HOW TO PLAY" : "▸ HOW TO PLAY"}
               </button>
               {howToPlayOpen && (
                 <div className="mt-2 bg-[#081120]/95 border border-[#1b2c47] p-4 text-base text-[#dbe5f5] leading-relaxed">
-                  Answer 7 daily prompts with 25 seconds each. Obvious answers
+                  Answer 7 daily prompts with 30 seconds each. Obvious answers
                   score low (Plankton, 10 pts) while obscure valid answers sink
                   you deeper—up to 100 pts for a One in a Krillion gem.
                 </div>
@@ -470,9 +553,8 @@ export default function KrillionGame() {
               ▼ BEGIN DESCENT ▼
             </button>
 
-            {/* Bottom Navigation Row (Image 6) */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-sm tracking-[0.2em] text-[#7d93b8]">
+              <span className="text-sm tracking-[0.2em] text-[#9eb4d4]">
                 DIVE #{dayNumber}
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -500,33 +582,60 @@ export default function KrillionGame() {
         </div>
       )}
 
-      {/* Active Dive & Completed Views */}
+      {/* Active Dive, Tier Reveal, & Completed Views */}
       {!isLanding && (
-        <div className="flex-1 flex flex-col items-center justify-between w-full max-w-2xl mx-auto px-4 py-6 z-10">
-          {/* Active Dive HUD */}
-          <header className="w-full flex items-center justify-between px-12">
-            <div className="bg-[#101d33]/90 border border-[#1b2c47] px-4 py-1.5">
+        <div className="flex-1 flex flex-col items-center justify-between w-full max-w-2xl mx-auto px-4 py-4 z-10">
+          {/* Top HUD */}
+          <header className="w-full flex items-start justify-between px-10">
+            <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5">
               <div className="text-xs uppercase tracking-widest text-[#7d93b8]">
                 DEPTH
               </div>
               <div className="text-2xl text-[#4de3ff] leading-none">
-                {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
+                {totalDepth > 0 ? `${totalDepth.toLocaleString()}m` : "0m"}
               </div>
             </div>
 
-            <div className="text-center">
-              <div
-                className="text-3xl tracking-[0.2em] text-[#e8f1ff]"
-                style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
-              >
-                LKRILLION
+            {/* 7-Round Progress Squares with pulsing red active square */}
+            <div className="flex flex-col items-center gap-1 pt-1">
+              <div className="flex items-center gap-1.5">
+                {prompts.map((p, idx) => {
+                  const done = session.results[idx];
+                  const isCurrent =
+                    session.status === "active" &&
+                    !pendingReveal &&
+                    idx === session.currentRound;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`w-4 h-4 border transition-transform ${
+                        isCurrent
+                          ? "border-[#ff5d8f] bg-[#ff5d8f] animate-pulse scale-125 shadow-[0_0_10px_#ff5d8f]"
+                          : "border-[#1b2c47]"
+                      }`}
+                      style={
+                        isCurrent
+                          ? undefined
+                          : {
+                              backgroundColor: done
+                                ? done.tier === "miss"
+                                  ? "var(--tier-miss)"
+                                  : TIERS[done.tier].cssVar
+                                : "#101d33",
+                            }
+                      }
+                    />
+                  );
+                })}
               </div>
-              <div className="text-sm text-[#7d93b8] tracking-widest">
-                DIVE #{dayNumber} · {date}
+              <div className="text-xs tracking-[0.2em] text-[#7d93b8]">
+                {pendingReveal?.isFinal || session.status === "completed"
+                  ? "DIVE COMPLETE"
+                  : `PROMPT ${session.currentRound + 1} OF ${prompts.length}`}
               </div>
             </div>
 
-            <div className="bg-[#101d33]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
+            <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
               <div className="text-xs uppercase tracking-widest text-[#7d93b8]">
                 SCORE
               </div>
@@ -536,32 +645,100 @@ export default function KrillionGame() {
             </div>
           </header>
 
-          <section className="w-full max-w-xl my-auto py-8">
-            {session?.status === "active" && currentPrompt && (
-              <div className="flex flex-col gap-5">
-                <div className="flex items-center justify-center gap-2">
-                  {prompts.map((p, idx) => {
-                    const done = session.results[idx];
-                    const isCurrent = idx === session.currentRound;
-                    return (
-                      <div
-                        key={p.id}
-                        className="w-5 h-5 border border-[#1b2c47]"
-                        style={{
-                          backgroundColor: done
-                            ? done.tier === "miss"
-                              ? "var(--tier-miss)"
-                              : TIERS[done.tier].cssVar
-                            : isCurrent
-                              ? "#ff5d8f"
-                              : "#101d33",
-                        }}
-                      />
-                    );
-                  })}
-                </div>
+          {/* Center Stage */}
+          <section className="w-full max-w-xl my-auto py-6">
+            {/* Tier Reveal Screen with Angler Fish Lantern Glow + Dashed Tier Line */}
+            {pendingReveal ? (
+              <div className="relative flex flex-col items-center text-center gap-4 py-8">
+                {(() => {
+                  const r = pendingReveal.result;
+                  const isMiss = r.tier === "miss";
+                  const info = r.tier === "miss" ? null : TIERS[r.tier];
+                  const tierColor = info ? info.cssVar : "#7d93b8";
 
-                <div className="bg-[#050a14]/90 border border-[#1b2c47] p-6 text-center">
+                  return (
+                    <>
+                      <div
+                        className="w-screen border-t-2 border-dashed opacity-70 mb-2"
+                        style={{ borderColor: tierColor }}
+                      />
+
+                      <div className="relative flex flex-col items-center -mt-12 mb-1">
+                        <div
+                          className="w-36 h-36 rounded-full flex flex-col items-center justify-center"
+                          style={{
+                            background:
+                              "radial-gradient(circle, rgba(255,209,102,0.22) 0%, rgba(5,10,20,0) 70%)",
+                          }}
+                        >
+                          <img
+                            src={ASSETS.tiers.deepcut}
+                            alt="Angler fish"
+                            className="w-12 h-12 -mb-2 opacity-90"
+                          />
+                          <img
+                            src={ASSETS.tiers.krillion}
+                            alt="Krill"
+                            className="w-12 h-12 drop-shadow-[0_0_12px_rgba(255,93,143,0.75)]"
+                          />
+                        </div>
+                      </div>
+
+                      <h2
+                        className="text-4xl sm:text-5xl tracking-[0.28em]"
+                        style={{
+                          color: tierColor,
+                          textShadow: `0 0 18px ${tierColor}`,
+                        }}
+                      >
+                        {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
+                      </h2>
+
+                      <div className="text-2xl text-[#e8f1ff]">
+                        {isMiss
+                          ? "—"
+                          : `“${r.matchedCanonical ?? r.submittedAnswer}”`}
+                      </div>
+
+                      <div className="text-xl tracking-wider">
+                        <span style={{ color: tierColor }}>
+                          +{r.score} PTS
+                        </span>
+                        {!isMiss && (
+                          <span className="text-[#9eb4d4]">
+                            {" "}
+                            · sink {(r.score * 10).toLocaleString()}m
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-base text-[#7d93b8] tracking-wide">
+                        {isMiss ? "the clock beat you to it." : info!.blurb}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={handleAdvanceFromReveal}
+                        className="mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] cursor-pointer"
+                      >
+                        {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : session?.status === "active" && descentCountdown > 0 ? (
+              <div className="flex items-center justify-center py-20">
+                <div className="bg-[#081120]/95 border border-[#1b2c47] px-7 py-3 text-xl tracking-[0.18em] text-[#9eb4d4] shadow-[0_0_24px_rgba(0,0,0,0.65)]">
+                  descending · the clock starts in{" "}
+                  <span className="text-[#4de3ff] text-2xl">
+                    {descentCountdown}
+                  </span>
+                </div>
+              </div>
+            ) : session?.status === "active" && currentPrompt ? (
+              <div className="flex flex-col gap-5">
+                <div className="bg-[#081120]/90 border border-[#1b2c47] p-6 text-center">
                   <p className="text-sm tracking-[0.25em] text-[#ff5d8f] mb-2">
                     PROMPT {session.currentRound + 1} OF {prompts.length}
                   </p>
@@ -573,25 +750,16 @@ export default function KrillionGame() {
                   </p>
                 </div>
 
-                {pendingConfirmation && (
-                  <div className="text-center text-lg text-[#4de3ff] tracking-wide">
-                    Did you mean <strong>{pendingConfirmation}</strong>? Submit
-                    again to confirm
+                {rejectedGuess && !pendingConfirmation && (
+                  <div className="text-center text-lg text-[#ff9f43] tracking-wide">
+                    &ldquo;{rejectedGuess}&rdquo;: no echo. try again
                   </div>
                 )}
 
-                {lastFeedback && !pendingConfirmation && (
-                  <div className="text-center text-xl">
-                    {lastFeedback.tier === "miss" ? (
-                      <span className="text-[#7d93b8]">⬛ Miss (+0m)</span>
-                    ) : (
-                      <span style={{ color: TIERS[lastFeedback.tier].cssVar }}>
-                        {TIERS[lastFeedback.tier].emoji}{" "}
-                        {lastFeedback.matchedCanonical} —{" "}
-                        {TIERS[lastFeedback.tier].name} (+{lastFeedback.score}{" "}
-                        pts)
-                      </span>
-                    )}
+                {pendingConfirmation && (
+                  <div className="text-center text-lg text-[#4de3ff] tracking-wide bg-[#081120]/85 border border-[#4de3ff]/40 py-2 px-4">
+                    Did you mean <strong>{pendingConfirmation}</strong>? submit
+                    again to confirm · or edit
                   </div>
                 )}
 
@@ -611,111 +779,51 @@ export default function KrillionGame() {
                   >
                     {secondsLeft}
                   </div>
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={answer}
-                    onChange={(e) => {
-                      setAnswer(e.target.value);
-                      if (
-                        pendingConfirmation &&
-                        e.target.value !== pendingConfirmation
-                      ) {
-                        setPendingConfirmation(null);
-                      }
-                    }}
-                    placeholder="type one answer..."
-                    disabled={submitting}
-                    className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
-                  >
-                    DIVE
-                  </button>
-                </form>
-              </div>
-            )}
-
-            {session?.status === "completed" && (
-              <div className="bg-[#050a14]/90 border border-[#1b2c47] p-6 flex flex-col gap-5">
-                <div className="flex items-baseline justify-between border-b border-[#7d93b838] pb-4">
-                  <div>
-                    <div className="text-5xl text-[#e8f1ff]">{totalScore}</div>
-                    <div className="text-lg text-[#7d93b8]">
-                      {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"} · {band.verdict}
+                  <div className="flex-1 flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={answer}
+                        onChange={(e) => {
+                          setAnswer(e.target.value);
+                          if (rejectedGuess) setRejectedGuess(null);
+                          if (
+                            pendingConfirmation &&
+                            e.target.value !== pendingConfirmation
+                          ) {
+                            setPendingConfirmation(null);
+                          }
+                        }}
+                        placeholder="type one answer..."
+                        disabled={submitting}
+                        className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
+                      >
+                        DIVE
+                      </button>
+                    </div>
+                    <div className="w-full h-1 bg-[#101d33] overflow-hidden">
+                      <div
+                        className="h-full bg-[#4de3ff] transition-[width] duration-75"
+                        style={{ width: `${timerProgress * 100}%` }}
+                      />
                     </div>
                   </div>
-                  <img
-                    src={ASSETS.tiers.krillion}
-                    alt="LKrillion"
-                    className="w-12 h-12"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  {session.results.map((r, idx) => {
-                    const rev = revealed?.[idx];
-                    const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
-                    return (
-                      <div
-                        key={r.promptId}
-                        className="border-b border-[#7d93b838] pb-2 flex flex-col gap-1"
-                      >
-                        <div className="flex items-center justify-between text-lg">
-                          <span className="text-[#e8f1ff]">
-                            {idx + 1}.{" "}
-                            {r.matchedCanonical ??
-                              (r.submittedAnswer || "(timed out)")}
-                          </span>
-                          <span
-                            style={{
-                              color: tierInfo
-                                ? tierInfo.cssVar
-                                : "var(--tier-miss)",
-                            }}
-                          >
-                            {tierInfo
-                              ? `${tierInfo.emoji} ${tierInfo.name} (+${r.score})`
-                              : "⬛ Miss (+0)"}
-                          </span>
-                        </div>
-                        {rev && rev.krillionGems.length > 0 && (
-                          <div className="text-sm text-[#ffd166]">
-                            🌟 Krillion gem:{" "}
-                            {rev.krillionGems.map((g) => g.canonical).join(", ")}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="border-t border-[#7d93b838] pt-3">
-                  <p className="text-xs tracking-widest text-[#7d93b8] uppercase mb-2">
-                    THE BEARING
-                  </p>
-                  <div className="grid grid-cols-1 gap-1 text-sm">
-                    {SCORE_BANDS.map((b) => (
-                      <div
-                        key={b.min}
-                        className="flex justify-between"
-                        style={{
-                          color:
-                            b.min === band.min
-                              ? "#e8f1ff"
-                              : "rgba(125,147,184,0.7)",
-                        }}
-                      >
-                        <span>{b.range}</span>
-                        <span>{b.verdict}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                </form>
               </div>
+            ) : (
+              <ResultsLog
+                titleLabel={`DIVE #${dayNumber}`}
+                totalScore={totalScore}
+                results={session.results}
+                revealed={revealed}
+                shareLink={settings.shareLink}
+              />
             )}
           </section>
 
@@ -730,6 +838,7 @@ export default function KrillionGame() {
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onToggle={handleToggleSetting}
+        isLoggedIn={isLoggedIn}
       />
     </main>
   );

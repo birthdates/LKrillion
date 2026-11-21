@@ -10,7 +10,8 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "seed": "tsx scripts/seed.ts",
-    "generate": "tsx scripts/generate-daily.ts"
+    "generate": "tsx scripts/generate-daily.ts",
+    "sync-datasets": "tsx scripts/sync-datasets.ts"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",

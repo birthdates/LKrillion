@@ -45,7 +45,11 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
     throw new Error("GEMINI_API_KEY is not configured");
   }
 
-  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const models = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite-preview",
+  ];
   let lastError: Error | null = null;
 
   for (const model of models) {

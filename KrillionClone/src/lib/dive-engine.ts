@@ -9,6 +9,7 @@ import {
 } from "./db/schema";
 import { GAME_CONFIG, TIERS, TierId } from "./constants";
 import { findBestAnswerMatch, normalizeAnswer } from "./normalize";
+import { matchDatasetPrompt } from "./dataset-matcher";
 import { judgeAnswerWithGemini } from "./gemini-judge";
 
 const DEADLINE_GRACE_MS = 1500;
@@ -50,6 +51,8 @@ export async function getDivePrompts(date: string) {
       id: prompts.id,
       roundIndex: prompts.roundIndex,
       text: prompts.text,
+      templateKey: prompts.templateKey,
+      paramsJson: prompts.paramsJson,
     })
     .from(prompts)
     .where(eq(prompts.date, date))
@@ -134,7 +137,9 @@ export async function syncSessionState(playerId: string, date: string) {
 export async function matchPromptAnswer(
   promptId: string,
   rawAnswer: string,
-  promptText?: string
+  promptText?: string,
+  templateKey?: string | null,
+  paramsJson?: string | null
 ): Promise<{
   tier: TierId;
   score: number;
@@ -146,6 +151,15 @@ export async function matchPromptAnswer(
     return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
   }
 
+  // 0. Zero-copy Dataset Engine lookup (IMDb, Geo, Wikidata)
+  if (templateKey) {
+    const dsMatch = await matchDatasetPrompt(templateKey, paramsJson, rawAnswer);
+    if (dsMatch) {
+      return dsMatch;
+    }
+  }
+
+  // 1. Pre-seeded SQLite answer bank
   const candidates = await db
     .select()
     .from(promptAnswers)
@@ -162,7 +176,7 @@ export async function matchPromptAnswer(
     };
   }
 
-  // Live Gemini fallback judge + SQLite cache
+  // 2. Live Gemini fallback judge + SQLite cache
   if (promptText) {
     const judged = await judgeAnswerWithGemini(promptText, rawAnswer);
     if (judged) {
