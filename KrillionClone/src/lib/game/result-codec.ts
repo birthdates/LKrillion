@@ -27,6 +27,7 @@ export interface PackedResultPayload {
   totalScore: number;
   rounds: PackedRound[];
   revealed?: PackedRevealItem[];
+  playerId?: string | null;
 }
 
 const SECRET_PEPPER = "LK_TRENCH_9472_SALT";

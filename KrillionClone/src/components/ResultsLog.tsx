@@ -55,6 +55,9 @@ interface ResultsLogProps {
   isSharedView?: boolean;
   onDailyReset?: () => void;
   isLoggedIn?: boolean;
+  isOwnGame?: boolean;
+  hasPlayedToday?: boolean;
+  playerId?: string | null;
 }
 
 function tierIconSrc(tier: TierId): string | null {
@@ -120,7 +123,7 @@ function estimateOtherPlayers(tier: TierId, answer: string): number {
  * (mean = 295, std = 95 across 0..700 max daily score).
  */
 function computePercentile(score: number): number {
-  const z = (score - 295) / 95;
+  const z = (score - 265) / 88;
   const t = 1 / (1 + 0.2316419 * Math.abs(z));
   const d = 0.3989423 * Math.exp((-z * z) / 2);
   const p =
@@ -147,13 +150,50 @@ export default function ResultsLog({
   isSharedView = false,
   onDailyReset,
   isLoggedIn,
+  isOwnGame,
+  hasPlayedToday = false,
+  playerId = null,
 }: ResultsLogProps) {
+  const isOwn = isOwnGame ?? !isSharedView;
+  const canArchiveAndRank = isOwn && Boolean(isLoggedIn);
+  const showPlayTodaysDive = isSharedView && !hasPlayedToday;
   const [copied, setCopied] = useState(false);
   const [archiveStatus, setArchiveStatus] = useState<
     "idle" | "saving" | "saved" | "auth" | "error"
   >("idle");
   const [expandedRound, setExpandedRound] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<string>("");
+  const [distribution, setDistribution] = useState<{
+    percentile: number;
+    densities: number[];
+    totalPlayers: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchDistribution() {
+      try {
+        const query = new URLSearchParams({
+          date: diveDate ?? "",
+          mode,
+          score: String(totalScore),
+        });
+        const res = await fetch(`/api/dive/distribution?${query.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data && Array.isArray(data.densities)) {
+            setDistribution(data);
+          }
+        }
+      } catch {
+        // Fallback to local smooth calculation
+      }
+    }
+    void fetchDistribution();
+    return () => {
+      cancelled = true;
+    };
+  }, [diveDate, mode, totalScore]);
 
   useEffect(() => {
     if (mode !== "daily" || !resetsAt) return;
@@ -186,7 +226,10 @@ export default function ResultsLog({
 
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
   const band = bandFor(totalScore);
-  const percentile = computePercentile(totalScore);
+  const percentile = distribution?.percentile ?? computePercentile(totalScore);
+  const hasOneInAKrillion = Boolean(
+    results?.some((r) => r.tier?.toLowerCase() === "krillion")
+  );
 
   // Build bell curve SVG path across 0..700
   const svgW = 520;
@@ -194,27 +237,54 @@ export default function ResultsLog({
   const padX = 24;
   const baseY = 96;
   const plotW = svgW - padX * 2;
-  const mean = 295;
-  const std = 95;
+  const maxScore = 700;
 
   const scoreToX = (s: number) =>
-    padX + (Math.max(0, Math.min(700, s)) / 700) * plotW;
+    padX + (Math.max(0, Math.min(maxScore, s)) / maxScore) * plotW;
 
-  const gaussianY = (s: number) => {
-    const z = (s - mean) / std;
+  const getY = (s: number) => {
+    if (distribution?.densities && distribution.densities.length === 71) {
+      const clamped = Math.max(0, Math.min(maxScore, s));
+      const idx = clamped / 10;
+      const low = Math.floor(idx);
+      const high = Math.min(70, Math.ceil(idx));
+      const frac = idx - low;
+      const d0 = distribution.densities[low] ?? 0.05;
+      const d1 = distribution.densities[high] ?? 0.05;
+      const density = d0 + frac * (d1 - d0);
+      return baseY - density * 74;
+    }
+    const z = (s - 265) / 88;
     const density = Math.exp(-0.5 * z * z);
     return baseY - density * 74;
   };
 
   const curvePoints: string[] = [];
-  for (let s = 0; s <= 700; s += 10) {
-    curvePoints.push(`${scoreToX(s).toFixed(1)},${gaussianY(s).toFixed(1)}`);
+  for (let s = 0; s <= maxScore; s += 10) {
+    curvePoints.push(`${scoreToX(s).toFixed(1)},${getY(s).toFixed(1)}`);
   }
   const linePath = `M ${curvePoints.join(" L ")}`;
-  const areaPath = `${linePath} L ${scoreToX(700).toFixed(1)},${baseY} L ${scoreToX(0).toFixed(1)},${baseY} Z`;
 
-  const youX = scoreToX(totalScore);
-  const youY = gaussianY(totalScore);
+  // Area path: ONLY colored in from x=0 up to the player's score (Image 1 style)
+  const clampedScore = Math.max(0, Math.min(maxScore, totalScore));
+  const youX = scoreToX(clampedScore);
+  const youY = getY(clampedScore);
+
+  let areaPath = "";
+  if (clampedScore > 0) {
+    const areaPoints: string[] = [];
+    areaPoints.push(`M ${scoreToX(0).toFixed(1)},${baseY}`);
+    areaPoints.push(`L ${scoreToX(0).toFixed(1)},${getY(0).toFixed(1)}`);
+    for (let s = 10; s <= clampedScore; s += 10) {
+      areaPoints.push(`${scoreToX(s).toFixed(1)},${getY(s).toFixed(1)}`);
+    }
+    if (clampedScore % 10 !== 0) {
+      areaPoints.push(`${youX.toFixed(1)},${youY.toFixed(1)}`);
+    }
+    areaPoints.push(`L ${youX.toFixed(1)},${baseY}`);
+    areaPoints.push("Z");
+    areaPath = areaPoints.join(" ");
+  }
 
   const buildPayload = (): PackedResultPayload => ({
     v: 1,
@@ -223,6 +293,7 @@ export default function ResultsLog({
     displayName: displayName ?? null,
     diveDate,
     totalScore,
+    playerId: playerId ?? null,
     rounds: results.map((r, idx) => ({
       i: r.roundIndex ?? idx,
       p:
@@ -246,12 +317,8 @@ export default function ResultsLog({
 
   const handleCopyResult = async () => {
     const url = buildShareUrl();
-    const prefix = displayName
-      ? `${displayName} scored ${totalScore} points on LKrillion ${titleLabel}`
-      : `LKrillion ${titleLabel} · ${totalScore} points`;
-    const text = `${prefix}\n${url}`;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -313,7 +380,7 @@ export default function ResultsLog({
         </div>
       )}
 
-      {/* Top Header: LKRILLION + DIVE #X COMPLETE */}
+      {/* Top Header: LKRILLION + DAILY DIVE #X COMPLETED */}
       <div className="flex items-center justify-between gap-2 border-b border-[#2a3c5a]/70 pb-3">
         <div className="flex items-center gap-2.5">
           <span
@@ -330,19 +397,55 @@ export default function ResultsLog({
         </div>
         <span className="text-sm tracking-[0.22em] text-[#9eb4d4] text-right">
           {displayName ? `${displayName} · ` : ""}
-          {titleLabel} COMPLETE
+          <span className="text-[#4de3ff]">
+            {mode === "daily"
+              ? titleLabel.startsWith("DAILY")
+                ? titleLabel
+                : `DAILY ${titleLabel}`
+              : titleLabel}
+          </span>{" "}
+          COMPLETED
         </span>
       </div>
 
       {/* SECTION 1 (Image 2): Score, Bell Curve & Dive Log */}
       <div>
-        <div className="flex items-baseline gap-3 mb-2">
-          <span className="text-5xl text-[#e8f1ff] leading-none">
-            {totalScore}
-          </span>
-          <span className="text-lg text-[#4de3ff]">
-            {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
-          </span>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-baseline gap-3">
+            <span className="text-5xl text-[#e8f1ff] leading-none">
+              {totalScore}
+            </span>
+            <span className="text-lg text-[#4de3ff]">
+              {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
+            </span>
+          </div>
+
+          {/* Krill with subtle glow: gold if they scored a One in a Krillion, else red */}
+          <div className="flex items-center justify-center select-none">
+            {hasOneInAKrillion ? (
+              <img
+                src={ASSETS.tiers.krillionGold}
+                alt="One in a Krillion"
+                title="One in a LKrillion"
+                className="w-10 h-10 sm:w-11 sm:h-11 object-contain pixelated pointer-events-none"
+                style={{
+                  filter:
+                    "drop-shadow(0 0 4px rgba(255, 215, 0, 0.85)) drop-shadow(0 0 10px rgba(255, 190, 0, 0.45))",
+                }}
+              />
+            ) : (
+              <img
+                src={ASSETS.tiers.krillion}
+                alt="Krillion"
+                title="Krillion"
+                className="w-10 h-10 sm:w-11 sm:h-11 object-contain pixelated pointer-events-none"
+                style={{
+                  filter:
+                    "drop-shadow(0 0 4px rgba(255, 60, 90, 0.85)) drop-shadow(0 0 10px rgba(255, 40, 70, 0.45))",
+                }}
+              />
+            )}
+          </div>
         </div>
 
         <svg
@@ -351,12 +454,13 @@ export default function ResultsLog({
         >
           <defs>
             <linearGradient id="bellFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4de3ff" stopOpacity="0.42" />
-              <stop offset="100%" stopColor="#4de3ff" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#4de3ff" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#4de3ff" stopOpacity="0.04" />
             </linearGradient>
           </defs>
 
-          <path d={areaPath} fill="url(#bellFill)" />
+          {/* Shaded area: only colored in up to player's spot */}
+          {areaPath && <path d={areaPath} fill="url(#bellFill)" />}
           <path d={linePath} fill="none" stroke="#4de3ff" strokeWidth="2" />
 
           <line
@@ -367,24 +471,40 @@ export default function ResultsLog({
             stroke="#2a3c5a"
             strokeWidth="1"
           />
-          {[0, 100, 200, 300, 400, 500, 600, 700].map((tick) => (
-            <text
-              key={tick}
-              x={scoreToX(tick)}
-              y={baseY + 14}
-              textAnchor="middle"
-              fill="#7d93b8"
-              fontSize="11"
-            >
-              {tick}
-            </text>
-          ))}
+          {[0, 100, 200, 300, 400, 500, 600, 700].map((tick) => {
+            const x = scoreToX(tick);
+            const isNearYou = Math.abs(x - youX) < 18;
+            return (
+              <g key={tick}>
+                <line
+                  x1={x}
+                  y1={baseY - 4}
+                  x2={x}
+                  y2={baseY}
+                  stroke="#2a3c5a"
+                  strokeWidth="1"
+                />
+                {!isNearYou && (
+                  <text
+                    x={x}
+                    y={baseY + 14}
+                    textAnchor="middle"
+                    fill="#7d93b8"
+                    fontSize="11"
+                  >
+                    {tick}
+                  </text>
+                )}
+              </g>
+            );
+          })}
 
+          {/* Player marker: vertical line from curve to baseline + dot + YOU */}
           <line
             x1={youX}
             y1={youY}
             x2={youX}
-            y2={baseY}
+            y2={baseY + 3}
             stroke="#ff5d8f"
             strokeWidth="2"
           />
@@ -395,6 +515,7 @@ export default function ResultsLog({
             textAnchor="middle"
             fill="#ff5d8f"
             fontSize="12"
+            fontWeight="bold"
           >
             YOU
           </text>
@@ -529,7 +650,7 @@ export default function ResultsLog({
               onClick={handleCopyResult}
               className="flex-1 py-3 bg-[#ff5d8f] border-b-4 border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
             >
-              {copied ? "COPIED LINK ✓" : "COPY RESULT"}
+              {copied ? "COPIED LINK ✓" : "COPY LINK"}
             </button>
             <button
               type="button"
@@ -557,85 +678,79 @@ export default function ResultsLog({
             </Link>
           )}
 
-          <div className="flex flex-wrap items-start gap-4 pt-0.5">
-            <div className="flex flex-col items-start gap-1">
-              <button
-                type="button"
-                onClick={handleArchiveSave}
-                title="Saves this completed dive to your account logbook (up to 100 dives)"
-                disabled={archiveStatus === "saving" || archiveStatus === "saved"}
-                className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70 transition-colors"
-              >
-                {archiveStatus === "saving"
-                  ? "SAVING..."
-                  : archiveStatus === "saved"
-                    ? "ARCHIVED ✓"
-                    : "ARCHIVE ⟲"}
-              </button>
-              {archiveStatus === "auth" ? (
+          {/* Bottom Action Row: Archive & Leaderboards (ONLY if isOwnGame && isLoggedIn) + Play Today's Dive (if !hasPlayedToday) */}
+          {(canArchiveAndRank || showPlayTodaysDive) && (
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+              {canArchiveAndRank && (
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="flex flex-col items-start gap-1">
+                    <button
+                      type="button"
+                      onClick={handleArchiveSave}
+                      title="Saves this completed dive to your account logbook (up to 100 dives)"
+                      disabled={archiveStatus === "saving" || archiveStatus === "saved"}
+                      className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70 transition-colors"
+                    >
+                      {archiveStatus === "saving"
+                        ? "SAVING..."
+                        : archiveStatus === "saved"
+                          ? "ARCHIVED ✓"
+                          : "ARCHIVE ⟲"}
+                    </button>
+                    {archiveStatus === "auth" ? (
+                      <Link
+                        href="/account"
+                        className="text-xs text-[#ff9f43] underline tracking-wide inline-flex items-center gap-1 hover:text-[#ffb775]"
+                      >
+                        <PixelGoogleIcon size={12} />
+                        <span>Login to save to your 100-game archive →</span>
+                      </Link>
+                    ) : archiveStatus === "error" ? (
+                      <p className="text-xs text-[#ff5d8f] tracking-wide">
+                        Could not save game. Try again.
+                      </p>
+                    ) : archiveStatus === "saved" ? (
+                      <p className="text-xs text-[#4de3ff] tracking-wide">
+                        Saved to your account archive ✓
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[#7d93b8] tracking-wide">
+                        Save dive to your account history.
+                      </p>
+                    )}
+                  </div>
+
+                  {mode === "daily" && (
+                    <div className="flex flex-col items-start gap-1">
+                      <Link
+                        href="/leaderboards"
+                        title="View daily and all-time leaderboards"
+                        className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
+                      >
+                        LEADERBOARDS
+                      </Link>
+                      <p className="text-xs text-[#7d93b8] tracking-wide">
+                        View today&apos;s dive rankings.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {showPlayTodaysDive && (
                 <Link
-                  href="/account"
-                  className="text-xs text-[#ff9f43] underline tracking-wide inline-flex items-center gap-1 hover:text-[#ffb775]"
+                  href="/"
+                  className={
+                    canArchiveAndRank
+                      ? "ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest self-center"
+                      : "w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors text-center block"
+                  }
                 >
-                  <PixelGoogleIcon size={12} />
-                  <span>Login to save to your 100-game archive →</span>
+                  PLAY TODAY&apos;S DIVE →
                 </Link>
-              ) : archiveStatus === "error" ? (
-                <p className="text-xs text-[#ff5d8f] tracking-wide">
-                  Could not save game. Try again.
-                </p>
-              ) : archiveStatus === "saved" ? (
-                <p className="text-xs text-[#4de3ff] tracking-wide">
-                  Saved to your account archive ✓
-                </p>
-              ) : (
-                <p className="text-xs text-[#7d93b8] tracking-wide">
-                  Save dive to your account history.
-                </p>
               )}
             </div>
-
-            {mode === "daily" && (
-              isLoggedIn === false ? (
-                <div className="flex flex-col items-start gap-1">
-                  <button
-                    type="button"
-                    disabled
-                    aria-disabled="true"
-                    title="You must login to view leaderboards"
-                    className="px-5 py-2.5 bg-[#060c16] border border-[#1b2537] text-base tracking-[0.2em] text-[#4d5f7a] cursor-not-allowed select-none opacity-60"
-                  >
-                    LEADERBOARDS
-                  </button>
-                  <p className="text-xs text-[#7d93b8] tracking-wide">
-                    You must login to view leaderboards.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col items-start gap-1">
-                  <Link
-                    href="/leaderboards"
-                    title="View daily and all-time leaderboards"
-                    className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
-                  >
-                    LEADERBOARDS
-                  </Link>
-                  <p className="text-xs text-[#7d93b8] tracking-wide">
-                    View today&apos;s dive rankings.
-                  </p>
-                </div>
-              )
-            )}
-
-            {isSharedView && (
-              <Link
-                href="/"
-                className="ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest self-center"
-              >
-                PLAY TODAY&apos;S DIVE →
-              </Link>
-            )}
-          </div>
+          )}
         </div>
       </div>
 

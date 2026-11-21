@@ -70,6 +70,7 @@ export default function UnlimitedPage() {
   const [extraVisualDepth, setExtraVisualDepth] = useState(0);
   const [isIntermissionDescending, setIsIntermissionDescending] =
     useState(false);
+  const [isInitialDescending, setIsInitialDescending] = useState(false);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -126,6 +127,8 @@ export default function UnlimitedPage() {
 
   const startUnlimited = useCallback(async (forceNew = false) => {
     setLoading(true);
+    setIsInitialDescending(true);
+    setKrillMotion("descending");
     setError(null);
     setRevealed(null);
     setPendingReveal(null);
@@ -136,30 +139,42 @@ export default function UnlimitedPage() {
     autoSubmittedRoundRef.current = null;
 
     try {
-      await getDescentAudio().unlock();
+      void getDescentAudio().unlock();
       playSfx("begin");
-      const res = await fetch("/api/unlimited/start", {
+      playSfx("descend");
+
+      const startPromise = fetch("/api/unlimited/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ forceNew }),
+      }).then(async (res) => {
+        const data = (await res.json()) as {
+          error?: string;
+          displayName?: string | null;
+          prompts?: PromptItem[];
+          session?: UnlimitedSession;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Could not start Unlimited dive");
+        }
+        return data;
       });
-      const data = (await res.json()) as {
-        error?: string;
-        displayName?: string | null;
-        prompts?: PromptItem[];
-        session?: UnlimitedSession;
-      };
-      if (!res.ok) {
-        throw new Error(data.error ?? "Could not start Unlimited dive");
-      }
+
+      const animTimer = new Promise((resolve) => setTimeout(resolve, 1300));
+      const [data] = await Promise.all([startPromise, animTimer]);
+
       if (data.displayName !== undefined) {
         setDisplayName(data.displayName ?? null);
       }
       setPrompts(data.prompts ?? []);
       setSession(data.session ?? null);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setIsInitialDescending(false);
+      setKrillMotion("idle");
+      setTimeout(() => inputRef.current?.focus(), 80);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to start");
+      setIsInitialDescending(false);
+      setKrillMotion("idle");
     } finally {
       setLoading(false);
     }
@@ -343,7 +358,7 @@ export default function UnlimitedPage() {
     return () => clearInterval(id);
   }, [session, pendingReveal, submitAnswer]);
 
-  const handleAdvanceFromReveal = () => {
+  const handleAdvanceFromReveal = useCallback(() => {
     if (!pendingReveal) return;
     autoSubmittedRoundRef.current = null;
     setAnswer("");
@@ -361,7 +376,6 @@ export default function UnlimitedPage() {
       setPendingReveal(null);
       setRejectedGuess(null);
       setExtraVisualDepth((prev) => prev + 50);
-      setIsIntermissionDescending(true);
 
       const nextExpiresAt =
         Date.now() + 1200 + GAME_CONFIG.PROMPT_DURATION_MS;
@@ -370,13 +384,12 @@ export default function UnlimitedPage() {
       );
 
       setTimeout(() => {
-        setIsIntermissionDescending(false);
         setKrillMotion("idle");
         setDescentCountdown(0);
         inputRef.current?.focus();
       }, 1200);
     }
-  };
+  }, [pendingReveal]);
 
   const totalScore = session?.totalScore ?? 0;
   const totalDepth = totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
@@ -388,6 +401,7 @@ export default function UnlimitedPage() {
     !pendingReveal &&
     !descendingAnswer &&
     !isIntermissionDescending &&
+    !isInitialDescending &&
     descentCountdown === 0 &&
     Boolean(currentPrompt);
   const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
@@ -404,7 +418,7 @@ export default function UnlimitedPage() {
     <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
       <OceanCanvas
         targetDepth={visualDepth}
-        isLanding={!session}
+        isLanding={!session && !isInitialDescending}
         lowPower={lowPower}
         isTypingStage={isTypingStage}
         lowTimeUrgent={lowTimeUrgent}
@@ -453,7 +467,7 @@ export default function UnlimitedPage() {
       </header>
 
       <section className="w-full max-w-xl my-auto py-8 z-10">
-        {!session && (
+        {!session && !isInitialDescending && (
           <div className="bg-[#081120]/90 border-2 border-[#4de3ff] p-8 text-center">
             <h1 className="text-3xl text-[#e8f1ff] tracking-[0.2em] mb-2">
               ENDLESS TRENCH
@@ -484,7 +498,7 @@ export default function UnlimitedPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => void startUnlimited(false)}
-                className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all"
+                className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all active:scale-[0.98]"
               >
                 {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
               </button>
@@ -493,6 +507,14 @@ export default function UnlimitedPage() {
         )}
 
         {descendingAnswer && <div className="h-48" />}
+
+        {isInitialDescending && (
+          <div className="flex items-center justify-center py-20 pointer-events-none">
+            <div className="bg-[#081120]/95 border-2 border-[#4de3ff] px-8 py-4 text-2xl tracking-[0.25em] text-[#e8f1ff] shadow-[0_0_30px_rgba(77,227,255,0.35)] animate-pulse">
+              DESCENDING TO PROMPT 1... ▼
+            </div>
+          </div>
+        )}
 
         {isIntermissionDescending && (
           <div className="flex items-center justify-center py-20 pointer-events-none">
@@ -594,7 +616,11 @@ export default function UnlimitedPage() {
                   <button
                     type="button"
                     onClick={handleAdvanceFromReveal}
-                    className="mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
+                    className={
+                      pendingReveal.isFinal
+                        ? "mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#ff5d8f] hover:border-[#4de3ff] text-xl tracking-[0.25em] text-[#ff5d8f] hover:text-[#4de3ff] hover:bg-[#101d33] shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
+                        : "mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
+                    }
                   >
                     {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
                   </button>
@@ -605,20 +631,6 @@ export default function UnlimitedPage() {
         )}
 
         {!pendingReveal &&
-          session?.status === "active" &&
-          descentCountdown > 0 && (
-            <div className="flex items-center justify-center py-20">
-              <div className="bg-[#081120]/95 border border-[#1b2c47] px-7 py-3 text-xl tracking-[0.18em] text-[#9eb4d4] shadow-[0_0_24px_rgba(0,0,0,0.65)]">
-                descending · the clock starts in{" "}
-                <span className="text-[#4de3ff] text-2xl">
-                  {descentCountdown}
-                </span>
-              </div>
-            </div>
-          )}
-
-        {!pendingReveal &&
-          descentCountdown === 0 &&
           session?.status === "active" &&
           currentPrompt && (
             <div className="flex flex-col gap-5">
@@ -659,74 +671,87 @@ export default function UnlimitedPage() {
                 </h2>
               </div>
 
-              {rejectedGuess && !pendingConfirmation && (
-                <div className="text-center text-lg text-[#ff9f43] tracking-wide">
-                  &ldquo;{rejectedGuess}&rdquo;: no echo. try again
+              {descentCountdown > 0 ? (
+                <div className="flex items-center justify-center py-6">
+                  <div className="bg-[#081120]/95 border border-[#1b2c47] px-7 py-3 text-xl tracking-[0.18em] text-[#9eb4d4] shadow-[0_0_24px_rgba(0,0,0,0.65)]">
+                    descending · the clock starts in{" "}
+                    <span className="text-[#4de3ff] text-2xl font-bold">
+                      {descentCountdown}
+                    </span>
+                  </div>
                 </div>
-              )}
+              ) : (
+                <>
+                  {rejectedGuess && !pendingConfirmation && (
+                    <div className="text-center text-lg text-[#ff9f43] tracking-wide">
+                      &ldquo;{rejectedGuess}&rdquo;: no echo. try again
+                    </div>
+                  )}
 
-              {pendingConfirmation && (
-                <div className="flex flex-col items-center justify-center text-center py-2.5 px-6 mx-auto bg-[#0a1628]/85 rounded-2xl border border-[#1f375a] shadow-[0_4px_24px_rgba(0,0,0,0.65)] backdrop-blur-md select-none -mb-2">
-                  <div className="text-2xl sm:text-3xl tracking-[0.08em] flex items-center justify-center">
-                    <span className="text-[#dbe5f5]">&ldquo;{pendingConfirmation.typed}&rdquo;</span>
-                    <span className="text-[#7d93b8] mx-2.5">→</span>
-                    <span className="text-[#4de3ff] font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
-                  </div>
-                  <div className="text-xs sm:text-sm tracking-[0.2em] text-[#7d93b8] mt-0.5 font-mono-ui">
-                    submit again to confirm · or edit
-                  </div>
-                </div>
-              )}
+                  {pendingConfirmation && (
+                    <div className="flex flex-col items-center justify-center text-center py-2.5 px-6 mx-auto bg-[#0a1628]/85 rounded-2xl border border-[#1f375a] shadow-[0_4px_24px_rgba(0,0,0,0.65)] backdrop-blur-md select-none -mb-2">
+                      <div className="text-2xl sm:text-3xl tracking-[0.08em] flex items-center justify-center">
+                        <span className="text-[#dbe5f5]">&ldquo;{pendingConfirmation.typed}&rdquo;</span>
+                        <span className="text-[#7d93b8] mx-2.5">→</span>
+                        <span className="text-[#4de3ff] font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
+                      </div>
+                      <div className="text-xs sm:text-sm tracking-[0.2em] text-[#7d93b8] mt-0.5 font-mono-ui">
+                        submit again to confirm · or edit
+                      </div>
+                    </div>
+                  )}
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitAnswer(answer);
-                }}
-                className="flex items-center gap-3"
-              >
-                <div
-                  className={`w-14 h-14 shrink-0 rounded-full border-2 flex items-center justify-center text-2xl ${
-                    secondsLeft <= 5
-                      ? "border-[#ff5d8f] text-[#ff5d8f]"
-                      : "border-[#4de3ff] text-[#4de3ff]"
-                  } bg-[#050a14]/90`}
-                >
-                  {secondsLeft}
-                </div>
-                <div className="flex-1 flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={answer}
-                      onChange={(e) => {
-                        setAnswer(e.target.value);
-                        if (rejectedGuess) setRejectedGuess(null);
-                        if (pendingConfirmation) {
-                          setPendingConfirmation(null);
-                        }
-                      }}
-                      placeholder="type one answer..."
-                      disabled={submitting}
-                      className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
-                    >
-                      DIVE
-                    </button>
-                  </div>
-                  <div className="w-full h-1 bg-[#101d33] overflow-hidden">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitAnswer(answer);
+                    }}
+                    className="flex items-center gap-3"
+                  >
                     <div
-                      className="h-full bg-[#4de3ff] transition-[width] duration-75"
-                      style={{ width: `${timerProgress * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </form>
+                      className={`w-14 h-14 shrink-0 rounded-full border-2 flex items-center justify-center text-2xl ${
+                        secondsLeft <= 5
+                          ? "border-[#ff5d8f] text-[#ff5d8f]"
+                          : "border-[#4de3ff] text-[#4de3ff]"
+                      } bg-[#050a14]/90`}
+                    >
+                      {secondsLeft}
+                    </div>
+                    <div className="flex-1 flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={inputRef}
+                          type="text"
+                          value={answer}
+                          onChange={(e) => {
+                            setAnswer(e.target.value);
+                            if (rejectedGuess) setRejectedGuess(null);
+                            if (pendingConfirmation) {
+                              setPendingConfirmation(null);
+                            }
+                          }}
+                          placeholder="type one answer..."
+                          disabled={submitting}
+                          className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        >
+                          DIVE
+                        </button>
+                      </div>
+                      <div className="w-full h-1 bg-[#101d33] overflow-hidden">
+                        <div
+                          className="h-full bg-[#4de3ff] transition-[width] duration-75"
+                          style={{ width: `${timerProgress * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  </form>
+                </>
+              )}
             </div>
           )}
       </section>
@@ -744,6 +769,8 @@ export default function UnlimitedPage() {
               prompts={prompts}
               revealed={revealed}
               shareLink={shareLink}
+              isLoggedIn={isLoggedIn}
+              isOwnGame={true}
               onPlayAgain={() => void startUnlimited(true)}
               playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
             />

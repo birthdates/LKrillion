@@ -10,6 +10,7 @@ import {
   syncSessionState,
 } from "@/lib/game/dive-engine";
 import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
+import { shouldConfirmCorrection } from "@/lib/game/normalize";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
@@ -120,7 +121,7 @@ export async function POST(req: Request) {
     formattedCanonical &&
     evalResult.tier !== "miss" &&
     withinDeadline &&
-    (evalResult.wasFuzzy || rawAnswer !== formattedCanonical)
+    shouldConfirmCorrection(rawAnswer, formattedCanonical, evalResult.wasFuzzy)
   ) {
     return NextResponse.json({
       needsConfirmation: true,

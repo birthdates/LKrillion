@@ -94,6 +94,20 @@ const PROPER_WORDS = new Set([
   "nile", "mississippi", "everest", "rocky", "appalachian", "alps", "alpine",
 
   // Countries, Nationalities, Cultures & Peoples
+  "algeria", "angola", "benin", "botswana", "burkina", "faso", "burundi", "cameroon", "cabo", "verde",
+  "chad", "comoros", "congo", "djibouti", "egypt", "eritrea", "eswatini", "ethiopia", "gabon", "gambia",
+  "ghana", "bissau", "kenya", "lesotho", "liberia", "libya", "madagascar", "malawi", "mali",
+  "mauritania", "mauritius", "morocco", "mozambique", "namibia", "niger", "nigeria", "rwanda", "senegal",
+  "seychelles", "sierra", "leone", "somalia", "sudan", "tanzania", "togo", "tunisia", "uganda", "zambia", "zimbabwe",
+  "france", "germany", "italy", "spain", "portugal", "greece", "norway", "sweden", "finland", "denmark",
+  "iceland", "poland", "austria", "belgium", "netherlands", "switzerland", "ireland", "britain", "england",
+  "scotland", "wales", "russia", "ukraine", "belarus", "romania", "bulgaria", "hungary", "serbia", "croatia",
+  "slovakia", "slovenia", "china", "japan", "india", "korea", "indonesia", "pakistan", "bangladesh",
+  "vietnam", "thailand", "philippines", "malaysia", "singapore", "taiwan", "mongolia", "nepal", "bhutan",
+  "myanmar", "cambodia", "laos", "israel", "jordan", "lebanon", "syria", "iraq", "iran", "saudi",
+  "yemen", "oman", "qatar", "kuwait", "brazil", "argentina", "colombia", "peru", "chile", "venezuela",
+  "ecuador", "bolivia", "paraguay", "uruguay", "guyana", "suriname", "canada", "mexico", "cuba", "haiti",
+  "jamaica", "panama", "guatemala", "honduras", "belize", "nicaragua", "australia", "zealand", "fiji", "samoa",
   "afghan", "albanian", "algerian", "argentine", "armenian", "austrian",
   "belgian", "bolivian", "brazilian", "british", "bulgarian", "cambodian",
   "canadian", "chilean", "chinese", "colombian", "croatian", "cuban",
@@ -102,9 +116,9 @@ const PROPER_WORDS = new Set([
   "haitian", "honduran", "hungarian", "icelandic", "indian", "indonesian",
   "iranian", "iraqi", "irish", "israeli", "italian", "jamaican", "japanese",
   "jordanian", "kazakh", "kenyan", "korean", "laotian", "latvian", "lebanese",
-  "lithuanian", "malaysian", "mexican", "moroccan", "nepali", "new", "zealand",
+  "lithuanian", "malaysian", "mexican", "moroccan", "nepali", "new",
   "nigerian", "norwegian", "pakistani", "panamanian", "peruvian", "polish",
-  "portuguese", "romanian", "russian", "saudi", "scottish", "serbian", "singaporean",
+  "portuguese", "romanian", "russian", "scottish", "serbian", "singaporean",
   "slovak", "slovenian", "somali", "spanish", "swedish", "swiss", "syrian",
   "taiwanese", "thai", "tunisian", "turkish", "ukrainian", "uruguayan",
   "venezuelan", "vietnamese", "welsh", "zambian", "zimbabwean",
@@ -189,6 +203,130 @@ export function formatCanonicalAnswer(raw: string): string {
   });
 
   return formattedWords.join(" ");
+}
+
+/**
+ * Checks if a specific word is a known proper noun, proper adjective, acronym, or Roman numeral.
+ */
+export function isProperWord(word: string): boolean {
+  const clean = word.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!clean) return false;
+  return (
+    PROPER_WORDS.has(clean) ||
+    ACRONYMS.has(clean) ||
+    ROMAN_NUMERALS_REGEX.test(clean)
+  );
+}
+
+/**
+ * Returns true if an answer has any word that strictly requires capitalization
+ * under the proper noun / proper adjective / acronym rules.
+ *
+ * For single-word answers (e.g. "Pineapple", "Homelander", "Egypt", "Koala"),
+ * the initial letter is capitalized purely as start-of-sentence formatting for display.
+ * Users submitting a single word are unambiguous and never need confirmation for casing.
+ * These return FALSE.
+ *
+ * For multi-word phrases containing proper nouns, proper adjectives, or acronyms
+ * (e.g. "Northern pike", "Atlantic salmon", "New York", "Home Lander", "World War II"),
+ * this returns TRUE.
+ */
+export function hasProperCapitalizationRequirement(formatted: string): boolean {
+  if (!formatted) return false;
+  const words = formatted.trim().split(/\s+/);
+  // Single-word answers never require capitalization confirmation:
+  // Sentence display capitalizes them automatically, and user intent is unambiguous.
+  if (words.length <= 1) return false;
+
+  // 1. Any word that is a known proper word / acronym / Roman numeral
+  for (const w of words) {
+    const parts = w.split("-");
+    for (const p of parts) {
+      if (isProperWord(p)) return true;
+    }
+  }
+
+  // 2. Any word beyond the first word (index > 0) that has a capital letter
+  // (e.g. "Harry Potter", "New Zealand", "Grand Theft Auto", "Rio de Janeiro", "Home Lander")
+  for (let i = 1; i < words.length; i++) {
+    const clean = words[i].replace(/^[^a-zA-Z0-9]+/, "");
+    if (clean && clean.charAt(0) >= "A" && clean.charAt(0) <= "Z") {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Determines whether a submitted answer requires an auto-correct confirmation prompt.
+ *
+ * Rules:
+ * 1. Single-word answers:
+ *    - Always give the answer (no confirmation) for exact matches regardless of casing
+ *      (e.g. "homelander" -> "Homelander", "pineapple" -> "Pineapple", "egypt" -> "Egypt", "usa" -> "USA").
+ *    - Always give the answer (no confirmation) for minor typos on single words
+ *      (e.g. "Kaoala" / "kaola" -> "Koala", "pineaple" -> "Pineapple", "bas" -> "Bass").
+ *    - Only prompt confirmation if it is an acronym or major replacement (e.g. "dp" -> "Deadpool").
+ *
+ * 2. Multi-word answers:
+ *    - Exact match on common words (no proper nouns, e.g. "sordid snapper" -> "Sordid snapper"):
+ *      Give the answer immediately without confirmation.
+ *    - Word count mismatch (e.g. "home lander" -> "Homelander", "gta5" -> "Grand Theft Auto V"):
+ *      Prompt confirmation.
+ *    - Multi-word phrases with proper nouns/names where capitalization was omitted
+ *      (e.g. "home lander" -> "Home Lander", "northern pike" -> "Northern pike"):
+ *      Prompt confirmation.
+ *    - Multi-word typos, aliases, or fuzzy matches (e.g. "nothern pike" -> "Northern pike", "blue snapper fish" -> "Sordid snapper"):
+ *      Prompt confirmation.
+ */
+export function shouldConfirmCorrection(
+  rawAnswer: string,
+  formattedCanonical: string,
+  wasFuzzy: boolean
+): boolean {
+  const userNorm = normalizeAnswer(rawAnswer);
+  const canonicalNorm = normalizeAnswer(formattedCanonical);
+
+  const userWords = userNorm.split(/\s+/).filter(Boolean);
+  const canonicalWords = canonicalNorm.split(/\s+/).filter(Boolean);
+
+  // 1. Single-word answers
+  if (userWords.length <= 1 && canonicalWords.length <= 1) {
+    // 1a. Exact spelling match regardless of casing -> accept immediately
+    if (userNorm === canonicalNorm) {
+      return false;
+    }
+
+    // 1b. Minor typo on a single word (e.g. "Kaoala" -> "Koala", "bas" -> "Bass") -> accept immediately
+    const maxDist = canonicalNorm.length >= 8 ? 2 : 1;
+    const dist = damerauLevenshtein(userNorm, canonicalNorm);
+    if (dist <= maxDist) {
+      return false;
+    }
+
+    // 1c. Major replacement or acronym on single words (e.g. "dp" -> "Deadpool") -> confirm
+    return true;
+  }
+
+  // 2. Word count mismatch (e.g. "home lander" -> "Homelander", "gta5" -> "Grand Theft Auto V")
+  if (userWords.length !== canonicalWords.length) {
+    return true;
+  }
+
+  // 3. Multi-word exact spelling match
+  if (userNorm === canonicalNorm) {
+    // If it has no proper capitalization requirement (e.g. "sordid snapper" -> "Sordid snapper"), accept immediately
+    if (!hasProperCapitalizationRequirement(formattedCanonical)) {
+      return false;
+    }
+    // If it has proper nouns/names (e.g. "Northern pike", "Atlantic salmon", "Home Lander", "New York"),
+    // confirm if proper capitalization was omitted.
+    return rawAnswer.trim() !== formattedCanonical.trim();
+  }
+
+  // 4. Multi-word typo, alias, or fuzzy match
+  return true;
 }
 
 function romanToNum(s: string): string {

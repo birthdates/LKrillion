@@ -9,7 +9,7 @@ import {
 } from "@/lib/db/schema";
 import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
-import { findBestAnswerMatch, normalizeAnswer } from "@/lib/game/normalize";
+import { findBestAnswerMatch, normalizeAnswer, shouldConfirmCorrection } from "@/lib/game/normalize";
 import { formatCanonicalWithAI } from "@/lib/ai/capitalize";
 import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
 import { judgeAnswerWithGemini } from "@/lib/ai/gemini-judge";
@@ -192,7 +192,7 @@ export async function POST(req: Request) {
     formattedCanonical &&
     evalResult.tier !== "miss" &&
     withinDeadline &&
-    (evalResult.wasFuzzy || rawAnswer !== formattedCanonical)
+    shouldConfirmCorrection(rawAnswer, formattedCanonical, evalResult.wasFuzzy)
   ) {
     return NextResponse.json({
       needsConfirmation: true,

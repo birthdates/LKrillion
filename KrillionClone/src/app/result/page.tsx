@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import OceanCanvas from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
@@ -11,6 +11,35 @@ import { decodeResultToken } from "@/lib/game/result-codec";
 function ResultViewInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("r") ?? "";
+
+  const [viewer, setViewer] = useState<{
+    isLoggedIn: boolean;
+    hasPlayedToday: boolean;
+    playerId: string | null;
+  }>({
+    isLoggedIn: false,
+    hasPlayedToday: false,
+    playerId: null,
+  });
+
+  useEffect(() => {
+    async function checkViewer() {
+      try {
+        const res = await fetch("/api/today", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          setViewer({
+            isLoggedIn: Boolean(data.isLoggedIn),
+            hasPlayedToday: data.session?.status === "completed",
+            playerId: data.playerId ?? null,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    }
+    void checkViewer();
+  }, []);
 
   const payload = useMemo(() => {
     if (!token) return null;
@@ -67,6 +96,12 @@ function ResultViewInner() {
       }))
     : null;
 
+  const isOwnGame = Boolean(
+    payload.playerId &&
+    viewer.playerId &&
+    payload.playerId === viewer.playerId
+  );
+
   return (
     <main className="flex-1 flex flex-col items-center min-h-screen relative bg-[#050a14] px-4 py-6 overflow-hidden">
       <OceanCanvas
@@ -91,11 +126,17 @@ function ResultViewInner() {
             results={results}
             prompts={prompts}
             revealed={revealed}
-            isSharedView
+            isSharedView={true}
+            isOwnGame={isOwnGame}
+            isLoggedIn={viewer.isLoggedIn}
+            hasPlayedToday={viewer.hasPlayedToday}
+            playerId={payload.playerId}
           />
           <footer className="text-center text-sm text-[#7d93b8]/70 tracking-widest mt-6">
-            <Link href="/" className="hover:text-[#4de3ff]">
-              ← PLAY TODAY&apos;S DAILY DIVE
+            <Link href="/" className="hover:text-[#4de3ff] transition-colors">
+              {viewer.hasPlayedToday
+                ? "← RETURN TO TODAY'S DAILY DIVE"
+                : "← PLAY TODAY'S DAILY DIVE"}
             </Link>
           </footer>
         </div>

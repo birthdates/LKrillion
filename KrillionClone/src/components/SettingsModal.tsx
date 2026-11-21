@@ -270,6 +270,16 @@ export default function SettingsModal({
               )}
             </>
           )}
+
+          <div className="pt-2 text-center border-t border-[#1b2c47]/50 mt-1">
+            <Link
+              href="/policy"
+              onClick={onClose}
+              className="text-xs tracking-[0.2em] text-[#7d93b8] hover:text-[#4de3ff] transition-colors"
+            >
+              PRIVACY POLICY
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -388,8 +388,7 @@ export default function OceanCanvas({
     }));
 
     // More bubbles (48) so deeper biomes & fast descents show dense small packs
-    const initWaterY =
-      (isLandingRef.current ? height * 0.52 : height * 0.26) + 30;
+    const initWaterY = isLandingRef.current ? height * 0.52 + 30 : 20;
     const bubbles: Bubble[] = Array.from({ length: 48 }, (_, i) => ({
       x: Math.random() * width,
       y: initWaterY + Math.random() * Math.max(100, height - initWaterY),
@@ -423,6 +422,12 @@ export default function OceanCanvas({
     let depthAnimTarget = targetDepthRef.current;
     let depthAnimStartTime = performance.now();
     let depthAnimDuration = 2.8;
+
+    // Smooth continuous sea level / surface position (eye-level on landing, fully submerged during dives)
+    let currentSurfaceY = isLandingRef.current
+      ? height * 0.52
+      : -160 - targetDepthRef.current * 2.6;
+    let prevSurfaceY = currentSurfaceY;
 
     const drawPixelCloud = (
       cx: number,
@@ -759,10 +764,25 @@ export default function OceanCanvas({
       ctx.fillRect(0, 0, width, height);
 
       const pxPerMeter = 2.6;
-      const baseSurfaceY = isLandingRef.current
+      // Target surface level: eye-level horizon (52%) when surfaced/landing, fully submerged (-160px) during dives
+      const targetSurfaceY = isLandingRef.current
         ? height * 0.52
-        : height * 0.26;
-      const surfaceY = baseSurfaceY - currDepth * pxPerMeter;
+        : -160 - currDepth * pxPerMeter;
+
+      const surfaceDiff = targetSurfaceY - currentSurfaceY;
+      if (Math.abs(surfaceDiff) > 0.5) {
+        // Fast physics spring plunge when diving underwater; gentle upward float when surfacing
+        const surfaceSpeed = surfaceDiff < 0 ? 4.8 : 3.2;
+        currentSurfaceY += surfaceDiff * Math.min(1, dt * surfaceSpeed);
+      } else {
+        currentSurfaceY = targetSurfaceY;
+      }
+
+      const surfaceVelocity =
+        Math.abs(currentSurfaceY - prevSurfaceY) / Math.max(dt, 0.001);
+      prevSurfaceY = currentSurfaceY;
+      const surfaceY = currentSurfaceY;
+      const isPlungingUnderwater = surfaceDiff < -15 && currentSurfaceY > -140;
 
       // Distinct wave equations for each weather condition
       let waveYAt: (x: number) => number;
@@ -1313,16 +1333,22 @@ export default function OceanCanvas({
       }
       ctx.globalAlpha = 1;
 
-      // 4. Rising bubbles (denser & smaller at deeper depths or fast descent)
+      // 4. Rising bubbles (denser & smaller at deeper depths, fast descent, or initial surface plunge)
       if (!lowPowerRef.current) {
         const activeCount =
-          currDepth >= 500 || depthVelocity > 30 ? bubbles.length : 18;
+          currDepth >= 500 || depthVelocity > 30 || isPlungingUnderwater
+            ? bubbles.length
+            : 18;
         ctx.strokeStyle = "rgba(180, 230, 255, 0.58)";
         ctx.lineWidth = 1;
         for (let i = 0; i < activeCount; i++) {
           const b = bubbles[i];
           const isAscending = krillMotionRef.current === "ascending";
-          const boost = isAscending ? -340 : depthVelocity * 0.65;
+          const boost = isAscending
+            ? -340
+            : isPlungingUnderwater
+              ? 340
+              : depthVelocity * 0.65;
           b.y -= (b.speed + boost) * dt;
 
           const waterTop = waveYAt(b.x);
@@ -1359,6 +1385,16 @@ export default function OceanCanvas({
             ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
             ctx.stroke();
           }
+        }
+
+        // Spawn extra splash bubbles when plunging into the ocean from surface
+        if (isPlungingUnderwater && bubbles.length < 56 && Math.random() < 0.45) {
+          bubbles.push({
+            x: Math.random() * width,
+            y: Math.max(10, currentSurfaceY + 20 + Math.random() * 50),
+            r: 1.5 + Math.random() * 2.8,
+            speed: 160 + Math.random() * 220,
+          });
         }
       }
 
@@ -1427,6 +1463,34 @@ export default function OceanCanvas({
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, 0, 1);
+
+        // Schooler answer companion fish (Real Krillion video frames 13 & 22)
+        if (desc.tier === "schooler" && schoolerImg.complete) {
+          const schoolerSpecs = [
+            { xRatio: 0.38, yOffset: -18, size: 20, bobFreq: 3.8, bobAmp: 4, phase: 0.2 },
+            { xRatio: 0.44, yOffset: 6, size: 16, bobFreq: 4.2, bobAmp: 3, phase: 1.1 },
+            { xRatio: 0.32, yOffset: 16, size: 18, bobFreq: 3.5, bobAmp: 4, phase: 2.3 },
+            { xRatio: 0.48, yOffset: -12, size: 14, bobFreq: 4.6, bobAmp: 3, phase: 3.0 },
+            { xRatio: -0.42, yOffset: -14, size: 17, bobFreq: 4.0, bobAmp: 3.5, phase: 1.8 },
+          ];
+          for (let i = 0; i < schoolerSpecs.length; i++) {
+            const spec = schoolerSpecs[i];
+            const fx = spec.xRatio * boxW + Math.cos(t * spec.bobFreq + spec.phase) * 4;
+            const fy = spec.yOffset + Math.sin(t * spec.bobFreq + spec.phase) * spec.bobAmp;
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.shadowColor = "rgba(77, 227, 255, 0.85)";
+            ctx.shadowBlur = 8;
+            ctx.drawImage(
+              schoolerImg,
+              -spec.size / 2,
+              -spec.size / 2,
+              spec.size,
+              spec.size
+            );
+            ctx.restore();
+          }
+        }
 
         // One in a LKrillion answer swarm (Image 2)
         if (isKrillion && krillImg.complete) {
@@ -1644,6 +1708,42 @@ export default function OceanCanvas({
             const label = m === 0 ? "0m" : `-${m.toLocaleString()}m`;
             ctx.fillText(label, rulerX - 18, y);
           }
+        }
+
+        // Environmental Depth Lore & Midnight Zone (Real Krillion video)
+        const DEPTH_LORE_MARKS = [
+          { m: 500, text: "emperor penguins dive this deep" },
+          { m: 670, text: "pressure: 67x the surface" },
+          { m: 800, text: "siphonophore drift zone" },
+          { m: 1000, text: "THE MIDNIGHT ZONE" },
+          { m: 1250, text: "anglerfish territory" },
+          { m: 1900, text: "giant squid territory" },
+          { m: 2500, text: "the water is 2°C and utterly black" },
+        ];
+        for (const lore of DEPTH_LORE_MARKS) {
+          const ly = youY + (lore.m - currDepth) * pxPerMeter;
+          if (ly < 20 || ly > height - 20) continue;
+          ctx.save();
+          if (lore.m === 1000) {
+            ctx.strokeStyle = "rgba(77, 227, 255, 0.35)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(width * 0.2, ly);
+            ctx.lineTo(rulerX - 20, ly);
+            ctx.stroke();
+
+            ctx.font = '14px "VT323", monospace';
+            ctx.fillStyle = "#4de3ff";
+            ctx.textAlign = "right";
+            ctx.fillText(lore.text, rulerX - 60, ly - 3);
+          } else {
+            ctx.font = '13px "VT323", monospace';
+            ctx.fillStyle = "rgba(125, 147, 184, 0.75)";
+            ctx.textAlign = "right";
+            ctx.fillText(lore.text, rulerX - 60, ly - 2);
+          }
+          ctx.restore();
         }
 
         // Tier milestone dashed lines (Plankton, Too Clever, Schooler, Rare, Deep Cut, Krillion)

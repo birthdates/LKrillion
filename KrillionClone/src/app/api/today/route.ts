@@ -53,6 +53,7 @@ export async function GET(req: Request) {
   const res = NextResponse.json({
     isLoggedIn: Boolean(authUser),
     displayName: userDisplayName,
+    playerId,
     date: dive.date,
     dayNumber: dive.dayNumber,
     resetsAt: dive.resetsAt,

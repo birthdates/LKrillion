@@ -29,8 +29,8 @@ export interface ScoreBand {
 
 export const GAME_CONFIG = {
   ROUNDS_PER_DAY: 7,
-  PROMPT_DURATION_SECONDS: 30,
-  PROMPT_DURATION_MS: 30_000,
+  PROMPT_DURATION_SECONDS: 25,
+  PROMPT_DURATION_MS: 25_000,
   DESCENT_COUNTDOWN_SECONDS: 3,
   DESCENT_COUNTDOWN_MS: 3_000,
   MAX_DAY_SCORE: 700,
@@ -76,7 +76,7 @@ export const COLORS = {
   // High-contrast / colorblind tier palette (:root.colorblind)
   tiersColorblind: {
     plankton: "#d7e1f2",
-    tooclever: "#ffb35c",
+    tooclever: "#ff7043",
     schooler: "#7deaff",
     rare: "#ff7bac",
     deepcut: "#bfa7ff",
