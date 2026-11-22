@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 
-type TabId = "today" | "average" | "streak" | "perfectStreak";
+type TabId = "today" | "average" | "streak" | "perfectStreak" | "duels";
 
 interface TodayEntry {
   rank: number;
@@ -12,6 +12,19 @@ interface TodayEntry {
   score: number;
   depth: number;
   isCurrentUser: boolean;
+}
+
+interface DuelLeaderboardEntry {
+  rank: number;
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  totalMatches: number;
+  winRate: number;
+  totalDepth: number;
 }
 
 interface AverageEntry {
@@ -73,6 +86,9 @@ export default function LeaderboardsPage() {
   const [data, setData] = useState<LeaderboardsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>("today");
+  const [duelTimeframe, setDuelTimeframe] = useState<"7d" | "30d" | "1y">("30d");
+  const [duelLeaderboard, setDuelLeaderboard] = useState<DuelLeaderboardEntry[]>([]);
+  const [loadingDuels, setLoadingDuels] = useState(false);
 
   useEffect(() => {
     fetch("/api/leaderboards", { cache: "no-store" })
@@ -82,6 +98,18 @@ export default function LeaderboardsPage() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (tab === "duels") {
+      setLoadingDuels(true);
+      fetch(`/api/leaderboards/duels?timeframe=${duelTimeframe}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.leaderboard) setDuelLeaderboard(d.leaderboard);
+        })
+        .finally(() => setLoadingDuels(false));
+    }
+  }, [tab, duelTimeframe]);
 
   return (
     <main className="flex-1 flex flex-col items-center min-h-screen bg-[#050a14] px-4 py-8 relative select-none">
@@ -147,14 +175,15 @@ export default function LeaderboardsPage() {
           </Link>
         )}
 
-        {/* 4 Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {/* 5 Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {(
             [
               { id: "today", label: "TODAY'S DIVE" },
               { id: "average", label: "BEST AVERAGE" },
-              { id: "streak", label: "LONGEST STREAK" },
-              { id: "perfectStreak", label: "PERFECT STREAK" },
+              { id: "streak", label: "STREAK" },
+              { id: "perfectStreak", label: "PERFECT" },
+              { id: "duels", label: "DUEL WINS ⚔" },
             ] as const
           ).map((t) => {
             const active = tab === t.id;
@@ -163,9 +192,9 @@ export default function LeaderboardsPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`py-2.5 px-3 border text-sm sm:text-base tracking-[0.16em] cursor-pointer transition-colors ${
+                className={`py-2.5 px-2 border text-xs sm:text-sm tracking-[0.14em] cursor-pointer transition-colors ${
                   active
-                    ? "bg-[#101d33] border-[#4de3ff] text-[#4de3ff] shadow-[0_0_14px_rgba(77,227,255,0.2)]"
+                    ? "bg-[#101d33] border-[#4de3ff] text-[#4de3ff] shadow-[0_0_14px_rgba(77,227,255,0.2)] font-bold"
                     : "bg-[#081120] border-[#1b2c47] text-[#7d93b8] hover:border-[#4de3ff]/50 hover:text-[#e8f1ff]"
                 }`}
               >
@@ -174,6 +203,29 @@ export default function LeaderboardsPage() {
             );
           })}
         </div>
+
+        {/* Timeframe selector if tab === "duels" */}
+        {tab === "duels" && (
+          <div className="flex items-center justify-between bg-[#081120] border border-[#1b2c47] p-2 px-3">
+            <span className="text-xs text-[#7d93b8] uppercase tracking-wider">Timeframe:</span>
+            <div className="flex gap-1.5">
+              {(["7d", "30d", "1y"] as const).map((tf) => (
+                <button
+                  key={tf}
+                  type="button"
+                  onClick={() => setDuelTimeframe(tf)}
+                  className={`px-3 py-1 text-xs tracking-wider uppercase font-bold border transition-colors cursor-pointer ${
+                    duelTimeframe === tf
+                      ? "bg-[#4de3ff] text-[#050a14] border-[#4de3ff]"
+                      : "bg-[#101d33] text-[#7d93b8] border-[#1b2c47] hover:text-[#e8f1ff]"
+                  }`}
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Rule note per tab */}
         <div className="text-xs tracking-[0.18em] text-[#7d93b8] px-1">
@@ -185,6 +237,8 @@ export default function LeaderboardsPage() {
             "CONSECUTIVE DAILY DIVES COMPLETED WITH TOTAL SCORE > 0"}
           {tab === "perfectStreak" &&
             "CONSECUTIVE DAILY DIVES WHERE ALL 7 ROUNDS LANDED (EACH ROUND > 0 PTS)"}
+          {tab === "duels" &&
+            `TOP SUBMARINERS BY HEAD-TO-HEAD DUEL VICTORIES IN THE LAST ${duelTimeframe.toUpperCase()}`}
         </div>
 
         {/* Leaderboard Table */}
@@ -278,6 +332,51 @@ export default function LeaderboardsPage() {
             ) : (
               <p className="py-10 text-center text-lg text-[#7d93b8]">
                 No ranked daily averages recorded yet.
+              </p>
+            )
+          ) : tab === "duels" ? (
+            loadingDuels ? (
+              <div className="py-14 text-center text-xl text-[#7d93b8]">
+                Loading duel rankings...
+              </div>
+            ) : duelLeaderboard.length ? (
+              duelLeaderboard.map((r) => {
+                const color = rankColor(r.rank);
+                return (
+                  <div
+                    key={r.userId}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-[#050a14]/90"
+                    style={{ borderColor: `${color}88` }}
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span
+                        className="w-10 text-xl shrink-0"
+                        style={{ color }}
+                      >
+                        {rankSuffix(r.rank)}
+                      </span>
+                      <span className="text-xl text-[#e8f1ff] truncate">
+                        {r.displayName}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-right shrink-0">
+                      <span className="text-sm text-[#7d93b8]">
+                        {r.wins}W – {r.losses}L {r.ties > 0 && `(${r.ties}T)`}
+                      </span>
+                      <span className="text-lg text-[#ffd700] font-bold w-14">
+                        {r.winRate}%
+                      </span>
+                      <span className="text-lg text-[#4de3ff] font-bold w-24">
+                        –{r.totalDepth.toLocaleString()}m
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="py-10 text-center text-lg text-[#7d93b8]">
+                No completed duels recorded in this timeframe yet.
               </p>
             )
           ) : (

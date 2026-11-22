@@ -8,6 +8,7 @@ import { DailyWeather, getDailyWeather } from "@/lib/media/weather";
 import OceanCanvas, { DescendingAnswerVisual } from "./OceanCanvas";
 import ResultsLog, { RevealLogItem } from "./ResultsLog";
 import SettingsModal, { LKrillionSettings } from "./SettingsModal";
+import { NotificationBell } from "./NotificationBell";
 
 interface PromptItem {
   id: string;
@@ -678,6 +679,8 @@ export default function KrillionGame({
             </svg>
           )}
         </button>
+
+        <NotificationBell isLoggedIn={isLoggedIn} />
 
         <button
           type="button"

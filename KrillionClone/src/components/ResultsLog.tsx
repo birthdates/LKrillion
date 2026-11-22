@@ -169,6 +169,49 @@ export default function ResultsLog({
     totalPlayers: number;
   } | null>(null);
 
+  const [duelModalOpen, setDuelModalOpen] = useState(false);
+  const [duelLink, setDuelLink] = useState<string | null>(null);
+  const [isCreatingDuel, setIsCreatingDuel] = useState(false);
+  const [duelError, setDuelError] = useState<string | null>(null);
+  const [duelCopied, setDuelCopied] = useState(false);
+
+  const handleCreateDuel = async () => {
+    if (!isLoggedIn) {
+      window.location.href = `/api/auth/google?returnTo=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname : "/")}`;
+      return;
+    }
+    if (duelLink) {
+      setDuelModalOpen(true);
+      return;
+    }
+
+    setIsCreatingDuel(true);
+    setDuelError(null);
+    try {
+      const res = await fetch("/api/duel/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: diveDate }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDuelError(data.error || "Failed to create duel challenge");
+        return;
+      }
+      setDuelLink(data.shareUrl);
+      setDuelModalOpen(true);
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(data.shareUrl);
+        setDuelCopied(true);
+        setTimeout(() => setDuelCopied(false), 2500);
+      }
+    } catch {
+      setDuelError("Connection error creating duel challenge");
+    } finally {
+      setIsCreatingDuel(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     async function fetchDistribution() {
@@ -678,6 +721,25 @@ export default function ResultsLog({
             </Link>
           )}
 
+          {/* Challenge a Friend Button (Daily Dives only) */}
+          {mode !== "unlimited" && isOwn && (
+            <button
+              type="button"
+              onClick={handleCreateDuel}
+              disabled={isCreatingDuel}
+              className="w-full py-3 bg-[#0c182c] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-[#4de3ff] hover:text-[#ff5d8f] text-lg tracking-[0.22em] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(77,227,255,0.18)] hover:shadow-[0_0_20px_rgba(255,93,143,0.35)] disabled:opacity-50 active:scale-[0.99]"
+            >
+              <span>⚔</span>
+              <span>
+                {isCreatingDuel
+                  ? "GENERATING CHALLENGE..."
+                  : duelLink
+                  ? "CHALLENGE LINK ACTIVE ⚔"
+                  : "CHALLENGE A FRIEND ⚔"}
+              </span>
+            </button>
+          )}
+
           {/* Bottom Action Row: Archive & Leaderboards (ONLY if isOwnGame && isLoggedIn) + Play Today's Dive (if !hasPlayedToday) */}
           {(canArchiveAndRank || showPlayTodaysDive) && (
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
@@ -931,6 +993,59 @@ export default function ResultsLog({
           })}
         </div>
       </div>
+
+      {/* Duel Challenge Popover Modal */}
+      {duelModalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#050a14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#081120] border-2 border-[#4de3ff] shadow-[0_0_32px_rgba(77,227,255,0.3)] p-6 font-mono text-left animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-[#1b2c47] pb-3 mb-4">
+              <div className="text-[#4de3ff] text-lg font-bold tracking-widest flex items-center gap-2">
+                <span>⚔</span>
+                <span>HEAD-TO-HEAD DUEL</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDuelModalOpen(false)}
+                className="text-[#7d93b8] hover:text-[#ff5d8f] text-xl font-bold px-2 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-sm text-[#7d93b8] leading-relaxed mb-4">
+              Send this challenge link to a friend. When they enter the trench, they'll race against your holographic ghost submarine in real-time!
+            </p>
+
+            {duelError && (
+              <p className="text-xs text-[#ff5d8f] mb-3">{duelError}</p>
+            )}
+
+            <div className="bg-[#050a14] border border-[#1b2c47] p-2.5 flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs text-[#4de3ff] truncate font-sans">
+                {duelLink}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (duelLink && navigator.clipboard) {
+                    navigator.clipboard.writeText(duelLink);
+                    setDuelCopied(true);
+                    setTimeout(() => setDuelCopied(false), 2500);
+                  }
+                }}
+                className="px-3 py-1.5 bg-[#4de3ff] hover:bg-[#ff5d8f] text-[#050a14] text-xs font-bold tracking-wider shrink-0 transition-colors cursor-pointer"
+              >
+                {duelCopied ? "COPIED! ✓" : "COPY"}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[#3b5275] pt-2 border-t border-[#1b2c47]">
+              <span>⏱ LINK EXPIRES IN 12 HOURS</span>
+              <span>INDEPENDENT STREAK SAFE</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

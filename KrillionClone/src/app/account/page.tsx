@@ -63,8 +63,40 @@ interface AccountData {
   }[];
 }
 
+interface DuelRecord {
+  id: string;
+  date: string;
+  isChallenger: boolean;
+  outcome: "victory" | "defeat" | "tie" | "pending" | "active" | "expired";
+  status: string;
+  myDepth: number;
+  opponentDepth: number;
+  myScore: number;
+  opponentScore: number;
+  opponent: {
+    id: string | null;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  createdAt: number;
+  completedAt: number | null;
+  expiresAt: number;
+}
+
+interface DuelSummary {
+  total: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  winRate: number;
+}
+
 export default function AccountPage() {
   const [data, setData] = useState<AccountData | null>(null);
+  const [duelsData, setDuelsData] = useState<{
+    summary: DuelSummary;
+    duels: DuelRecord[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [displayNameInput, setDisplayNameInput] = useState("");
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
@@ -75,13 +107,20 @@ export default function AccountPage() {
 
   const fetchAccount = async () => {
     try {
-      const res = await fetch("/api/account", { cache: "no-store" });
-      if (res.ok) {
-        const parsed = (await res.json()) as AccountData;
+      const [accRes, duelRes] = await Promise.all([
+        fetch("/api/account", { cache: "no-store" }),
+        fetch("/api/account/duels", { cache: "no-store" }),
+      ]);
+      if (accRes.ok) {
+        const parsed = (await accRes.json()) as AccountData;
         setData(parsed);
         if (parsed.user?.displayName) {
           setDisplayNameInput(parsed.user.displayName);
         }
+      }
+      if (duelRes.ok) {
+        const duelJson = await duelRes.json();
+        setDuelsData(duelJson);
       }
     } finally {
       setLoading(false);
@@ -480,6 +519,85 @@ export default function AccountPage() {
                   <p className="text-sm text-[#7d93b8]">
                     No games archived yet. Press ARCHIVE ⟲ on any completed
                     end screen to save up to 100 dives.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {/* Duel Record & History */}
+            {data?.user && (
+              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-[#4de3ff] flex items-center gap-2">
+                    <span>⚔</span>
+                    <span>DUEL RECORD</span>
+                  </h2>
+                  <span className="text-sm text-[#7d93b8]">
+                    {duelsData?.summary.wins ?? 0}W – {duelsData?.summary.losses ?? 0}L
+                    {(duelsData?.summary.ties ?? 0) > 0 && ` – ${duelsData?.summary.ties}T`}
+                    {" "}({duelsData?.summary.winRate ?? 0}% WIN RATE)
+                  </span>
+                </div>
+
+                {/* Summary Grid */}
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
+                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Matches</div>
+                    <div className="text-lg text-[#e8f1ff] font-bold mt-0.5">{duelsData?.summary.total ?? 0}</div>
+                  </div>
+                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
+                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Victories</div>
+                    <div className="text-lg text-[#4de3ff] font-bold mt-0.5">{duelsData?.summary.wins ?? 0}</div>
+                  </div>
+                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
+                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Defeats</div>
+                    <div className="text-lg text-[#ff5d8f] font-bold mt-0.5">{duelsData?.summary.losses ?? 0}</div>
+                  </div>
+                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
+                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Win Rate</div>
+                    <div className="text-lg text-[#ffd700] font-bold mt-0.5">{duelsData?.summary.winRate ?? 0}%</div>
+                  </div>
+                </div>
+
+                {/* Match List */}
+                {duelsData?.duels && duelsData.duels.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {duelsData.duels.map((d) => (
+                      <Link
+                        key={d.id}
+                        href={`/duel/${d.id}`}
+                        className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] hover:border-[#4de3ff] px-3 py-2 text-sm transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`text-[10px] px-2 py-0.5 font-bold uppercase rounded ${
+                              d.outcome === "victory"
+                                ? "bg-[#4de3ff]/20 text-[#4de3ff] border border-[#4de3ff]/40"
+                                : d.outcome === "defeat"
+                                ? "bg-[#ff5d8f]/20 text-[#ff5d8f] border border-[#ff5d8f]/40"
+                                : d.outcome === "tie"
+                                ? "bg-[#ffd700]/20 text-[#ffd700] border border-[#ffd700]/40"
+                                : "bg-[#7d93b8]/20 text-[#7d93b8] border border-[#7d93b8]/40"
+                            }`}
+                          >
+                            {d.outcome}
+                          </span>
+                          <span className="text-[#e8f1ff] truncate">
+                            vs {d.opponent.displayName || "Unknown Diver"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0 text-xs">
+                          <span className="text-[#7d93b8]">
+                            -{d.myDepth.toLocaleString()}m vs -{d.opponentDepth.toLocaleString()}m
+                          </span>
+                          <span className="text-[#4de3ff] font-bold">→</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#7d93b8]">
+                    No duels recorded yet. Challenge a friend from today's completed Daily Dive end screen!
                   </p>
                 )}
               </section>

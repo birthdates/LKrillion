@@ -10,6 +10,12 @@ export interface DescendingAnswerVisual {
   tier: TierId;
 }
 
+export interface GhostSubmarineVisual {
+  depth: number;
+  displayName: string;
+  maskedText?: string;
+}
+
 interface OceanCanvasProps {
   /** Target depth in meters (e.g. 0, 600, 1800) */
   targetDepth: number;
@@ -39,6 +45,8 @@ interface OceanCanvasProps {
   isSurfacing?: boolean;
   /** Fast Rare+ submission speed-burst explosion (video @ 00:42 parity) */
   speedBurst?: { tier: TierId; triggerId: number } | null;
+  /** Opponent's holographic ghost submarine during Duels */
+  ghostSub?: GhostSubmarineVisual | null;
 }
 
 interface BurstParticle {
@@ -201,6 +209,7 @@ export default function OceanCanvas({
   blurred = false,
   isSurfacing = false,
   speedBurst = null,
+  ghostSub = null,
 }: OceanCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetDepthRef = useRef(targetDepth);
@@ -220,10 +229,19 @@ export default function OceanCanvas({
   const roundStartDepthRef = useRef(roundStartDepth);
   const krillMotionRef = useRef(krillMotion);
   const hasKrillionRef = useRef(Boolean(hasKrillion));
+  const ghostSubRef = useRef<GhostSubmarineVisual | null>(ghostSub);
+  const ghostDisplayDepthRef = useRef<number>(ghostSub?.depth ?? 0);
   const burstParticlesRef = useRef<BurstParticle[]>([]);
   const shakeTimerRef = useRef(0);
   const lastTriggeredBurstIdRef = useRef(0);
   const hasPlayedSurfaceSplashRef = useRef(false);
+
+  useEffect(() => {
+    ghostSubRef.current = ghostSub ?? null;
+    if (ghostSub && ghostDisplayDepthRef.current === 0) {
+      ghostDisplayDepthRef.current = ghostSub.depth;
+    }
+  }, [ghostSub]);
 
   useEffect(() => {
     isSurfacingRef.current = isSurfacing;
@@ -802,6 +820,17 @@ export default function OceanCanvas({
       }
 
       const currDepth = displayDepthRef.current;
+
+      if (ghostSubRef.current) {
+        const targetGDepth = ghostSubRef.current.depth;
+        const gDiff = targetGDepth - ghostDisplayDepthRef.current;
+        if (Math.abs(gDiff) > 0.5) {
+          ghostDisplayDepthRef.current += gDiff * Math.min(1, dt * 3.5);
+        } else {
+          ghostDisplayDepthRef.current = targetGDepth;
+        }
+      }
+
       const curr100 = Math.floor(currDepth / 100);
       if (curr100 > last100mRef.current) {
         for (let m = last100mRef.current + 1; m <= curr100; m++) {
@@ -1931,6 +1960,110 @@ export default function OceanCanvas({
         ctx.fill();
 
         ctx.fillText("YOU", rulerX - 28, youY);
+
+        // Holographic Ghost Submarine & Ruler Tracker (Head-to-head Duels)
+        const activeGhost = ghostSubRef.current;
+        if (activeGhost && !isLandingRef.current) {
+          const ghostDepth = ghostDisplayDepthRef.current;
+          const ghostY = youY + (ghostDepth - currDepth) * pxPerMeter;
+
+          if (ghostY >= 10 && ghostY <= height - 10) {
+            ctx.save();
+            const ghostPulse = Math.sin(t * 5) * 0.15 + 0.85;
+
+            // Ruler marker for Ghost
+            ctx.strokeStyle = `rgba(77, 227, 255, ${0.85 * ghostPulse})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(rulerX - 24, ghostY);
+            ctx.lineTo(rulerX, ghostY);
+            ctx.stroke();
+
+            ctx.fillStyle = `rgba(77, 227, 255, ${0.9 * ghostPulse})`;
+            ctx.beginPath();
+            ctx.moveTo(rulerX + 1, ghostY);
+            ctx.lineTo(rulerX + 9, ghostY - 4);
+            ctx.lineTo(rulerX + 9, ghostY + 4);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.font = '13px "VT323", monospace';
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = `rgba(77, 227, 255, ${0.95 * ghostPulse})`;
+            ctx.fillText(activeGhost.displayName.toUpperCase(), rulerX - 28, ghostY);
+
+            // Holographic Submarine on Right-Side (x = width * 0.72)
+            const ghostX = width * 0.72;
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = `rgba(77, 227, 255, ${0.35 * ghostPulse})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(ghostX, ghostY);
+            ctx.lineTo(rulerX - 24, ghostY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Holographic ghost submarine body
+            ctx.save();
+            ctx.translate(ghostX, ghostY);
+            ctx.shadowColor = "#4de3ff";
+            ctx.shadowBlur = 10 * ghostPulse;
+
+            // Hull
+            ctx.fillStyle = `rgba(77, 227, 255, ${0.28 * ghostPulse})`;
+            ctx.strokeStyle = `rgba(77, 227, 255, ${0.85 * ghostPulse})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Conning tower
+            ctx.beginPath();
+            ctx.rect(-6, -16, 12, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            // Periscope
+            ctx.beginPath();
+            ctx.moveTo(0, -16);
+            ctx.lineTo(0, -21);
+            ctx.lineTo(4, -21);
+            ctx.stroke();
+
+            // Propeller
+            ctx.beginPath();
+            ctx.moveTo(-24, -5);
+            ctx.lineTo(-24, 5);
+            ctx.stroke();
+
+            // Scanlines inside hull
+            ctx.strokeStyle = `rgba(77, 227, 255, ${0.45 * ghostPulse})`;
+            ctx.lineWidth = 1;
+            for (let sl = -8; sl <= 8; sl += 4) {
+              ctx.beginPath();
+              ctx.moveTo(-16, sl);
+              ctx.lineTo(16, sl);
+              ctx.stroke();
+            }
+
+            // Name & masked text
+            ctx.font = '12px "VT323", monospace';
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#4de3ff";
+            ctx.fillText(`${activeGhost.displayName.toUpperCase()} (GHOST)`, 0, -26);
+
+            if (activeGhost.maskedText) {
+              ctx.font = '11px "VT323", monospace';
+              ctx.fillStyle = "rgba(77, 227, 255, 0.7)";
+              ctx.fillText(activeGhost.maskedText, 0, 19);
+            }
+
+            ctx.restore();
+            ctx.restore();
+          }
+        }
       }
 
       // Render fast Rare+ speed burst pixel particles
