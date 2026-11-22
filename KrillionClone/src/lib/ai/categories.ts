@@ -1,6 +1,6 @@
-import { and, desc, gte, lt } from "drizzle-orm";
-import { db } from "../db";
-import { prompts } from "../db/schema";
+import { and, gte, lt } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { prompts } from "@/lib/db/schema";
 import { PromptArchetype } from "./tier-validator";
 
 // ============================================================================

@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef, use } from "react";
+import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
 import OceanCanvas, { DescendingAnswerVisual, GhostSubmarineVisual } from "@/components/OceanCanvas";
 import { NotificationBell } from "@/components/NotificationBell";
 import SettingsModal, { LKrillionSettings } from "@/components/SettingsModal";
-import { ASSETS, TIERS, TierId } from "@/lib/game/constants";
+import { TierId } from "@/lib/game/constants";
 import { playSfx, playTierSfx } from "@/lib/media/sfx";
 
 interface DuelData {
@@ -113,7 +113,6 @@ export default function DuelGamePage({
   const [error, setError] = useState<string | null>(null);
   const [duel, setDuel] = useState<DuelData | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUserDisplayName, setCurrentUserDisplayName] = useState<string | null>(null);
 
   // Gameplay state
   const [gameStarted, setGameStarted] = useState(false);
@@ -143,7 +142,6 @@ export default function DuelGamePage({
       }
       setDuel(data.duel);
       setIsLoggedIn(Boolean(data.isLoggedIn));
-      setCurrentUserDisplayName(data.displayName || null);
 
       if (data.duel.status === "completed") {
         setMyScore(data.duel.opponent?.score ?? 0);
@@ -260,12 +258,6 @@ export default function DuelGamePage({
       setSubmitting(false);
     }
   };
-
-  // Holographic Ghost Submarine target depth for current round
-  const challengerCurrentSnapshot =
-    duel && duel.challengerSnapshots.length > currentRound
-      ? duel.challengerSnapshots[currentRound]
-      : null;
 
   // Running cumulative depth of challenger up to current round
   let challengerRunningDepth = 0;
@@ -532,7 +524,7 @@ export default function DuelGamePage({
                 ROUND {currentRound + 1} OF {duel?.prompts.length || 7}
               </span>
               <span className="text-[#4de3ff]">
-                DEPTH: -{myDepth.toLocaleString()}m
+                SCORE: {myScore} pts &nbsp;|&nbsp; DEPTH: -{myDepth.toLocaleString()}m
               </span>
             </div>
 

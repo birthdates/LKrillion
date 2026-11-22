@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { generateDailyDive } from "../src/lib/ai/dive-generator";
-import { GAME_CONFIG } from "../src/lib/game/constants";
+import { generateDailyDive } from "@/lib/ai/dive-generator";
+import { GAME_CONFIG } from "@/lib/game/constants";
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");

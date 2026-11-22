@@ -5,8 +5,8 @@ import {
   generateDailyDive,
   healPromptSlot,
   DiveHealthReport,
-} from "../src/lib/ai/dive-generator";
-import { GAME_CONFIG } from "../src/lib/game/constants";
+} from "@/lib/ai/dive-generator";
+import { GAME_CONFIG } from "@/lib/game/constants";
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");

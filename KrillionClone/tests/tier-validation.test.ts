@@ -1,10 +1,9 @@
 import {
   validatePromptAnswers,
-  countAnswersByTier,
   PromptCandidate,
   TierAnswer,
-} from "../src/lib/ai/tier-validator";
-import { tierFromPercentile } from "../src/lib/ai/dataset-matcher";
+} from "@/lib/ai/tier-validator";
+import { tierFromPercentile } from "@/lib/ai/dataset-matcher";
 
 function runTests() {
   console.log("=== 1. Testing validatePromptAnswers (Expansive Pool Requirements) ===");

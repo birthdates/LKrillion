@@ -1,8 +1,8 @@
 import { desc, eq, gte } from "drizzle-orm";
-import { db } from "../db";
-import { dailyDives, schedulerState } from "../db/schema";
-import { generateDailyBatch } from "../ai/gemini-generator";
-import { cacheDel } from "../cache/cache";
+import { db } from "@/lib/db";
+import { dailyDives, schedulerState } from "@/lib/db/schema";
+import { generateDailyBatch } from "@/lib/ai/gemini-generator";
+import { cacheDel } from "@/lib/cache/cache";
 
 const globalForScheduler = globalThis as unknown as {
   __lkrillionSchedulerStarted?: boolean;

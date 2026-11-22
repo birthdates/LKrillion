@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { db } from "../db";
+import { desc, eq, inArray } from "drizzle-orm";
+import { db } from "@/lib/db";
 import {
   archivedGames,
   dailyDives,
@@ -7,10 +7,10 @@ import {
   diveSessions,
   promptAnswers,
   prompts,
-} from "../db/schema";
-import { GAME_CONFIG, TIERS, TierId } from "../game/constants";
-import { normalizeAnswer } from "../game/normalize";
-import { cacheDel } from "../cache/cache";
+} from "@/lib/db/schema";
+import { TIERS, TierId } from "@/lib/game/constants";
+import { normalizeAnswer } from "@/lib/game/normalize";
+import { cacheDel } from "@/lib/cache/cache";
 import {
   DynamicPromptTheme,
   generateDynamicDailyThemes,

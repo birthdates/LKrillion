@@ -1,4 +1,4 @@
-import { AUDIO_CONFIG, TierId } from "../game/constants";
+import { AUDIO_CONFIG, TierId } from "@/lib/game/constants";
 import type { DailyWeather } from "./weather";
 
 export type SfxEvent =

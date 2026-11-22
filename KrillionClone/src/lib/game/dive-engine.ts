@@ -1,17 +1,16 @@
 import { asc, desc, eq, and, inArray } from "drizzle-orm";
-import { db } from "../db";
+import { db } from "@/lib/db";
 import {
   dailyDives,
   diveResults,
   diveSessions,
   promptAnswers,
   prompts,
-} from "../db/schema";
-import { GAME_CONFIG, TIERS, TierId } from "./constants";
+} from "@/lib/db/schema";
+import { GAME_CONFIG, TierId } from "./constants";
 import { findBestAnswerMatch, normalizeAnswer } from "./normalize";
-import { matchDatasetPrompt } from "../ai/dataset-matcher";
-import { judgeAnswerWithGemini } from "../ai/gemini-judge";
-import { getOrSet } from "../cache/cache";
+import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
+import { getOrSet } from "@/lib/cache/cache";
 
 const DEADLINE_GRACE_MS = 1500;
 

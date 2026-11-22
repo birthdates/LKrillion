@@ -1,8 +1,6 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { count, eq } from "drizzle-orm";
-import { db } from "../db";
+import { db } from "@/lib/db";
 import {
   dailyDives,
   promptAnswers,
@@ -13,9 +11,9 @@ import {
   unlimitedAnswers,
   unlimitedGames,
   unlimitedPrompts,
-} from "../db/schema";
-import { TIERS, TierId } from "../game/constants";
-import { normalizeAnswer } from "../game/normalize";
+} from "@/lib/db/schema";
+import { TIERS, TierId } from "@/lib/game/constants";
+import { normalizeAnswer } from "@/lib/game/normalize";
 import {
   getPromptGenerationRules,
   validatePromptAnswers,

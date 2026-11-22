@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import {
   duelRoundSnapshots,
   duels,
-  prompts,
   users,
 } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";

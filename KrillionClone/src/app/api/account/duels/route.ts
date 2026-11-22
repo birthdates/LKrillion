@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { duels, duelRoundSnapshots, users } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";

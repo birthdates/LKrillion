@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { db } from "../src/lib/db";
-import { promptAnswers, prompts } from "../src/lib/db/schema";
+import { db } from "@/lib/db";
+import { promptAnswers } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { TIERS, TierId } from "../src/lib/game/constants";
+import { TIERS, TierId } from "@/lib/game/constants";
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { dailyDives, diveSessions, unlimitedSessions, users } from "@/lib/db/schema";
+import { diveSessions, unlimitedSessions, users } from "@/lib/db/schema";
 import { getActiveDive } from "@/lib/game/dive-engine";
 import { cacheDel } from "@/lib/cache/cache";
 

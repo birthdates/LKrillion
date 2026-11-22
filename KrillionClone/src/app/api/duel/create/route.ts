@@ -1,13 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   duelRoundSnapshots,
   duels,
   diveResults,
   diveSessions,
-  users,
 } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";

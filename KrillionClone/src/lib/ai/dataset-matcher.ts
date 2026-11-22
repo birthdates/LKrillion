@@ -1,15 +1,15 @@
 import { and, desc, eq, gte, like, lte } from "drizzle-orm";
-import { db } from "../db";
-import { refMovies, refPlaces, refWikidata } from "../db/schema";
-import { TIERS, TierId } from "../game/constants";
+import { db } from "@/lib/db";
+import { refMovies, refPlaces, refWikidata } from "@/lib/db/schema";
+import { TIERS, TierId } from "@/lib/game/constants";
 import {
   damerauLevenshtein,
   getCandidateAcronyms,
   getCandidateSegments,
   normalizeAnswer,
   normalizeRoman,
-} from "../game/normalize";
-import { getOrSet } from "../cache/cache";
+} from "@/lib/game/normalize";
+import { getOrSet } from "@/lib/cache/cache";
 
 export interface DatasetMatchResult {
   tier: Exclude<TierId, "miss">;

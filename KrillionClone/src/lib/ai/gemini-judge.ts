@@ -1,4 +1,4 @@
-import { TierId } from "../game/constants";
+import { TierId } from "@/lib/game/constants";
 
 export interface JudgeResult {
   valid: boolean;

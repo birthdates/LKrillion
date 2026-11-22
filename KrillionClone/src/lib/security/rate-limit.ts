@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { eq, or, isNull, gt } from "drizzle-orm";
-import { db } from "../db";
-import { bannedEntities } from "../db/schema";
-import { isRedisReady, redis } from "../cache/redis";
+import { db } from "@/lib/db";
+import { bannedEntities } from "@/lib/db/schema";
+import { isRedisReady, redis } from "@/lib/cache/redis";
 
 export interface RateLimitConfig {
   /** Maximum allowed requests within windowSec */

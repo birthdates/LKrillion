@@ -1,4 +1,4 @@
-import { formatCanonicalAnswer } from "../game/normalize";
+import { formatCanonicalAnswer } from "@/lib/game/normalize";
 
 const capitalizationCache = new Map<string, string>();
 

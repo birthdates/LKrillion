@@ -516,7 +516,6 @@ export default function OceanCanvas({
     let currentSurfaceY = isLandingRef.current
       ? height * 0.52
       : -160 - targetDepthRef.current * 2.6;
-    let prevSurfaceY = currentSurfaceY;
 
     const drawPixelCloud = (
       cx: number,
@@ -884,9 +883,6 @@ export default function OceanCanvas({
         playSfx("air_break_splash");
       }
 
-      const surfaceVelocity =
-        Math.abs(currentSurfaceY - prevSurfaceY) / Math.max(dt, 0.001);
-      prevSurfaceY = currentSurfaceY;
       const surfaceY = currentSurfaceY;
       const isPlungingUnderwater = surfaceDiff < -15 && currentSurfaceY > -140;
 

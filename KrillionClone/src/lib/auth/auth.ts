@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
-import { db } from "../db";
+import { db } from "@/lib/db";
 import {
   authSessions,
   diveSessions,
   unlimitedSessions,
   userUnlimitedHistory,
   users,
-} from "../db/schema";
+} from "@/lib/db/schema";
 
 export const AUTH_COOKIE_NAME = "lkrillion_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days

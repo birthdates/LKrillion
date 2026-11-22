@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, inArray, gt } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { notifications } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
@@ -7,7 +7,6 @@ import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-const ONE_HOUR_MS = 60 * 60 * 1000;
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -47,10 +46,8 @@ export async function POST(req: Request) {
 
     for (const target of targets) {
       // Notification Lifecycle Rule:
-      // If current time is within 1 hour of expiresAt: reset expiresAt = now + 12h
-      // Otherwise: expiresAt = now + 12h
-      const remainingLifespan = target.expiresAt - now;
-      let newExpiresAt = now + TWELVE_HOURS_MS;
+      // Guarantee active viewing window of 12h after being read.
+      const newExpiresAt = now + TWELVE_HOURS_MS;
 
       // In both conditions from spec, newExpiresAt becomes now + 12h,
       // guaranteeing active viewing window of 12h after being read.

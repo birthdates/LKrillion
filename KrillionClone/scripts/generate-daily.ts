@@ -1,16 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { desc, eq } from "drizzle-orm";
-import { db } from "../src/lib/db";
-import { dailyDives, promptAnswers, prompts } from "../src/lib/db/schema";
-import { GAME_CONFIG, TIERS, TierId } from "../src/lib/game/constants";
-import { normalizeAnswer } from "../src/lib/game/normalize";
-import { cacheDel } from "../src/lib/cache/cache";
+import { db } from "@/lib/db";
+import { dailyDives, promptAnswers, prompts } from "@/lib/db/schema";
+import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
+import { normalizeAnswer } from "@/lib/game/normalize";
+import { cacheDel } from "@/lib/cache/cache";
 import {
   getPromptGenerationRules,
   validatePromptAnswers,
   TierAnswer,
-} from "../src/lib/ai/tier-validator";
+} from "@/lib/ai/tier-validator";
 
 interface GeneratedAnswer {
   canonical: string;

@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { db } from "../src/lib/db";
-import { refMovies, refPlaces } from "../src/lib/db/schema";
-import { normalizeAnswer } from "../src/lib/game/normalize";
+import { db } from "@/lib/db";
+import { refMovies, refPlaces } from "@/lib/db/schema";
+import { normalizeAnswer } from "@/lib/game/normalize";
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");

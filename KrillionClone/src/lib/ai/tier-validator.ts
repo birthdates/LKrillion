@@ -1,5 +1,5 @@
-import { TierId } from "../game/constants";
-import { normalizeAnswer } from "../game/normalize";
+import { TierId } from "@/lib/game/constants";
+import { normalizeAnswer } from "@/lib/game/normalize";
 
 export interface TierAnswer {
   canonical: string;

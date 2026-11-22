@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   duelRoundSnapshots,
@@ -11,7 +11,7 @@ import {
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getDivePrompts, matchPromptAnswer } from "@/lib/game/dive-engine";
 import { formatCanonicalAnswer, shouldConfirmCorrection } from "@/lib/game/normalize";
-import { GAME_CONFIG, TierId } from "@/lib/game/constants";
+import { GAME_CONFIG } from "@/lib/game/constants";
 
 export async function POST(
   req: Request,

@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import { db } from "../src/lib/db";
-import { dailyDives, promptAnswers, prompts } from "../src/lib/db/schema";
-import { TIERS, TierId } from "../src/lib/game/constants";
-import { normalizeAnswer } from "../src/lib/game/normalize";
+import { db } from "@/lib/db";
+import { dailyDives, promptAnswers, prompts } from "@/lib/db/schema";
+import { TIERS, TierId } from "@/lib/game/constants";
+import { normalizeAnswer } from "@/lib/game/normalize";
 
 interface SeedAnswer {
   canonical: string;

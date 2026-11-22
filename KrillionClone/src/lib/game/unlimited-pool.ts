@@ -1,6 +1,6 @@
 import { and, eq, inArray, lt, notInArray } from "drizzle-orm";
-import { db } from "../db";
-import { unlimitedGames, unlimitedSessions } from "../db/schema";
+import { db } from "@/lib/db";
+import { unlimitedGames, unlimitedSessions } from "@/lib/db/schema";
 
 /** 3 months (90 days) lifespan for pooled Unlimited games */
 export const UNLIMITED_POOL_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;

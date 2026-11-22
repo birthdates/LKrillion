@@ -7,7 +7,7 @@ import {
   unlimitedResults,
   unlimitedSessions,
 } from "@/lib/db/schema";
-import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
+import { GAME_CONFIG, TierId } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import {
   findBestAnswerMatch,
@@ -16,7 +16,6 @@ import {
   shouldConfirmCorrection,
 } from "@/lib/game/normalize";
 import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
-import { judgeAnswerWithGemini } from "@/lib/ai/gemini-judge";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
