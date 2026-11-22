@@ -94,6 +94,7 @@ export async function GET(req: Request) {
   let userRecord: {
     displayName: string | null;
     displayNameUpdatedAt: number | null;
+    activeCallsign: string | null;
   } | null = null;
 
   if (authUser) {
@@ -101,6 +102,7 @@ export async function GET(req: Request) {
       .select({
         displayName: users.displayName,
         displayNameUpdatedAt: users.displayNameUpdatedAt,
+        activeCallsign: users.activeCallsign,
       })
       .from(users)
       .where(eq(users.id, authUser.userId))
@@ -142,6 +144,7 @@ export async function GET(req: Request) {
           email: authUser.email,
           name: authUser.name,
           displayName: userRecord?.displayName ?? null,
+          activeCallsign: userRecord?.activeCallsign ?? null,
           displayNameUpdatedAt: lastUpdated,
           displayNameCanChange: !isCooldown,
           displayNameRemainingDays: remainingDays,

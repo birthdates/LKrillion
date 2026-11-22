@@ -43,6 +43,7 @@ interface CachedLeaderboardData {
     rank: number;
     playerId: string;
     displayName: string;
+    activeCallsign?: string | null;
     score: number;
     depth: number;
   }[];
@@ -50,6 +51,7 @@ interface CachedLeaderboardData {
     rank: number;
     playerId: string;
     displayName: string;
+    activeCallsign?: string | null;
     avgScore: number;
     avgDepth: number;
     played: number;
@@ -59,6 +61,7 @@ interface CachedLeaderboardData {
     rank: number;
     playerId: string;
     displayName: string;
+    activeCallsign?: string | null;
     longestStreak: number;
     currentStreak: number;
     played: number;
@@ -67,6 +70,7 @@ interface CachedLeaderboardData {
     rank: number;
     playerId: string;
     displayName: string;
+    activeCallsign?: string | null;
     longestStreak: number;
     currentStreak: number;
     perfectGames: number;
@@ -85,12 +89,21 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
 
   // All users who have set a display name
   const namedUsers = await db
-    .select({ id: users.id, displayName: users.displayName })
+    .select({
+      id: users.id,
+      displayName: users.displayName,
+      activeCallsign: users.activeCallsign,
+    })
     .from(users)
     .where(isNotNull(users.displayName));
-  const userNameMap = new Map<string, string>();
+  const userNameMap = new Map<string, { displayName: string; activeCallsign: string | null }>();
   for (const u of namedUsers) {
-    if (u.displayName) userNameMap.set(u.id, u.displayName);
+    if (u.displayName) {
+      userNameMap.set(u.id, {
+        displayName: u.displayName,
+        activeCallsign: u.activeCallsign,
+      });
+    }
   }
 
   // 1. TODAY'S LEADERBOARD (active daily dive, completed runs)
@@ -114,13 +127,17 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
   const today = todayRows
     .filter((r) => userNameMap.has(r.playerId))
     .slice(0, 50)
-    .map((r, idx) => ({
-      rank: idx + 1,
-      playerId: r.playerId,
-      displayName: userNameMap.get(r.playerId)!,
-      score: r.totalScore,
-      depth: r.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
-    }));
+    .map((r, idx) => {
+      const u = userNameMap.get(r.playerId)!;
+      return {
+        rank: idx + 1,
+        playerId: r.playerId,
+        displayName: u.displayName,
+        activeCallsign: u.activeCallsign,
+        score: r.totalScore,
+        depth: r.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+      };
+    });
 
   // Load all completed daily sessions for named users
   const allCompleted = await db
@@ -149,6 +166,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
 
   interface UserAgg {
     displayName: string;
+    activeCallsign: string | null;
     scores: number[];
     activeDates: Set<string>;
     perfectDates: Set<string>;
@@ -157,13 +175,14 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
   const perUser = new Map<string, UserAgg>();
 
   for (const s of allCompleted) {
-    const displayName = userNameMap.get(s.playerId);
-    if (!displayName) continue;
+    const u = userNameMap.get(s.playerId);
+    if (!u) continue;
 
     let agg = perUser.get(s.playerId);
     if (!agg) {
       agg = {
-        displayName,
+        displayName: u.displayName,
+        activeCallsign: u.activeCallsign,
         scores: [],
         activeDates: new Set(),
         perfectDates: new Set(),
@@ -196,6 +215,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       return {
         playerId,
         displayName: agg.displayName,
+        activeCallsign: agg.activeCallsign,
         avgScore,
         avgDepth: avgScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
         played: agg.scores.length,
@@ -208,6 +228,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       rank: idx + 1,
       playerId: entry.playerId,
       displayName: entry.displayName,
+      activeCallsign: entry.activeCallsign,
       avgScore: entry.avgScore,
       avgDepth: entry.avgDepth,
       played: entry.played,
@@ -224,6 +245,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       return {
         playerId,
         displayName: agg.displayName,
+        activeCallsign: agg.activeCallsign,
         longestStreak: longest,
         currentStreak: current,
         played: agg.activeDates.size,
@@ -236,6 +258,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       rank: idx + 1,
       playerId: entry.playerId,
       displayName: entry.displayName,
+      activeCallsign: entry.activeCallsign,
       longestStreak: entry.longestStreak,
       currentStreak: entry.currentStreak,
       played: entry.played,
@@ -251,6 +274,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       return {
         playerId,
         displayName: agg.displayName,
+        activeCallsign: agg.activeCallsign,
         longestStreak: longest,
         currentStreak: current,
         perfectGames: agg.perfectDates.size,
@@ -263,6 +287,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       rank: idx + 1,
       playerId: entry.playerId,
       displayName: entry.displayName,
+      activeCallsign: entry.activeCallsign,
       longestStreak: entry.longestStreak,
       currentStreak: entry.currentStreak,
       perfectGames: entry.perfectGames,

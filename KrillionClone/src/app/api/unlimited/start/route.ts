@@ -45,7 +45,10 @@ export async function POST(req: Request) {
   }
 
   const userRows = await db
-    .select({ displayName: users.displayName })
+    .select({
+      displayName: users.displayName,
+      activeCallsign: users.activeCallsign,
+    })
     .from(users)
     .where(eq(users.id, playerId))
     .limit(1);
@@ -97,6 +100,7 @@ export async function POST(req: Request) {
 
         return NextResponse.json({
           displayName: userRecord?.displayName ?? null,
+          activeCallsign: userRecord?.activeCallsign ?? null,
           runId: active.runId,
           gameId: active.gameId,
           prompts: gamePrompts,
@@ -265,6 +269,7 @@ export async function POST(req: Request) {
 
   return NextResponse.json({
     displayName: userRecord?.displayName ?? null,
+    activeCallsign: userRecord?.activeCallsign ?? null,
     runId,
     gameId: chosenGame.id,
     prompts: gamePrompts,

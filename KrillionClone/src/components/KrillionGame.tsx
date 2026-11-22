@@ -63,6 +63,7 @@ export default function KrillionGame({
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [activeCallsign, setActiveCallsign] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [dayNumber, setDayNumber] = useState(0);
@@ -140,6 +141,7 @@ export default function KrillionGame({
       const data = (await res.json()) as {
         isLoggedIn?: boolean;
         displayName?: string | null;
+        activeCallsign?: string | null;
         playerId?: string | null;
         date: string;
         dayNumber: number;
@@ -149,6 +151,7 @@ export default function KrillionGame({
       };
       setIsLoggedIn(Boolean(data.isLoggedIn));
       setDisplayName(data.displayName ?? null);
+      setActiveCallsign(data.activeCallsign ?? null);
       setPlayerId(data.playerId ?? null);
       setDate(data.date);
       setDayNumber(data.dayNumber);
@@ -805,6 +808,12 @@ export default function KrillionGame({
                 >
                   UNLIMITED ∞
                 </Link>
+                <Link
+                  href="/crew"
+                  className="px-3.5 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.18em] text-[#93a7c8] hover:text-[#e8f1ff]"
+                >
+                  FLOTILLA ⚓
+                </Link>
               </div>
             </div>
           </div>
@@ -1138,6 +1147,7 @@ export default function KrillionGame({
               mode="daily"
               titleLabel={`DAILY DIVE #${dayNumber}`}
               displayName={displayName}
+              activeCallsign={activeCallsign}
               diveDate={date}
               resetsAt={resetsAt}
               totalScore={totalScore}

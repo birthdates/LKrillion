@@ -43,6 +43,7 @@ interface ResultsLogProps {
   mode?: "daily" | "unlimited";
   titleLabel: string; // e.g. "DIVE #128" or "UNLIMITED ∞"
   displayName?: string | null;
+  activeCallsign?: string | null;
   diveDate?: string | null;
   resetsAt?: string | null;
   totalScore: number;
@@ -139,6 +140,7 @@ export default function ResultsLog({
   mode = "daily",
   titleLabel,
   displayName = null,
+  activeCallsign = null,
   diveDate = null,
   resetsAt = null,
   totalScore,
@@ -373,8 +375,9 @@ export default function ResultsLog({
     const url = buildShareUrl();
     const depthText =
       totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m";
+    const namePrefix = activeCallsign ? `[${activeCallsign}] ` : "";
     const headline = displayName
-      ? `${displayName} scored ${totalScore} points (${depthText}) on LKrillion ${titleLabel}!`
+      ? `${namePrefix}${displayName} scored ${totalScore} points (${depthText}) on LKrillion ${titleLabel}!`
       : `I scored ${totalScore}/700 (${depthText}) on LKrillion ${titleLabel}!`;
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
@@ -439,6 +442,11 @@ export default function ResultsLog({
           )}
         </div>
         <span className="text-sm tracking-[0.22em] text-[#9eb4d4] text-right">
+          {activeCallsign ? (
+            <span className="font-mono text-xs text-[#4de3ff] tracking-wider mr-1">
+              [{activeCallsign}]
+            </span>
+          ) : null}
           {displayName ? `${displayName} · ` : ""}
           <span className="text-[#4de3ff]">
             {mode === "daily"

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
+import CrewTab from "@/components/CrewTab";
 
-type TabId = "today" | "average" | "streak" | "perfectStreak" | "duels";
+type TabId = "today" | "average" | "streak" | "perfectStreak" | "duels" | "crew";
 
 interface TodayEntry {
   rank: number;
   displayName: string;
+  activeCallsign?: string | null;
   score: number;
   depth: number;
   isCurrentUser: boolean;
@@ -30,6 +32,7 @@ interface DuelLeaderboardEntry {
 interface AverageEntry {
   rank: number;
   displayName: string;
+  activeCallsign?: string | null;
   avgScore: number;
   avgDepth: number;
   played: number;
@@ -40,6 +43,7 @@ interface AverageEntry {
 interface StreakEntry {
   rank: number;
   displayName: string;
+  activeCallsign?: string | null;
   longestStreak: number;
   currentStreak: number;
   played?: number;
@@ -89,6 +93,16 @@ export default function LeaderboardsPage() {
   const [duelTimeframe, setDuelTimeframe] = useState<"7d" | "30d" | "1y">("30d");
   const [duelLeaderboard, setDuelLeaderboard] = useState<DuelLeaderboardEntry[]>([]);
   const [loadingDuels, setLoadingDuels] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search);
+      const t = p.get("tab") as TabId | null;
+      if (t && ["today", "average", "streak", "perfectStreak", "duels", "crew"].includes(t)) {
+        setTab(t);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/leaderboards", { cache: "no-store" })
@@ -175,15 +189,16 @@ export default function LeaderboardsPage() {
           </Link>
         )}
 
-        {/* 5 Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {/* 6 Tabs */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {(
             [
               { id: "today", label: "TODAY'S DIVE" },
               { id: "average", label: "BEST AVERAGE" },
               { id: "streak", label: "STREAK" },
               { id: "perfectStreak", label: "PERFECT" },
-              { id: "duels", label: "DUEL WINS ⚔" },
+              { id: "duels", label: "DUELS ⚔" },
+              { id: "crew", label: "CREW ⚓" },
             ] as const
           ).map((t) => {
             const active = tab === t.id;
@@ -227,22 +242,26 @@ export default function LeaderboardsPage() {
           </div>
         )}
 
-        {/* Rule note per tab */}
-        <div className="text-xs tracking-[0.18em] text-[#7d93b8] px-1">
-          {tab === "today" &&
-            `RANKED BY SCORE ON DIVE #${data?.dayNumber ?? "—"} (${data?.diveDate ?? "—"})`}
-          {tab === "average" &&
-            "HIGHEST AVERAGE DAILY SCORE ACROSS COMPLETED DAILY DIVES"}
-          {tab === "streak" &&
-            "CONSECUTIVE DAILY DIVES COMPLETED WITH TOTAL SCORE > 0"}
-          {tab === "perfectStreak" &&
-            "CONSECUTIVE DAILY DIVES WHERE ALL 7 ROUNDS LANDED (EACH ROUND > 0 PTS)"}
-          {tab === "duels" &&
-            `TOP SUBMARINERS BY HEAD-TO-HEAD DUEL VICTORIES IN THE LAST ${duelTimeframe.toUpperCase()}`}
-        </div>
+        {tab === "crew" ? (
+          <CrewTab />
+        ) : (
+          <>
+            {/* Rule note per tab */}
+            <div className="text-xs tracking-[0.18em] text-[#7d93b8] px-1">
+              {tab === "today" &&
+                `RANKED BY SCORE ON DIVE #${data?.dayNumber ?? "—"} (${data?.diveDate ?? "—"})`}
+              {tab === "average" &&
+                "HIGHEST AVERAGE DAILY SCORE ACROSS COMPLETED DAILY DIVES"}
+              {tab === "streak" &&
+                "CONSECUTIVE DAILY DIVES COMPLETED WITH TOTAL SCORE > 0"}
+              {tab === "perfectStreak" &&
+                "CONSECUTIVE DAILY DIVES WHERE ALL 7 ROUNDS LANDED (EACH ROUND > 0 PTS)"}
+              {tab === "duels" &&
+                `TOP SUBMARINERS BY HEAD-TO-HEAD DUEL VICTORIES IN THE LAST ${duelTimeframe.toUpperCase()}`}
+            </div>
 
-        {/* Leaderboard Table */}
-        <section className="bg-[#081120]/92 border border-[#1b2c47] p-4 sm:p-5 flex flex-col gap-2.5">
+            {/* Leaderboard Table */}
+            <section className="bg-[#081120]/92 border border-[#1b2c47] p-4 sm:p-5 flex flex-col gap-2.5">
           {loading ? (
             <div className="py-14 text-center text-2xl text-[#7d93b8]">
               loading rankings...
@@ -266,9 +285,16 @@ export default function LeaderboardsPage() {
                       >
                         {rankSuffix(r.rank)}
                       </span>
-                      <span className="text-xl text-[#e8f1ff] truncate">
-                        {r.displayName}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                        {r.activeCallsign && (
+                          <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                            [{r.activeCallsign}]
+                          </span>
+                        )}
+                        <span className="text-xl text-[#e8f1ff] truncate">
+                          {r.displayName}
+                        </span>
+                      </div>
                       {r.isCurrentUser && (
                         <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
                           YOU
@@ -308,9 +334,16 @@ export default function LeaderboardsPage() {
                       >
                         {rankSuffix(r.rank)}
                       </span>
-                      <span className="text-xl text-[#e8f1ff] truncate">
-                        {r.displayName}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                        {r.activeCallsign && (
+                          <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                            [{r.activeCallsign}]
+                          </span>
+                        )}
+                        <span className="text-xl text-[#e8f1ff] truncate">
+                          {r.displayName}
+                        </span>
+                      </div>
                       {r.isCurrentUser && (
                         <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
                           YOU
@@ -409,9 +442,16 @@ export default function LeaderboardsPage() {
                       >
                         {rankSuffix(r.rank)}
                       </span>
-                      <span className="text-xl text-[#e8f1ff] truncate">
-                        {r.displayName}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                        {r.activeCallsign && (
+                          <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                            [{r.activeCallsign}]
+                          </span>
+                        )}
+                        <span className="text-xl text-[#e8f1ff] truncate">
+                          {r.displayName}
+                        </span>
+                      </div>
                       {r.isCurrentUser && (
                         <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
                           YOU
@@ -433,6 +473,8 @@ export default function LeaderboardsPage() {
             })()
           )}
         </section>
+          </>
+        )}
           </>
         )}
       </div>

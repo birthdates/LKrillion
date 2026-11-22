@@ -42,19 +42,25 @@ export async function GET(req: Request) {
   void prewarmPromptAnswers(divePrompts.map((p) => p.id));
   const synced = await syncSessionState(playerId, dive.date);
   let userDisplayName: string | null = null;
+  let userActiveCallsign: string | null = null;
 
   if (authUser) {
     const userRows = await db
-      .select({ displayName: users.displayName })
+      .select({
+        displayName: users.displayName,
+        activeCallsign: users.activeCallsign,
+      })
       .from(users)
       .where(eq(users.id, authUser.userId))
       .limit(1);
     userDisplayName = userRows[0]?.displayName ?? null;
+    userActiveCallsign = userRows[0]?.activeCallsign ?? null;
   }
 
   const res = NextResponse.json({
     isLoggedIn: Boolean(authUser),
     displayName: userDisplayName,
+    activeCallsign: userActiveCallsign,
     playerId,
     date: dive.date,
     dayNumber: dive.dayNumber,

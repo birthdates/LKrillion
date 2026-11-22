@@ -20,6 +20,7 @@ export const users = pgTable("users", {
   displayNameNormalized: text("display_name_normalized").unique(),
   displayNameUpdatedAt: bigint("display_name_updated_at", { mode: "number" }),
   avatarUrl: text("avatar_url"),
+  activeCallsign: text("active_callsign"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
 
@@ -396,5 +397,123 @@ export const notifications = pgTable(
   (t) => [
     index("notifications_user_exp_idx").on(t.userId, t.expiresAt),
     index("notifications_user_read_idx").on(t.userId, t.readAt),
+  ]
+);
+
+// ============================================================================
+// 10. DIVER CALLSIGNS
+// ============================================================================
+export const userCallsigns = pgTable(
+  "user_callsigns",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    callsignKey: text("callsign_key").notNull(),
+    unlockedAt: bigint("unlocked_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("user_callsigns_user_key_idx").on(t.userId, t.callsignKey),
+    index("user_callsigns_user_idx").on(t.userId),
+  ]
+);
+
+// ============================================================================
+// 11. UNLIMITED BOUNTY BOARD
+// ============================================================================
+export const dailyBounties = pgTable(
+  "daily_bounties",
+  {
+    id: text("id").primaryKey(), // e.g. "bounty_2026-11-22_0"
+    date: text("date").notNull(), // YYYY-MM-DD in America/New_York
+    bountyIndex: integer("bounty_index").notNull(), // 0, 1, 2
+    templateKey: text("template_key").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    targetValue: integer("target_value").notNull(),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  },
+  (t) => [uniqueIndex("daily_bounties_date_index_idx").on(t.date, t.bountyIndex)]
+);
+
+export const userBountyProgress = pgTable(
+  "user_bounty_progress",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    bountyId: text("bounty_id")
+      .notNull()
+      .references(() => dailyBounties.id, { onDelete: "cascade" }),
+    date: text("date").notNull(), // YYYY-MM-DD in America/New_York
+    currentValue: integer("current_value").notNull().default(0),
+    isCompleted: integer("is_completed").notNull().default(0), // 0 or 1
+    completedAt: bigint("completed_at", { mode: "number" }),
+    isRerolled: integer("is_rerolled").notNull().default(0),
+    overrideTemplateKey: text("override_template_key"),
+  },
+  (t) => [
+    uniqueIndex("user_bounty_user_bounty_idx").on(t.userId, t.bountyId),
+    index("user_bounty_user_date_idx").on(t.userId, t.date),
+  ]
+);
+
+// ============================================================================
+// 12. PRIVATE CREWS (FLOTILLAS)
+// ============================================================================
+export const crews = pgTable(
+  "crews",
+  {
+    id: text("id").primaryKey(), // e.g. "crew_9f82ab"
+    name: text("name").notNull(), // 3-20 chars
+    nameNormalized: text("name_normalized").notNull().unique(),
+    inviteCode: text("invite_code").notNull().unique(), // 6 uppercase alphanumeric chars (e.g. "ABYSS7")
+    captainId: text("captain_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("crews_invite_code_idx").on(t.inviteCode),
+    index("crews_captain_idx").on(t.captainId),
+  ]
+);
+
+export const crewMembers = pgTable(
+  "crew_members",
+  {
+    id: serial("id").primaryKey(),
+    crewId: text("crew_id")
+      .notNull()
+      .references(() => crews.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("diver"), // "captain" | "diver"
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("crew_members_user_idx").on(t.userId), // Strictly 1 active crew per diver
+    index("crew_members_crew_idx").on(t.crewId),
+  ]
+);
+
+export const crewWeeklyDepth = pgTable(
+  "crew_weekly_depth",
+  {
+    id: serial("id").primaryKey(),
+    crewId: text("crew_id")
+      .notNull()
+      .references(() => crews.id, { onDelete: "cascade" }),
+    weekKey: text("week_key").notNull(), // e.g. "2026-W47" based on America/New_York
+    depthMeters: integer("depth_meters").notNull().default(0),
+    notifiedTier: integer("notified_tier").notNull().default(0), // Highest tier (1..4) already notified
+    updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("crew_weekly_depth_crew_week_idx").on(t.crewId, t.weekKey),
+    index("crew_weekly_depth_week_idx").on(t.weekKey),
   ]
 );

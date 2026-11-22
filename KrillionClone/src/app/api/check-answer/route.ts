@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { diveResults, diveSessions } from "@/lib/db/schema";
 import { GAME_CONFIG } from "@/lib/game/constants";
 import { getPlayerId } from "@/lib/auth/player";
+import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { recordDailyDiveToCrew } from "@/lib/game/crews";
 import {
   getDivePrompts,
   matchPromptAnswer,
@@ -176,6 +178,16 @@ export async function POST(req: Request) {
 
   if (isComplete) {
     await cacheDel("leaderboards:daily:v1");
+    // Asynchronously record dive depth to crew weekly meter
+    try {
+      const authUser = await getAuthenticatedUser();
+      if (authUser) {
+        const finalDepthMeters = newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
+        void recordDailyDiveToCrew(authUser.userId, finalDepthMeters);
+      }
+    } catch (crewErr) {
+      console.error("Failed to record daily dive to crew:", crewErr);
+    }
   }
 
   return NextResponse.json({

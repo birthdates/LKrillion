@@ -7,6 +7,8 @@ import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
 import OceanCanvas, { DescendingAnswerVisual } from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
+import BountyBoard from "@/components/BountyBoard";
+import { UserBountyItem } from "@/lib/game/bounties";
 
 interface PromptItem {
   id: string;
@@ -68,6 +70,7 @@ export default function UnlimitedPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [activeCallsign, setActiveCallsign] = useState<string | null>(null);
   const [extraVisualDepth, setExtraVisualDepth] = useState(0);
   const [isSurfacing, setIsSurfacing] = useState(false);
   const [isSurfaced, setIsSurfaced] = useState(false);
@@ -79,6 +82,51 @@ export default function UnlimitedPage() {
   const [isIntermissionDescending, setIsIntermissionDescending] =
     useState(false);
   const [isInitialDescending, setIsInitialDescending] = useState(false);
+
+  // Daily Bounties state
+  const [bounties, setBounties] = useState<UserBountyItem[]>([]);
+  const [hasRerolledToday, setHasRerolledToday] = useState(false);
+  const [lifetimeBounties, setLifetimeBounties] = useState(0);
+  const [loadingReroll, setLoadingReroll] = useState<number | null>(null);
+  const [bountyToast, setBountyToast] = useState<{ title: string } | null>(null);
+  const [callsignToast, setCallsignToast] = useState<string | null>(null);
+
+  const fetchBounties = useCallback(async () => {
+    try {
+      const res = await fetch("/api/bounties", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setBounties(json.bounties || []);
+        setHasRerolledToday(Boolean(json.hasRerolledToday));
+        setLifetimeBounties(json.lifetimeBounties || 0);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleReroll = async (bountyIndex: number) => {
+    setLoadingReroll(bountyIndex);
+    try {
+      const res = await fetch("/api/bounties/reroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bountyIndex }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setBounties(json.bounties || []);
+        setHasRerolledToday(Boolean(json.hasRerolledToday));
+        setLifetimeBounties(json.lifetimeBounties || 0);
+      }
+    } finally {
+      setLoadingReroll(null);
+    }
+  };
+
+  useEffect(() => {
+    void fetchBounties();
+  }, [fetchBounties]);
 
   const autoSubmittedRoundRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -126,9 +174,10 @@ export default function UnlimitedPage() {
     fetch("/api/account")
       .then((r) => (r.ok ? r.json() : null))
       .then(
-        (d: { user?: { displayName?: string | null } | null } | null) => {
+        (d: { user?: { displayName?: string | null; activeCallsign?: string | null } | null } | null) => {
           setIsLoggedIn(Boolean(d?.user));
           setDisplayName(d?.user?.displayName ?? null);
+          setActiveCallsign(d?.user?.activeCallsign ?? null);
         }
       )
       .catch(() => {
@@ -271,6 +320,8 @@ export default function UnlimitedPage() {
           currentRound: number;
           roundExpiresAt: number | null;
           completed: boolean;
+          bountyCompleted?: { title: string; targetValue: number } | null;
+          newlyUnlockedCallsigns?: string[];
         };
 
         if (data.rejected) {
@@ -323,6 +374,18 @@ export default function UnlimitedPage() {
               }
             : null
         );
+
+        if (data.bountyCompleted) {
+          playSfx("bounty_complete");
+          setBountyToast({ title: data.bountyCompleted.title });
+          setTimeout(() => setBountyToast(null), 4000);
+          void fetchBounties();
+        }
+
+        if (data.newlyUnlockedCallsigns && data.newlyUnlockedCallsigns.length > 0) {
+          setCallsignToast(data.newlyUnlockedCallsigns[0]);
+          setTimeout(() => setCallsignToast(null), 5000);
+        }
 
         if (data.tier === "miss") {
           playTierSfx("miss");
@@ -504,6 +567,17 @@ export default function UnlimitedPage() {
 
   return (
     <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
+      {/* Bounty Completion Toast */}
+      {bountyToast && (
+        <div className="fixed top-16 z-50 animate-bounce bg-[#081120]/95 border-2 border-[#4de3ff] px-6 py-3 text-lg text-[#4de3ff] font-bold shadow-[0_0_30px_rgba(77,227,255,0.6)]">
+          🎯 BOUNTY COMPLETED: {bountyToast.title}!
+        </div>
+      )}
+      {callsignToast && (
+        <div className="fixed top-28 z-50 animate-pulse bg-[#081120]/95 border-2 border-[#ffd166] px-6 py-3 text-lg text-[#ffd166] font-bold shadow-[0_0_30px_rgba(255,209,102,0.6)]">
+          🌟 CALLSIGN UNLOCKED: [{callsignToast}]! Equip in /account
+        </div>
+      )}
       <OceanCanvas
         targetDepth={isSurfaced || isSurfacing ? 0 : visualDepth}
         isLanding={(!session && !isInitialDescending) || isSurfaced}
@@ -593,6 +667,18 @@ export default function UnlimitedPage() {
                 {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
               </button>
             )}
+
+            {/* Unlimited Bounty Board */}
+            <div className="w-full flex justify-center mt-6">
+              <BountyBoard
+                bounties={bounties}
+                hasRerolledToday={hasRerolledToday}
+                lifetimeBounties={lifetimeBounties}
+                isLoggedIn={isLoggedIn}
+                onReroll={handleReroll}
+                loadingReroll={loadingReroll}
+              />
+            </div>
           </div>
         )}
 
@@ -886,6 +972,7 @@ export default function UnlimitedPage() {
               mode="unlimited"
               titleLabel="UNLIMITED ∞"
               displayName={displayName}
+              activeCallsign={activeCallsign}
               totalScore={totalScore}
               results={session.results}
               prompts={prompts}
@@ -901,6 +988,9 @@ export default function UnlimitedPage() {
               <Link href="/leaderboards" className="hover:text-[#4de3ff]">
                 LEADERBOARDS
               </Link>
+              <Link href="/crew" className="hover:text-[#4de3ff]">
+                FLOTILLA ⚓
+              </Link>
               <Link href="/account" className="hover:text-[#4de3ff]">
                 MY LKRILLION
               </Link>
@@ -914,6 +1004,9 @@ export default function UnlimitedPage() {
           <span>one in a lkrillion · unlimited pool</span>
           <Link href="/leaderboards" className="hover:text-[#4de3ff]">
             LEADERBOARDS
+          </Link>
+          <Link href="/crew" className="hover:text-[#4de3ff]">
+            FLOTILLA ⚓
           </Link>
           <Link href="/account" className="hover:text-[#4de3ff]">
             MY LKRILLION

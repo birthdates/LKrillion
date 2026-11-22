@@ -31,7 +31,8 @@ export type SfxEvent =
   | "fast_burst"
   | "air_break_splash"
   | "countdown_ping"
-  | "urgent_tick";
+  | "urgent_tick"
+  | "bounty_complete";
 
 interface ToneOptions {
   type?: OscillatorType;
@@ -599,6 +600,15 @@ class DescentAudio {
         break;
       case "spare":
         this.arp([523.25, 783.99], { type: "sine", step: 0.09, dur: 0.22, peak: 0.1 });
+        break;
+      case "bounty_complete":
+        this.arp([659.25, 880, 1174.66, 1760], {
+          type: "triangle",
+          step: 0.07,
+          dur: 0.35,
+          peak: 0.18,
+          lp: 3600,
+        });
         break;
       case "category":
         this.noise({ dur: 0.35, lp: 900, sweepTo: 4200, hp: 400, peak: 0.07 });

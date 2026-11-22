@@ -6,9 +6,16 @@ import {
   unlimitedPrompts,
   unlimitedResults,
   unlimitedSessions,
+  userBountyProgress,
 } from "@/lib/db/schema";
 import { GAME_CONFIG, TierId } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
+import {
+  BOUNTY_TEMPLATES,
+  checkAndUnlockBountyCallsigns,
+  getEasternDateKey,
+  getUserBountiesState,
+} from "@/lib/game/bounties";
 import {
   findBestAnswerMatch,
   formatCanonicalAnswer,
@@ -286,6 +293,88 @@ export async function POST(req: Request) {
     })
     .where(eq(unlimitedSessions.runId, session.runId));
 
+  // --- BOUNTY EVALUATION HOOK ---
+  let bountyCompleted: { title: string; targetValue: number } | null = null;
+  let newlyUnlockedCallsigns: string[] = [];
+
+  try {
+    const easternDate = getEasternDateKey();
+    const bountyState = await getUserBountiesState(playerId, easternDate);
+    const uncompleted = bountyState.bounties.filter((b) => !b.isCompleted);
+
+    for (const b of uncompleted) {
+      const tmpl = BOUNTY_TEMPLATES[b.templateKey];
+      if (!tmpl) continue;
+
+      let newlyFinished = false;
+      let newCurrentValue = b.currentValue;
+
+      if (tmpl.kind === "round" && tmpl.checkRound) {
+        if (tmpl.checkRound(rawAnswer, evalResult.tier)) {
+          newCurrentValue = b.currentValue + 1;
+          if (newCurrentValue >= tmpl.targetValue) {
+            newlyFinished = true;
+          }
+        }
+      } else if (tmpl.kind === "dive" && tmpl.checkDive && isComplete) {
+        // STRICT ROUND 7 COMPLETION GUARD FOR DIVE-LEVEL BOUNTIES
+        const allResults = await db
+          .select({
+            submittedAnswer: unlimitedResults.submittedAnswer,
+            tier: unlimitedResults.tier,
+            score: unlimitedResults.score,
+          })
+          .from(unlimitedResults)
+          .where(eq(unlimitedResults.runId, session.runId));
+
+        const totalDepth = newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
+        if (
+          tmpl.checkDive(
+            allResults as { submittedAnswer: string; tier: TierId; score: number }[],
+            newTotalScore,
+            totalDepth
+          )
+        ) {
+          newCurrentValue = tmpl.targetValue;
+          newlyFinished = true;
+        }
+      }
+
+      if (newlyFinished || newCurrentValue !== b.currentValue) {
+        await db
+          .insert(userBountyProgress)
+          .values({
+            userId: playerId,
+            bountyId: b.id,
+            date: easternDate,
+            currentValue: newCurrentValue,
+            isCompleted: newlyFinished ? 1 : 0,
+            completedAt: newlyFinished ? now : null,
+            isRerolled: b.isRerolled ? 1 : 0,
+            overrideTemplateKey: b.isRerolled ? b.templateKey : null,
+          })
+          .onConflictDoUpdate({
+            target: [userBountyProgress.userId, userBountyProgress.bountyId],
+            set: {
+              currentValue: newCurrentValue,
+              isCompleted: newlyFinished ? 1 : 0,
+              completedAt: newlyFinished ? now : null,
+            },
+          });
+
+        if (newlyFinished && !bountyCompleted) {
+          bountyCompleted = { title: tmpl.title, targetValue: tmpl.targetValue };
+        }
+      }
+    }
+
+    if (bountyCompleted) {
+      newlyUnlockedCallsigns = await checkAndUnlockBountyCallsigns(playerId);
+    }
+  } catch (err) {
+    console.error("Failed to evaluate unlimited bounty:", err);
+  }
+
   return NextResponse.json({
     needsConfirmation: false,
     roundIndex: session.currentRound,
@@ -298,5 +387,7 @@ export async function POST(req: Request) {
     currentRound: isComplete ? gamePrompts.length : nextRound,
     roundExpiresAt: nextRoundExpiresAt,
     completed: isComplete,
+    bountyCompleted,
+    newlyUnlockedCallsigns,
   });
 }

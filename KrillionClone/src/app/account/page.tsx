@@ -91,12 +91,27 @@ interface DuelSummary {
   winRate: number;
 }
 
+interface CallsignItem {
+  key: string;
+  name: string;
+  category: "bounty" | "crew";
+  threshold: number;
+  description: string;
+  color: string;
+  unlocked: boolean;
+}
+
 export default function AccountPage() {
   const [data, setData] = useState<AccountData | null>(null);
   const [duelsData, setDuelsData] = useState<{
     summary: DuelSummary;
     duels: DuelRecord[];
   } | null>(null);
+  const [callsignsData, setCallsignsData] = useState<{
+    activeCallsign: string | null;
+    callsigns: CallsignItem[];
+  } | null>(null);
+  const [equippingCallsign, setEquippingCallsign] = useState(false);
   const [loading, setLoading] = useState(true);
   const [displayNameInput, setDisplayNameInput] = useState("");
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
@@ -107,9 +122,10 @@ export default function AccountPage() {
 
   const fetchAccount = async () => {
     try {
-      const [accRes, duelRes] = await Promise.all([
+      const [accRes, duelRes, callsignRes] = await Promise.all([
         fetch("/api/account", { cache: "no-store" }),
         fetch("/api/account/duels", { cache: "no-store" }),
+        fetch("/api/account/callsign", { cache: "no-store" }),
       ]);
       if (accRes.ok) {
         const parsed = (await accRes.json()) as AccountData;
@@ -122,8 +138,28 @@ export default function AccountPage() {
         const duelJson = await duelRes.json();
         setDuelsData(duelJson);
       }
+      if (callsignRes.ok) {
+        const csJson = await callsignRes.json();
+        setCallsignsData(csJson);
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleEquipCallsign = async (key: string | null) => {
+    setEquippingCallsign(true);
+    try {
+      const res = await fetch("/api/account/callsign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callsignKey: key }),
+      });
+      if (res.ok) {
+        await fetchAccount();
+      }
+    } finally {
+      setEquippingCallsign(false);
     }
   };
 
@@ -329,6 +365,86 @@ export default function AccountPage() {
                       </p>
                     )}
                   </form>
+
+                  {/* Diver Callsign Selector */}
+                  <div className="border-t border-[#1b2c47] pt-4 flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm tracking-[0.18em] text-[#4de3ff]">
+                        DIVER CALLSIGN &amp; TITLES
+                      </span>
+                      <span className="text-xs text-[#7d93b8]">
+                        Earned via Bounty Board &amp; Flotilla Depth
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] p-3">
+                      <div>
+                        <span className="text-xs text-[#7d93b8] block">EQUIPPED CALLSIGN:</span>
+                        <span className="text-lg font-bold font-mono text-[#ffd166]">
+                          {callsignsData?.activeCallsign ? `[${callsignsData.activeCallsign}]` : "NONE (DEFAULT)"}
+                        </span>
+                      </div>
+                      {callsignsData?.activeCallsign && (
+                        <button
+                          type="button"
+                          disabled={equippingCallsign}
+                          onClick={() => handleEquipCallsign(null)}
+                          className="px-3 py-1 bg-[#101d33] border border-[#ff5d8f] text-[#ff5d8f] text-xs cursor-pointer hover:bg-[#1b2c47]"
+                        >
+                          UNEQUIP
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Callsign Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                      {callsignsData?.callsigns.map((c) => {
+                        const isEquipped = callsignsData.activeCallsign === c.key;
+                        return (
+                          <div
+                            key={c.key}
+                            className={`p-2.5 border flex items-center justify-between gap-2 transition-colors ${
+                              isEquipped
+                                ? "bg-[#0b2133] border-[#4de3ff]"
+                                : c.unlocked
+                                ? "bg-[#050a14] border-[#1b2c47] hover:border-[#2a3b59]"
+                                : "bg-[#050a14]/50 border-[#1b2c47]/40 opacity-50"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="font-mono text-sm font-bold"
+                                  style={{ color: c.color }}
+                                >
+                                  [{c.name}]
+                                </span>
+                                {isEquipped && (
+                                  <span className="text-[10px] bg-[#4de3ff]/20 text-[#4de3ff] px-1 py-0.2 border border-[#4de3ff]/40">
+                                    ACTIVE
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#7d93b8] truncate mt-0.5">
+                                {c.unlocked ? c.description : `Locked: ${c.description}`}
+                              </p>
+                            </div>
+
+                            {c.unlocked && !isEquipped && (
+                              <button
+                                type="button"
+                                disabled={equippingCallsign}
+                                onClick={() => handleEquipCallsign(c.key)}
+                                className="px-2.5 py-1 bg-[#101d33] border border-[#4de3ff] text-[#4de3ff] text-xs hover:bg-[#1b2c47] cursor-pointer shrink-0"
+                              >
+                                EQUIP
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
