@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
-  unlimitedAnswers,
   unlimitedPrompts,
   unlimitedResults,
   unlimitedSessions,
   userBountyProgress,
 } from "@/lib/db/schema";
 import { GAME_CONFIG, TierId } from "@/lib/game/constants";
+import { matchUnlimitedAnswer } from "@/lib/game/dive-engine";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import {
   BOUNTY_TEMPLATES,
@@ -17,124 +17,11 @@ import {
   getUserBountiesState,
 } from "@/lib/game/bounties";
 import {
-  findBestAnswerMatch,
   formatCanonicalAnswer,
-  normalizeAnswer,
   shouldConfirmCorrection,
 } from "@/lib/game/normalize";
-import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-
-interface CachedUnlimitedBank {
-  rows: (typeof unlimitedAnswers.$inferSelect)[];
-  exactMap: Map<string, typeof unlimitedAnswers.$inferSelect>;
-  aliasMap: Map<string, typeof unlimitedAnswers.$inferSelect>;
-}
-
-const unlimitedBankCache = new Map<string, CachedUnlimitedBank>();
-
-function buildUnlimitedBank(
-  rows: (typeof unlimitedAnswers.$inferSelect)[]
-): CachedUnlimitedBank {
-  const exactMap = new Map<string, typeof unlimitedAnswers.$inferSelect>();
-  const aliasMap = new Map<string, typeof unlimitedAnswers.$inferSelect>();
-
-  for (const r of rows) {
-    const norm = r.normalized;
-    if (norm && !exactMap.has(norm)) {
-      exactMap.set(norm, r);
-    }
-    let aliases: string[] = [];
-    try {
-      aliases = JSON.parse(r.aliasesJson || "[]") as string[];
-    } catch {
-      aliases = [];
-    }
-    (r as typeof r & { parsedAliases?: string[] }).parsedAliases = aliases;
-    for (const a of aliases) {
-      const an = normalizeAnswer(a);
-      if (an && !aliasMap.has(an) && !exactMap.has(an)) {
-        aliasMap.set(an, r);
-      }
-    }
-  }
-
-  return { rows, exactMap, aliasMap };
-}
-
-async function matchUnlimitedAnswer(
-  promptId: string,
-  rawAnswer: string,
-  _promptText: string,
-  templateKey?: string | null,
-  paramsJson?: string | null
-): Promise<{
-  tier: TierId;
-  score: number;
-  matchedCanonical: string | null;
-  wasFuzzy: boolean;
-}> {
-  const norm = normalizeAnswer(rawAnswer);
-  if (!norm) {
-    return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
-  }
-
-  // 0. Zero-copy Dataset Engine lookup (IMDb, Geo, Wikidata)
-  if (templateKey) {
-    const dsMatch = await matchDatasetPrompt(templateKey, paramsJson, rawAnswer);
-    if (dsMatch) {
-      return dsMatch;
-    }
-  }
-
-  // 1. In-memory / Pre-seeded Answer Bank with O(1) exact and alias lookups (< 0.01ms)
-  let bank = unlimitedBankCache.get(promptId);
-  if (!bank) {
-    const rows = await db
-      .select()
-      .from(unlimitedAnswers)
-      .where(eq(unlimitedAnswers.promptId, promptId));
-    bank = buildUnlimitedBank(rows);
-    unlimitedBankCache.set(promptId, bank);
-  }
-
-  // Fast O(1) exact match
-  const exactMatch = bank.exactMap.get(norm);
-  if (exactMatch) {
-    return {
-      tier: exactMatch.tier as TierId,
-      score: exactMatch.score,
-      matchedCanonical: exactMatch.canonical,
-      wasFuzzy: false,
-    };
-  }
-
-  // Fast O(1) alias match
-  const aliasMatch = bank.aliasMap.get(norm);
-  if (aliasMatch) {
-    return {
-      tier: aliasMatch.tier as TierId,
-      score: aliasMatch.score,
-      matchedCanonical: aliasMatch.canonical,
-      wasFuzzy: false,
-    };
-  }
-
-  // Fast fuzzy, segment, Roman numeral, and acronym match (< 0.15ms)
-  const localMatch = findBestAnswerMatch(rawAnswer, bank.rows);
-  if (localMatch) {
-    return {
-      tier: localMatch.row.tier as TierId,
-      score: localMatch.row.score,
-      matchedCanonical: localMatch.row.canonical,
-      wasFuzzy: localMatch.wasFuzzy,
-    };
-  }
-
-  // Instant miss without blocking on synchronous Gemini network calls!
-  return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
-}
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -380,7 +267,7 @@ export async function POST(req: Request) {
     roundIndex: session.currentRound,
     promptId: currentPrompt.id,
     submittedAnswer: rawAnswer,
-    matchedCanonical: evalResult.matchedCanonical,
+    matchedCanonical: formattedCanonical,
     tier: evalResult.tier,
     score: evalResult.score,
     totalScore: newTotalScore,

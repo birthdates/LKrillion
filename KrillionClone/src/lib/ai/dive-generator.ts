@@ -80,6 +80,38 @@ function cleanJsonText(raw: string): string {
   return cleaned;
 }
 
+function buildDeduplicatedAnswerRows(promptId: string, answers: GeneratedAnswer[]) {
+  const seen = new Set<string>();
+  const rows: Array<{
+    promptId: string;
+    canonical: string;
+    normalized: string;
+    aliasesJson: string;
+    tier: Exclude<TierId, "miss">;
+    score: number;
+  }> = [];
+
+  for (const a of answers) {
+    if (!TIERS[a.tier]) continue;
+    const canonical = (a.canonical ?? "").trim();
+    if (!canonical) continue;
+    const normalized = normalizeAnswer(canonical);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+
+    rows.push({
+      promptId,
+      canonical,
+      normalized,
+      aliasesJson: JSON.stringify(a.aliases ?? []),
+      tier: a.tier,
+      score: TIERS[a.tier].score,
+    });
+  }
+
+  return rows;
+}
+
 /**
  * Calls Gemini to generate authoritative pre-scored answer bank for a single prompt theme.
  */
@@ -88,29 +120,37 @@ export async function generateSinglePromptAnswers(
   theme: DynamicPromptTheme,
   maxRetries = 4
 ): Promise<GeneratedAnswer[]> {
-  const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  const models = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
   const isConstrained = theme.archetype === "constrained";
+  const minGeneratedCount = isConstrained ? 24 : 130;
   const rules = isConstrained
     ? getConstrainedPromptGenerationRules()
     : getPromptGenerationRules();
 
   const targetDescription = isConstrained
     ? `TARGET TIERS FOR THIS CONSTRAINED PUZZLE PROMPT (total 26 to 40 answers):
-- "krillion": 1 or 2 hyper-obscure / micro-territory answers.
-- "deepcut": 5 to 7 lesser-known answers.
-- "rare": 5 to 8 uncommon answers.
-- "tooclever": 5 to 8 tricky trap answers.
-- "schooler": 5 to 8 common answers.
-- "plankton": 5 to 8 universally recognizable blurt-out answers (e.g. France, Finland, Fiji) to PROTECT DAILY STREAKS.`
-    : `TARGET TIERS FOR THIS EXPANSIVE PROMPT (total 65 to 85 answers):
-- "krillion": 2 to 4 trench-floor gems (+100 pts) - hyper-obscure, ultra-niche arcana.
-- "deepcut": 18 to 24 deep lore answers (+75 pts) - specific named weapons, quest rewards, franchise lore, cult favorites (e.g. Wunderwaffe DG-2, Wabbajack, Soul Reaver, Timor-Leste, Comoros, Vanuatu, Custom Robo).
-- "rare": 18 to 24 franchise-staple answers (+50 pts) - recognizable to gamers, fans, or geography enthusiasts (e.g. Needler, Energy Sword, Gravity Gun, Hidden Blade, Keyblade, Blades of Chaos, Bahrain, Brunei, Fiji, Maldives, Fire Emblem, Pikmin).
-- "tooclever": 6 to 10 false-obscurity trap answers (+15 pts) - gotchas and clichés (e.g. BFG 9000, Portal Gun, Death Star, Greenland, Puerto Rico).
-- "schooler": 10 to 16 common answers (+25 pts) - standard pop-culture/geography (e.g. Master Sword, Buster Sword, Phaser, Ray Gun, Indonesia, Philippines, Cuba, Metroid, Donkey Kong).
-- "plankton": 6 to 10 universally obvious blurt-outs (+10 pts) - anyone knows these (e.g. Lightsaber, Mjolnir, Batarang, Captain America's Shield, Japan, United Kingdom, Australia, Super Mario, Pokemon, Zelda) to PROTECT DAILY STREAKS.`;
+- "krillion": 1 or 2 hyper-obscure / micro-territory answers (+100 pts).
+- "deepcut": 5 to 7 lesser-known answers (+85 pts).
+- "rare": 5 to 8 uncommon answers (+60 pts).
+- "tooclever": 5 to 8 tricky trap answers (+15 pts).
+- "schooler": 5 to 8 common answers (+30 pts).
+- "plankton": 5 to 8 universally recognizable blurt-out answers (+10 pts, e.g. France, Finland, Fiji) to PROTECT DAILY STREAKS.`
+    : `TARGET TIERS FOR THIS EXPANSIVE PROMPT (total 150 to 220 answers):
+- "krillion": 6 to 14 trench-floor gems (+100 pts) - hyper-obscure, ultra-niche arcana.
+- "deepcut": 45 to 70 deep lore answers (+85 pts) - specific named weapons, quest rewards, franchise lore, cult favorites (e.g. Wunderwaffe DG-2, Wabbajack, Soul Reaver, Timor-Leste, Comoros, Vanuatu, Custom Robo).
+- "rare": 45 to 70 franchise-staple answers (+60 pts) - recognizable to gamers, fans, or geography enthusiasts (e.g. Needler, Energy Sword, Gravity Gun, Hidden Blade, Keyblade, Blades of Chaos, Bahrain, Brunei, Fiji, Maldives, Fire Emblem, Pikmin).
+- "tooclever": 12 to 20 false-obscurity trap answers (+15 pts) - gotchas and clichés (e.g. BFG 9000, Portal Gun, Death Star, Greenland, Puerto Rico).
+- "schooler": 25 to 36 common answers (+30 pts) - standard pop-culture/geography (e.g. Master Sword, Buster Sword, Phaser, Ray Gun, Indonesia, Philippines, Cuba, Metroid, Donkey Kong).
+- "plankton": 14 to 22 universally obvious blurt-outs (+10 pts) - anyone knows these (e.g. Lightsaber, Mjolnir, Batarang, Captain America's Shield, Japan, United Kingdom, Australia, Super Mario, Pokemon, Zelda) to PROTECT DAILY STREAKS.`;
+
+  let lastFailureReason = "";
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const retryFeedback =
+      attempt > 1 && lastFailureReason
+        ? `\n\nRETRY FEEDBACK (Previous attempt failed: ${lastFailureReason}. Adjust answer volume and tier distribution to satisfy all requirements.)`
+        : "";
+
     const promptText = `You are generating the authoritative answer bank for LKrillion:
 Category: "${theme.category}"
 Prompt: "${theme.text}"
@@ -119,7 +159,7 @@ Sample Plankton (Must include as plankton): ${JSON.stringify(theme.samplePlankto
 
 ${rules}
 
-${targetDescription}
+${targetDescription}${retryFeedback}
 
 Return ONLY valid JSON matching:
 {
@@ -137,18 +177,21 @@ Return ONLY valid JSON matching:
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(50_000),
+          signal: AbortSignal.timeout(60_000),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: promptText }] }],
             generationConfig: {
               responseMimeType: "application/json",
               temperature: 0.85,
-              maxOutputTokens: 8192,
+              maxOutputTokens: 16384,
             },
           }),
         });
 
-        if (!res.ok) continue;
+        if (!res.ok) {
+          lastFailureReason = `HTTP ${res.status} from ${model}`;
+          continue;
+        }
 
         const data = (await res.json()) as {
           candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -158,13 +201,17 @@ Return ONLY valid JSON matching:
           .join("")
           .trim();
 
-        if (!rawText) continue;
+        if (!rawText) {
+          lastFailureReason = `Empty response from ${model}`;
+          continue;
+        }
 
         const parsed = JSON.parse(cleanJsonText(rawText)) as {
           answers?: GeneratedAnswer[];
         };
 
-        if (parsed?.answers && parsed.answers.length >= (isConstrained ? 24 : 45)) {
+        const generatedCount = parsed?.answers?.length ?? 0;
+        if (parsed?.answers && generatedCount >= minGeneratedCount) {
           const validation = validatePromptAnswers({
             roundIndex: theme.roundIndex,
             category: theme.category,
@@ -177,11 +224,18 @@ Return ONLY valid JSON matching:
             return parsed.answers;
           }
 
+          lastFailureReason = validation.reasons.join("; ");
           console.warn(
-            `    [Attempt ${attempt}/${maxRetries}] Round ${theme.roundIndex + 1} validation issue: ${validation.reasons.join("; ")}`
+            `    [Attempt ${attempt}/${maxRetries}] Round ${theme.roundIndex + 1} validation issue: ${lastFailureReason}`
+          );
+        } else {
+          lastFailureReason = `Generated ${generatedCount} answers, below pre-validation threshold of ${minGeneratedCount}`;
+          console.warn(
+            `    [Attempt ${attempt}/${maxRetries}] Round ${theme.roundIndex + 1} (${model}) count shortfall: ${lastFailureReason}`
           );
         }
       } catch (err) {
+        lastFailureReason = err instanceof Error ? err.message : String(err);
         console.warn(`    [Attempt ${attempt}/${maxRetries}] Answer generation error on ${model}:`, err);
       }
     }
@@ -363,19 +417,10 @@ export async function healPromptSlot(
       },
     });
 
-  // 5. Replace prompt answers
+  // 5. Replace prompt answers (deduplicated by normalized canonical)
   await db.delete(promptAnswers).where(eq(promptAnswers.promptId, promptId));
 
-  const answerRows = answers
-    .filter((a) => TIERS[a.tier])
-    .map((a) => ({
-      promptId,
-      canonical: a.canonical,
-      normalized: normalizeAnswer(a.canonical),
-      aliasesJson: JSON.stringify(a.aliases ?? []),
-      tier: a.tier,
-      score: TIERS[a.tier].score,
-    }));
+  const answerRows = buildDeduplicatedAnswerRows(promptId, answers);
 
   if (answerRows.length > 0) {
     await db.insert(promptAnswers).values(answerRows);
@@ -549,16 +594,7 @@ export async function generateDailyDive(
 
     await db.delete(promptAnswers).where(eq(promptAnswers.promptId, promptId));
 
-    const answerRows = p.answers
-      .filter((a) => TIERS[a.tier])
-      .map((a) => ({
-        promptId,
-        canonical: a.canonical,
-        normalized: normalizeAnswer(a.canonical),
-        aliasesJson: JSON.stringify(a.aliases ?? []),
-        tier: a.tier,
-        score: TIERS[a.tier].score,
-      }));
+    const answerRows = buildDeduplicatedAnswerRows(promptId, p.answers);
 
     if (answerRows.length > 0) {
       await db.insert(promptAnswers).values(answerRows);

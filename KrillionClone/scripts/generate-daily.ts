@@ -64,7 +64,11 @@ async function callGeminiBatch(
   startDayNumber: number,
   daysCount: number
 ): Promise<GeneratedDive[]> {
-  const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  const models = [
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+  ];
   const promptText = `Generate ${daysCount} consecutive daily dives for LKrillion (a trivia/word-association game), starting at date "${startDate}" (dayNumber ${startDayNumber}).
 
 Return ONLY valid JSON with shape:
@@ -165,7 +169,11 @@ async function rerollSinglePrompt(
       `[TierValidator] Round ${roundIndex + 1} ("${current.text || "unnamed"}") failed validation (attempt ${attempt}/${maxRetries}): ${validation.reasons.join("; ")}. Re-rolling slot in category "${category}"...`
     );
 
-    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    const models = [
+      "gemini-flash-lite-latest",
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+    ];
     const promptText = `Generate a single expansive replacement prompt with 65–85 valid answers (Round ${roundIndex + 1}) for LKrillion in category "${category}".
 The previous candidate failed validation: ${validation.reasons.join("; ")}.
 

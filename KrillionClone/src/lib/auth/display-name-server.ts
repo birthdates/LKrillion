@@ -21,7 +21,11 @@ export async function moderateDisplayNameWithAI(
     return { allowed: true, reason: "ok" };
   }
 
-  const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  const models = [
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+  ];
 
   for (const model of models) {
     try {

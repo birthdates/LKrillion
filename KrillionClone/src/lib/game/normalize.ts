@@ -163,9 +163,32 @@ const ROMAN_NUMERALS_REGEX = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|x
  * - "atlantic salmon" -> "Atlantic salmon"
  * - "bengal tiger" -> "Bengal tiger"
  */
+function formatWordPart(
+  part: string,
+  isStart: boolean,
+  hasMixedCase: boolean
+): string {
+  const lower = part.toLowerCase();
+  if (ACRONYMS.has(lower)) {
+    return lower.toUpperCase();
+  }
+  const isMixedWord = part !== lower && part !== part.toUpperCase();
+  if (ROMAN_NUMERALS_REGEX.test(lower) && !isMixedWord) {
+    return lower.toUpperCase();
+  }
+  if (hasMixedCase && /[A-Z]/.test(part)) {
+    return part;
+  }
+  if (isStart || PROPER_WORDS.has(lower)) {
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  }
+  return lower;
+}
+
 export function formatCanonicalAnswer(raw: string): string {
   if (!raw || !raw.trim()) return "";
   const cleaned = raw.trim().replace(/\s+/g, " ");
+  const hasMixedCase = /[a-z]/.test(cleaned) && /[A-Z]/.test(cleaned);
 
   const words = cleaned.split(" ");
   const formattedWords = words.map((word, index) => {
@@ -174,42 +197,17 @@ export function formatCanonicalAnswer(raw: string): string {
     if (!match) return word;
 
     const [, leading, core, trailing] = match;
-    const lower = core.toLowerCase();
 
-    // Check for hyphenated compound words like "port-au-prince" or "great-tailed"
-    if (lower.includes("-")) {
-      const parts = lower.split("-");
-      const formattedParts = parts.map((part, partIdx) => {
-        if (ACRONYMS.has(part)) return part.toUpperCase();
-        if (ROMAN_NUMERALS_REGEX.test(part)) return part.toUpperCase();
-        if (index === 0 && partIdx === 0) {
-          return part.charAt(0).toUpperCase() + part.slice(1);
-        }
-        if (PROPER_WORDS.has(part)) {
-          return part.charAt(0).toUpperCase() + part.slice(1);
-        }
-        return part;
-      });
+    // Check for hyphenated compound words like "port-au-prince" or "Spider-Man"
+    if (core.includes("-")) {
+      const parts = core.split("-");
+      const formattedParts = parts.map((part, partIdx) =>
+        formatWordPart(part, index === 0 && partIdx === 0, hasMixedCase)
+      );
       return `${leading}${formattedParts.join("-")}${trailing}`;
     }
 
-    let formattedCore: string;
-
-    if (ACRONYMS.has(lower)) {
-      formattedCore = lower.toUpperCase();
-    } else if (ROMAN_NUMERALS_REGEX.test(lower)) {
-      formattedCore = lower.toUpperCase();
-    } else if (index === 0) {
-      // First letter of the answer is capitalized
-      formattedCore = lower.charAt(0).toUpperCase() + lower.slice(1);
-    } else if (PROPER_WORDS.has(lower)) {
-      // Proper nouns & proper adjectives always capitalized
-      formattedCore = lower.charAt(0).toUpperCase() + lower.slice(1);
-    } else {
-      // Common nouns, adjectives, etc. remain lowercase
-      formattedCore = lower;
-    }
-
+    const formattedCore = formatWordPart(core, index === 0, hasMixedCase);
     return `${leading}${formattedCore}${trailing}`;
   });
 

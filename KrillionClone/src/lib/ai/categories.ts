@@ -350,7 +350,7 @@ export async function generateDynamicDailyThemes(params: {
       const isConstrained = idx === constrainedIndex;
       const constraintRule = isConstrained
         ? `[CONSTRAINED PUZZLE ROUND]: Must feature a finite wordplay/letter filter (e.g. "Name a country or territory with the letter F in its name", "Name a chemical element ending in -on"). Requires 26-50 total valid answers with >= 5 obvious Plankton answers.`
-        : `[EXPANSIVE ROUND]: Broad and deep. Must have >= 60 (ideally 100+) real-world valid answers with >= 5 universally obvious Plankton answers.`;
+        : `[EXPANSIVE ROUND]: Well-defined, bounded criteria with roughly 150 to 500 real-world valid answers using concrete qualifiers (e.g. "Name an Olympic Figure Skating Singles Gold Medalist" or "Name an Olympic 100m Sprint Gold Medalist" rather than unbounded catch-alls like "Name any Olympic gold medalist"), with >= 5 universally obvious Plankton answers.`;
       return `- Round ${idx + 1} (${p.tag}): Pillar "${p.name}". ${constraintRule}`;
     })
     .join("\n");
@@ -368,7 +368,7 @@ Krillion is a deep-dive trivia game where obvious answers barely count and obscu
 
 TASK:
 Generate 7 fresh, highly-specific, and culturally vibrant trivia prompts matching the 7 sampled pillars below.
-DO NOT use generic categories (e.g., do NOT just say "Movies" or "Music"). Instead, generate a specific sub-theme lens (e.g. "Heist & Caper Movies", "Golden Era 90s Hip-Hop", "Venomous & Poisonous Creatures", "Sovereign Island Nations").
+DO NOT use generic categories (e.g., do NOT just say "Movies" or "Music") or unbounded multi-thousand catch-alls (e.g., do NOT say "Name any Olympic gold medalist"). Instead, define a crisp, bounded sub-theme lens (~150 to 500 valid real-world entities) using concrete qualifiers such as era, discipline/event, platform, award, or region (e.g. "Heist & Caper Movies", "Golden Era 90s Hip-Hop", "Olympic Figure Skating Singles Gold Medalists", "Venomous & Poisonous Creatures").
 
 SAMPLED PILLARS FOR TODAY:
 ${pillarDescriptions}
@@ -379,8 +379,9 @@ STRICT PRE-FLIGHT VALIDATION CRITERIA:
 1. Every prompt text MUST start with "Name a..." or "Name an...".
 2. "subtopicKey" MUST be in format "pillar_slug:specific_subgenre" (e.g. "cinema:heist_caper", "music:90s_hiphop").
 3. "samplePlankton" MUST contain 3 universally recognizable, common-sense answers so everyday players DO NOT break their daily streak on Round 1.
-4. "estimatedPoolSize": Must be >= 60 for expansive rounds; 26 to 50 for the constrained round.
+4. "estimatedPoolSize": Must be between 150 and 500 for expansive rounds (well-defined bounded pool; avoid tiny <150 sets and unbounded 2,000+ catch-alls); 26 to 50 for the constrained round.
 5. Objective verifiability: No subjective opinions ("underrated movies"), only factual entities.
+6. Bounded Scope: Expansive prompts must include concrete qualifiers (era, event/discipline, medium, taxonomy, or rule) so the real-world answer pool is rich (~150–500 items) rather than an unmanageable catch-all.
 
 Return ONLY valid JSON matching this exact schema:
 {
@@ -391,7 +392,7 @@ Return ONLY valid JSON matching this exact schema:
       "subtopicKey": "cinema:heist_caper",
       "subThemeTitle": "Heist & Caper Movies",
       "text": "Name a movie featuring a major bank robbery, art heist, or elaborate con",
-      "estimatedPoolSize": 120,
+      "estimatedPoolSize": 220,
       "samplePlankton": ["Ocean's Eleven", "Inception", "The Italian Job"],
       "archetype": "expansive"
     }
@@ -400,7 +401,7 @@ Return ONLY valid JSON matching this exact schema:
 
   let candidates: GeminiThemeCandidate[] = [];
 
-  const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  const models = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
   for (const model of models) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
@@ -429,7 +430,14 @@ Return ONLY valid JSON matching this exact schema:
           .join("")
           .trim();
         if (text) {
-          const parsed = JSON.parse(text) as { themes?: GeminiThemeCandidate[] };
+          let cleaned = text;
+          if (cleaned.startsWith("```json")) {
+            cleaned = cleaned.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+          } else if (cleaned.startsWith("```")) {
+            cleaned = cleaned.replace(/^```\s*/, "").replace(/\s*```$/, "");
+          }
+          cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
+          const parsed = JSON.parse(cleaned) as { themes?: GeminiThemeCandidate[] };
           if (Array.isArray(parsed.themes) && parsed.themes.length === 7) {
             candidates = parsed.themes;
             break;
@@ -461,7 +469,7 @@ Return ONLY valid JSON matching this exact schema:
       if (isConstrained) {
         if (pool < 26) failureReason = `Constrained pool size (${pool}) < 26`;
       } else {
-        if (pool < 60) failureReason = `Expansive pool size (${pool}) < 60`;
+        if (pool < 150) failureReason = `Expansive pool size (${pool}) < 150`;
       }
 
       if (!failureReason && plankton.length < 2) {

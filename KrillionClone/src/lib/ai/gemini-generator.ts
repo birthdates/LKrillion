@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { count, eq } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   dailyDives,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { TIERS, TierId } from "@/lib/game/constants";
 import { normalizeAnswer } from "@/lib/game/normalize";
+import { normalizeWikidataCategory } from "./dataset-matcher";
 import {
   getPromptGenerationRules,
   validatePromptAnswers,
@@ -47,31 +48,46 @@ interface GeneratedUnlimitedGame {
   prompts: GeneratedPrompt[];
 }
 
-async function getAvailableDatasetInstructions(): Promise<string> {
-  const [moviesRows, placesRows, wikidataRows] = await Promise.all([
-    db.select({ total: count() }).from(refMovies),
-    db.select({ total: count() }).from(refPlaces),
-    db.select({ total: count() }).from(refWikidata),
-  ]);
+const ALLOWED_DATASET_TEMPLATES = new Set([
+  "imdb_movie",
+  "geo_place",
+  "wikidata_category",
+]);
 
-  const moviesCount = moviesRows[0];
-  const placesCount = placesRows[0];
-  const wikidataCount = wikidataRows[0];
+export interface DatasetAvailabilityStats {
+  moviesTotal: number;
+  placesTotal: number;
+  wikidataCategories: { category: string; total: number }[];
+}
 
+export function formatAvailableDatasetInstructions(
+  stats: DatasetAvailabilityStats
+): string {
   const templates: string[] = [];
-  if ((moviesCount?.total ?? 0) > 0) {
+  if (stats.moviesTotal > 0) {
     templates.push(
-      `- "imdb_movie": params { "titleType": "movie"|"tvSeries", "minYear"?: number, "maxYear"?: number, "minVotes"?: number, "genre"?: "Action"|"Comedy"|"Drama"|"Horror"|"Sci-Fi"|"Animation", "containsLetter"?: string }`
+      `- "imdb_movie": params { "titleType": "movie"|"tvSeries", "minYear"?: number, "maxYear"?: number, "minVotes"?: number, "genre"?: "Action"|"Comedy"|"Drama"|"Horror"|"Sci-Fi"|"Animation", "containsLetter"?: string, "startsWith"?: string }`
     );
   }
-  if ((placesCount?.total ?? 0) > 0) {
+  if (stats.placesTotal > 0) {
     templates.push(
       `- "geo_place": params { "kind": "country"|"capital", "region"?: "Europe"|"Asia"|"Africa"|"Americas"|"Oceania", "containsLetter"?: string, "startsWith"?: string }`
     );
   }
-  if ((wikidataCount?.total ?? 0) > 0) {
+
+  const populatedWikidata = stats.wikidataCategories
+    .filter((c) => c.total > 0 && c.category.trim().length > 0)
+    .sort((a, b) => a.category.localeCompare(b.category));
+
+  if (populatedWikidata.length > 0) {
+    const categoryUnion = populatedWikidata
+      .map((c) => `"${c.category}"`)
+      .join("|");
+    const countsNote = populatedWikidata
+      .map((c) => `${c.category}=${c.total}`)
+      .join(", ");
     templates.push(
-      `- "wikidata_category": params { "category": "dog_breed"|"chemical_element"|"instrument"|"anime", "containsLetter"?: string, "startsWith"?: string }`
+      `- "wikidata_category": params { "category": ${categoryUnion}, "containsLetter"?: string, "startsWith"?: string } (populated: ${countsNote})`
     );
   }
 
@@ -81,7 +97,56 @@ async function getAvailableDatasetInstructions(): Promise<string> {
 
   return `You have these live local dataset templates available (for dataset prompts, set "templateKey" + "params" and leave "answers": []):
 ${templates.join("\n")}
-Mix 3-4 dataset-template prompts (whose text matches the exact filter) and 3-4 creative prompts (with 40-60 pre-scored "answers") per 7-prompt game.`;
+Mix 3-4 dataset-template prompts (whose text matches the exact filter) and 3-4 creative prompts (with 65-85 pre-scored "answers") per 7-prompt game.`;
+}
+
+export async function getAvailableDatasetInstructions(): Promise<string> {
+  const [moviesRows, placesRows, wikidataRows] = await Promise.all([
+    db.select({ total: count() }).from(refMovies),
+    db.select({ total: count() }).from(refPlaces),
+    db
+      .select({
+        category: refWikidata.category,
+        total: count(),
+      })
+      .from(refWikidata)
+      .groupBy(refWikidata.category),
+  ]);
+
+  return formatAvailableDatasetInstructions({
+    moviesTotal: moviesRows[0]?.total ?? 0,
+    placesTotal: placesRows[0]?.total ?? 0,
+    wikidataCategories: wikidataRows.map((r) => ({
+      category: r.category,
+      total: Number(r.total ?? 0),
+    })),
+  });
+}
+
+async function getPopulatedWikidataCategories(): Promise<Set<string>> {
+  const rows = await db
+    .select({
+      category: refWikidata.category,
+      total: count(),
+    })
+    .from(refWikidata)
+    .groupBy(refWikidata.category);
+
+  const set = new Set<string>();
+  for (const row of rows) {
+    if (Number(row.total ?? 0) > 0 && row.category) {
+      set.add(normalizeWikidataCategory(row.category));
+    }
+  }
+  return set;
+}
+
+export function stripMarkdownJsonFences(text: string): string {
+  return text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
 }
 
 async function callGeminiJson<T>(promptText: string): Promise<T> {
@@ -91,9 +156,9 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
   }
 
   const models = [
+    "gemini-flash-lite-latest",
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-3.1-flash-lite-preview",
+    "gemini-3.8-flash",
   ];
 
   let lastErr: unknown;
@@ -111,7 +176,7 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.85,
-            maxOutputTokens: 8192,
+            maxOutputTokens: 16384,
           },
         }),
       });
@@ -129,7 +194,7 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
         .trim();
 
       if (!text) throw new Error("Empty candidate response");
-      return JSON.parse(text) as T;
+      return JSON.parse(stripMarkdownJsonFences(text)) as T;
     } catch (err) {
       lastErr = err;
     }
@@ -138,18 +203,48 @@ async function callGeminiJson<T>(promptText: string): Promise<T> {
   throw new Error(`All Gemini models failed: ${String(lastErr)}`);
 }
 
+function isValidDatasetPrompt(
+  candidate: GeneratedPrompt,
+  allowedWikidataCategories?: Set<string>
+): boolean {
+  if (!candidate.templateKey || !ALLOWED_DATASET_TEMPLATES.has(candidate.templateKey)) {
+    return false;
+  }
+  if (candidate.templateKey === "wikidata_category") {
+    const rawCat = candidate.params?.category;
+    if (typeof rawCat !== "string") return false;
+    const normCat = normalizeWikidataCategory(rawCat);
+    if (!normCat) return false;
+    if (allowedWikidataCategories !== undefined && !allowedWikidataCategories.has(normCat)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function generateOrRerollPrompt(
   candidate: GeneratedPrompt,
   category: string,
   roundIndex: number,
-  maxRetries = 5
+  maxRetries = 5,
+  allowedWikidataCategories?: Set<string>
 ): Promise<GeneratedPrompt> {
-  let current = candidate;
+  let current: GeneratedPrompt = {
+    ...candidate,
+    roundIndex: candidate.roundIndex ?? roundIndex,
+  };
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    // If it's a dataset template, validation passes automatically
+    // Only skip answer-array validation when templateKey + params are genuinely valid
     if (current.templateKey) {
-      return current;
+      if (isValidDatasetPrompt(current, allowedWikidataCategories)) {
+        return current;
+      }
+      current = {
+        ...current,
+        templateKey: null,
+        params: null,
+      };
     }
 
     const validation = validatePromptAnswers({
@@ -186,7 +281,10 @@ Return ONLY valid JSON matching this shape:
 }`;
       const res = await callGeminiJson<{ prompt: GeneratedPrompt }>(retryPrompt);
       if (res?.prompt) {
-        current = res.prompt;
+        current = {
+          ...res.prompt,
+          roundIndex: res.prompt.roundIndex ?? roundIndex,
+        };
       }
     } catch (err) {
       console.error(`[TierValidator] Slot re-roll call failed on attempt ${attempt}:`, err);
@@ -197,11 +295,11 @@ Return ONLY valid JSON matching this shape:
 }
 
 export async function generateDailyBatch(daysAhead = 7): Promise<number> {
-  const latestRows = await db
-    .select()
-    .from(dailyDives)
-    .orderBy(dailyDives.date)
-    .limit(1);
+  const [latestRows, allowedWikidataCategories, datasetGuide] = await Promise.all([
+    db.select().from(dailyDives).orderBy(desc(dailyDives.date)).limit(1),
+    getPopulatedWikidataCategories(),
+    getAvailableDatasetInstructions(),
+  ]);
 
   const latest = latestRows[0];
   let startDate = new Date();
@@ -213,7 +311,6 @@ export async function generateDailyBatch(daysAhead = 7): Promise<number> {
     startDayNumber = latest.dayNumber + 1;
   }
 
-  const datasetGuide = await getAvailableDatasetInstructions();
   const promptText = `Generate ${daysAhead} daily trivia dives starting at date "${startDate
     .toISOString()
     .slice(0, 10)}" (Day #${startDayNumber}).
@@ -286,18 +383,30 @@ ${getPromptGenerationRules()}`;
           "Sports",
           "Music",
         ][i % 7];
-      const validated = await generateOrRerollPrompt(p, cat, p.roundIndex ?? i);
-      finalPrompts.push(validated);
+      const resolvedRoundIndex = p.roundIndex ?? i;
+      const validated = await generateOrRerollPrompt(
+        p,
+        cat,
+        resolvedRoundIndex,
+        5,
+        allowedWikidataCategories
+      );
+      finalPrompts.push({
+        ...validated,
+        roundIndex: validated.roundIndex ?? resolvedRoundIndex,
+      });
     }
 
-    for (const p of finalPrompts) {
-      const promptId = `${dive.date}:p${p.roundIndex + 1}`;
+    for (let i = 0; i < finalPrompts.length; i++) {
+      const p = finalPrompts[i];
+      const roundIdx = p.roundIndex ?? i;
+      const promptId = `${dive.date}:p${roundIdx + 1}`;
       await db
         .insert(prompts)
         .values({
           id: promptId,
           date: dive.date,
-          roundIndex: p.roundIndex,
+          roundIndex: roundIdx,
           text: p.text,
           category: p.category ?? null,
           templateKey: p.templateKey ?? null,
@@ -317,7 +426,9 @@ ${getPromptGenerationRules()}`;
         .delete(promptAnswers)
         .where(eq(promptAnswers.promptId, promptId));
 
-      const answers = (p.answers ?? []).filter((a) => Boolean(a.canonical && a.tier));
+      const answers = (p.answers ?? []).filter((a) =>
+        Boolean(a.canonical && a.tier && TIERS[a.tier])
+      );
       if (answers.length > 0) {
         await db.insert(promptAnswers).values(
           answers.map((a) => ({
@@ -326,7 +437,7 @@ ${getPromptGenerationRules()}`;
             normalized: normalizeAnswer(a.canonical),
             aliasesJson: JSON.stringify(a.aliases ?? []),
             tier: a.tier,
-            score: TIERS[a.tier]?.score ?? 0,
+            score: TIERS[a.tier].score,
           }))
         );
       }
@@ -347,7 +458,10 @@ export async function generateUnlimitedBatch(batchSize = 10): Promise<number> {
   }
 
   const toCreate = Math.min(batchSize, MAX_UNLIMITED_POOL - currentPool);
-  const datasetGuide = await getAvailableDatasetInstructions();
+  const [datasetGuide, allowedWikidataCategories] = await Promise.all([
+    getAvailableDatasetInstructions(),
+    getPopulatedWikidataCategories(),
+  ]);
 
   const promptText = `Generate ${toCreate} distinct random 7-prompt trivia games for LKrillion Unlimited mode.
 
@@ -397,8 +511,18 @@ ${getPromptGenerationRules()}`;
     for (let i = 0; i < 7; i++) {
       const p = game.prompts[i];
       const category = p.category ?? "General Trivia";
-      const validP = await generateOrRerollPrompt(p, category, p.roundIndex ?? i);
-      validatedPrompts.push(validP);
+      const resolvedRoundIndex = p.roundIndex ?? i;
+      const validP = await generateOrRerollPrompt(
+        p,
+        category,
+        resolvedRoundIndex,
+        5,
+        allowedWikidataCategories
+      );
+      validatedPrompts.push({
+        ...validP,
+        roundIndex: validP.roundIndex ?? resolvedRoundIndex,
+      });
     }
 
     const gameId = crypto.randomUUID();
@@ -407,19 +531,23 @@ ${getPromptGenerationRules()}`;
       createdAt: now,
     });
 
-    for (const p of validatedPrompts) {
-      const promptId = `${gameId}:p${p.roundIndex + 1}`;
+    for (let i = 0; i < validatedPrompts.length; i++) {
+      const p = validatedPrompts[i];
+      const roundIdx = p.roundIndex ?? i;
+      const promptId = `${gameId}:p${roundIdx + 1}`;
       await db.insert(unlimitedPrompts).values({
         id: promptId,
         gameId,
-        roundIndex: p.roundIndex,
+        roundIndex: roundIdx,
         text: p.text,
         category: p.category ?? null,
         templateKey: p.templateKey ?? null,
         paramsJson: p.params ? JSON.stringify(p.params) : null,
       });
 
-      const validAnswers = (p.answers ?? []).filter((a) => Boolean(a.canonical && a.tier));
+      const validAnswers = (p.answers ?? []).filter((a) =>
+        Boolean(a.canonical && a.tier && TIERS[a.tier])
+      );
       if (validAnswers.length > 0) {
         await db.insert(unlimitedAnswers).values(
           validAnswers.map((a) => ({
@@ -428,7 +556,7 @@ ${getPromptGenerationRules()}`;
             normalized: normalizeAnswer(a.canonical),
             aliasesJson: JSON.stringify(a.aliases ?? []),
             tier: a.tier,
-            score: TIERS[a.tier]?.score ?? 0,
+            score: TIERS[a.tier].score,
           }))
         );
       }

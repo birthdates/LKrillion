@@ -151,17 +151,18 @@ export function validatePromptAnswers(prompt: PromptCandidate): ValidationResult
     if (counts.deepcut < 5) reasons.push(`Constrained prompt requires >= 5 Deep Cut answers (got ${counts.deepcut})`);
     if (counts.krillion < 1) reasons.push(`Constrained prompt requires >= 1 Krillion answer (got ${counts.krillion})`);
   } else {
-    // Expansive prompt (60–85+ answers)
+    // Expansive prompt (target 150–220 answers; minimum floor 50)
     if (total < MINIMUM_EXPANSIVE_ANSWERS) {
       reasons.push(
         `Expansive prompt total valid answers (${total}) is below required minimum of ${MINIMUM_EXPANSIVE_ANSWERS}`
       );
     }
+    const maxSchooler = Math.max(18, Math.floor(total * 0.25));
     if (counts.plankton < 5) reasons.push(`Expansive prompt requires >= 5 Plankton answers (got ${counts.plankton})`);
     if (counts.schooler < 8) reasons.push(`Expansive prompt requires >= 8 Schooler answers (got ${counts.schooler})`);
-    if (counts.schooler > 18) {
+    if (counts.schooler > maxSchooler) {
       reasons.push(
-        `Expansive prompt Schooler tier is bloated (${counts.schooler} answers, max 18 allowed). Shift franchise staples and lore to Rare (+50) or Deep Cut (+75).`
+        `Expansive prompt Schooler tier is bloated (${counts.schooler} answers, max ${maxSchooler} allowed for pool size ${total}). Shift franchise staples and lore to Rare (+60) or Deep Cut (+85).`
       );
     }
     if (counts.rare < 15) reasons.push(`Expansive prompt requires >= 15 Rare answers (got ${counts.rare})`);
@@ -193,26 +194,26 @@ export function validatePromptAnswers(prompt: PromptCandidate): ValidationResult
 export function getPromptGenerationRules(): string {
   return `### LKrillion Prompt Generation Rules & Expansive Answer Requirements
 
-1. **Expansive Trivia Prompts Only**:
-   - Prompts MUST be broad, rich categories with hundreds or thousands of real possibilities (e.g. "Name a fictional weapon", "Name a mythical creature", "Name a superhero", "Name a video game boss", "Name an 80s movie", "Name a musical instrument", "Name a cartoon animal").
+1. **Well-Defined Expansive Trivia Prompts Only**:
+   - Prompts MUST have well-defined, bounded criteria with roughly 150 to 500 real possibilities (e.g. "Name a fictional weapon", "Name a Greek or Norse mythical monster", "Name an Olympic Figure Skating singles gold medalist", "Name a 1990s sci-fi movie", "Name an orchestral musical instrument").
    - Narrow, closed-set questions (e.g. "Planets in the solar system", "Countries bordering Brazil", "Actors who played James Bond") are strictly FORBIDDEN.
 
-2. **Large Answer Bank (65–85+ Answers Required)**:
-   - Every expansive prompt MUST contain at least 50 valid answers (target 65–85 answers).
+2. **Large Answer Bank (150–220 Answers Target)**:
+   - Every expansive prompt MUST contain at least 50 valid answers (target 150–220 answers).
 
 3. **Reverse-Cascade Generation (Rarest First)**:
-   - **"krillion" (One in a Krillion, 100 pts) [Exactly 2–4 answers]**:
+   - **"krillion" (One in a Krillion, 100 pts) [6–14 answers]**:
      ELITE TRENCH-FLOOR GEMS. Ultra-obscure, niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Tuvalu", "Nauru").
-   - **"deepcut" (75 pts) [18–24 answers]**:
-     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, quest rewards, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe DG-2", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "Timor-Leste", "Comoros", "Vanuatu"). MUST have 18–24 answers!
-   - **"rare" (50 pts) [18–24 answers]**:
-     FRANCHISE STAPLES & SOLID ENTHUSIAST PICKS. Distinctive franchise weapons, regional nations, or famous works recognizable to medium enthusiasts (e.g. "Needler", "Energy Sword", "Gravity Gun", "Hidden Blade", "Keyblade", "Blades of Chaos", "Frostmourne", "Ashbringer", "Bahrain", "Brunei", "Fiji", "Maldives", "Fire Emblem", "Pikmin").
-   - **"tooclever" (15 pts) [6–10 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky, or non-sovereign territories (e.g. "BFG 9000", "Portal Gun", "Excalibur II", "Greenland", "Puerto Rico").
-   - **"schooler" (25 pts) [10–16 answers]**: Solid mid-tier, common/well-known answers (e.g. "Master Sword", "Buster Sword", "Phaser", "Ray Gun", "Crowbar", "Indonesia", "Philippines", "Cuba", "Metroid", "Donkey Kong").
-   - **"plankton" (10 pts) [6–10 answers]**: Obvious default blurt-outs anyone on the street knows (e.g. "Lightsaber", "Excalibur", "Mjolnir", "Batarang", "Captain America's Shield", "Japan", "United Kingdom", "Australia", "Super Mario", "Pokemon").
+   - **"deepcut" (85 pts) [45–70 answers]**:
+     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, quest rewards, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe DG-2", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "Timor-Leste", "Comoros", "Vanuatu"). Target 45–70 answers!
+   - **"rare" (60 pts) [45–70 answers]**:
+     FRANCHISE STAPLES & SOLID ENTHUSIAST PICKS. Distinctive franchise weapons, regional nations, or famous works recognizable to medium enthusiasts (e.g. "Needler", "Energy Sword", "Gravity Gun", "Hidden Blade", "Keyblade", "Blades of Chaos", "Frostmourne", "Ashbringer", "Bahrain", "Brunei", "Fiji", "Maldives", "Fire Emblem", "Pikmin"). Target 45–70 answers!
+   - **"tooclever" (15 pts) [12–20 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky, or non-sovereign territories (e.g. "BFG 9000", "Portal Gun", "Excalibur II", "Greenland", "Puerto Rico").
+   - **"schooler" (30 pts) [25–36 answers]**: Solid mid-tier, common/well-known answers (e.g. "Master Sword", "Buster Sword", "Phaser", "Ray Gun", "Crowbar", "Indonesia", "Philippines", "Cuba", "Metroid", "Donkey Kong").
+   - **"plankton" (10 pts) [14–22 answers]**: Obvious default blurt-outs anyone on the street knows (e.g. "Lightsaber", "Excalibur", "Mjolnir", "Batarang", "Captain America's Shield", "Japan", "United Kingdom", "Australia", "Super Mario", "Pokemon").
 
 4. **Guaranteed 6 Tiers**:
-   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2, deepcut >= 15, rare >= 15, tooclever >= 5, schooler >= 12, plankton >= 5.
+   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2 (target 6–14), deepcut >= 15 (target 45–70), rare >= 15 (target 45–70), tooclever >= 5 (target 12–20), schooler >= 8 (target 25–36), plankton >= 5 (target 14–22).
 
 5. **Formatting**:
    - "canonical": Title case for proper nouns / titles, sentence case for general items.
@@ -241,10 +242,10 @@ export function getConstrainedPromptGenerationRules(): string {
 
 3. **Mandatory Tier Allocation (30–45 total answers)**:
    - **"plankton" (10 pts)**: AT LEAST 5 obvious, mainstream answers.
-   - **"schooler" (25 pts)**: AT LEAST 5 common, standard answers.
+   - **"schooler" (30 pts)**: AT LEAST 5 common, standard answers.
    - **"tooclever" (15 pts)**: AT LEAST 5 trap picks or popular technicalities.
-   - **"rare" (50 pts)**: AT LEAST 5 lesser-known valid answers.
-   - **"deepcut" (75 pts)**: AT LEAST 5 genuinely obscure answers.
+   - **"rare" (60 pts)**: AT LEAST 5 lesser-known valid answers.
+   - **"deepcut" (85 pts)**: AT LEAST 5 genuinely obscure answers.
    - **"krillion" (100 pts)**: Exactly 1 to 2 trench-floor gems.
 
 4. **Total Requirement**:

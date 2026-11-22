@@ -18,6 +18,96 @@ export interface DatasetMatchResult {
   wasFuzzy: boolean;
 }
 
+const WIKIDATA_CATEGORY_ALIASES: Record<string, string> = {
+  dog_breed: "dog_breed",
+  dog_breeds: "dog_breed",
+  dogs: "dog_breed",
+  dog: "dog_breed",
+  canine_breed: "dog_breed",
+  canine_breeds: "dog_breed",
+  chemical_element: "chemical_element",
+  chemical_elements: "chemical_element",
+  element: "chemical_element",
+  elements: "chemical_element",
+  periodic_element: "chemical_element",
+  periodic_elements: "chemical_element",
+  periodic_table: "chemical_element",
+  instrument: "instrument",
+  instruments: "instrument",
+  musical_instrument: "instrument",
+  musical_instruments: "instrument",
+  anime: "anime",
+  animes: "anime",
+  anime_series: "anime",
+  anime_shows: "anime",
+  olympic_gold_medalist: "olympic_gold_medalist",
+  olympic_gold_medalists: "olympic_gold_medalist",
+  olympic_medalist: "olympic_gold_medalist",
+  olympic_medalists: "olympic_gold_medalist",
+  gold_medalist: "olympic_gold_medalist",
+  gold_medalists: "olympic_gold_medalist",
+  pokemon: "pokemon",
+  pokemons: "pokemon",
+  pokemon_species: "pokemon",
+  musical_artist: "musical_artist",
+  musical_artists: "musical_artist",
+  classic_novel: "classic_novel",
+  classic_novels: "classic_novel",
+  mythical_creature: "mythical_creature",
+  mythical_creatures: "mythical_creature",
+  mammal: "mammal",
+  mammals: "mammal",
+  constellation: "constellation",
+  constellations: "constellation",
+};
+
+export function normalizeWikidataCategory(raw: string): string {
+  const slug = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_")
+    .replace(/[^a-z0-9_]/g, "");
+  if (!slug) return "";
+  return WIKIDATA_CATEGORY_ALIASES[slug] ?? slug;
+}
+
+function normalizeFilterToken(val: unknown): string {
+  if (typeof val !== "string" && typeof val !== "number") return "";
+  return String(val)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function parseParamsJson(
+  paramsJson: string | null | undefined
+): Record<string, unknown> {
+  if (!paramsJson) return {};
+  try {
+    const parsed: unknown = JSON.parse(paramsJson);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function parseAliasesJson(aliasesJson: string | undefined): string[] {
+  if (!aliasesJson) return [];
+  try {
+    const parsed: unknown = JSON.parse(aliasesJson);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((a): a is string => typeof a === "string" && a.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
 export function tierFromPercentile(
   rankIndexZeroBased: number,
   totalCount: number
@@ -55,25 +145,30 @@ function findBestCandidate<
   norm: string,
   rows: T[]
 ): { row: T; index: number; wasFuzzy: boolean } | null {
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
+  const parsedRows = rows.map((r) => {
+    const aliases = parseAliasesJson(r.aliasesJson);
+    const normAliases = aliases
+      .map((a) => normalizeAnswer(a))
+      .filter((na) => na.length > 0);
+    return { row: r, aliases, normAliases };
+  });
+
+  for (let i = 0; i < parsedRows.length; i++) {
+    const { row: r, normAliases } = parsedRows[i];
     if (r.normalized === norm) {
       return { row: r, index: i, wasFuzzy: false };
     }
-    if (r.aliasesJson) {
-      const aliases: string[] = JSON.parse(r.aliasesJson || "[]");
-      for (const a of aliases) {
-        if (normalizeAnswer(a) === norm) {
-          return { row: r, index: i, wasFuzzy: false };
-        }
+    for (const na of normAliases) {
+      if (na === norm) {
+        return { row: r, index: i, wasFuzzy: false };
       }
     }
   }
 
   // Subtitle / Segment match & Roman numeral equivalence for dataset entries
   const normRoman = normalizeRoman(norm);
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
+  for (let i = 0; i < parsedRows.length; i++) {
+    const { row: r } = parsedRows[i];
     if (normalizeRoman(r.normalized) === normRoman) {
       return { row: r, index: i, wasFuzzy: true };
     }
@@ -99,21 +194,18 @@ function findBestCandidate<
   // Acronym match for dataset entries (e.g. "car" -> "Central African Republic", "lotr" -> "The Lord of the Rings")
   const normCompact = norm.replace(/\s+/g, "");
   if (normCompact.length >= 2 && normCompact.length <= 7) {
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
+    for (let i = 0; i < parsedRows.length; i++) {
+      const { row: r, aliases } = parsedRows[i];
       const acronyms = getCandidateAcronyms(r.canonical);
       for (const acr of acronyms) {
         if (acr.replace(/\s+/g, "") === normCompact) {
           return { row: r, index: i, wasFuzzy: true };
         }
       }
-      if (r.aliasesJson) {
-        const aliases: string[] = JSON.parse(r.aliasesJson || "[]");
-        for (const a of aliases) {
-          for (const acr of getCandidateAcronyms(a)) {
-            if (acr.replace(/\s+/g, "") === normCompact) {
-              return { row: r, index: i, wasFuzzy: true };
-            }
+      for (const a of aliases) {
+        for (const acr of getCandidateAcronyms(a)) {
+          if (acr.replace(/\s+/g, "") === normCompact) {
+            return { row: r, index: i, wasFuzzy: true };
           }
         }
       }
@@ -124,12 +216,19 @@ function findBestCandidate<
   const maxDist = norm.length >= 8 ? 2 : 1;
   let best: { row: T; index: number; dist: number } | null = null;
 
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    if (Math.abs(r.normalized.length - norm.length) > maxDist) continue;
-    const dist = damerauLevenshtein(norm, r.normalized);
-    if (dist <= maxDist) {
-      if (!best || dist < best.dist) {
+  for (let i = 0; i < parsedRows.length; i++) {
+    const { row: r, normAliases } = parsedRows[i];
+    if (Math.abs(r.normalized.length - norm.length) <= maxDist) {
+      const dist = damerauLevenshtein(norm, r.normalized);
+      if (dist <= maxDist && (!best || dist < best.dist)) {
+        best = { row: r, index: i, dist };
+      }
+    }
+    for (const na of normAliases) {
+      if (na.length < 3) continue;
+      if (Math.abs(na.length - norm.length) > maxDist) continue;
+      const dist = damerauLevenshtein(norm, na);
+      if (dist <= maxDist && (!best || dist < best.dist)) {
         best = { row: r, index: i, dist };
       }
     }
@@ -142,9 +241,7 @@ async function queryDatasetLabels(
   templateKey: string,
   paramsJson: string | null | undefined
 ): Promise<{ canonical: string; normalized: string; aliasesJson?: string }[]> {
-  const params = paramsJson
-    ? (JSON.parse(paramsJson) as Record<string, unknown>)
-    : {};
+  const params = parseParamsJson(paramsJson);
 
   if (templateKey === "imdb_movie") {
     const conds = [];
@@ -165,9 +262,13 @@ async function queryDatasetLabels(
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(desc(refMovies.numVotes));
 
-    if (params.containsLetter) {
-      const ch = String(params.containsLetter).toLowerCase();
+    const ch = normalizeFilterToken(params.containsLetter);
+    if (ch) {
       rows = rows.filter((r) => r.normalized.includes(ch));
+    }
+    const sw = normalizeFilterToken(params.startsWith);
+    if (sw) {
+      rows = rows.filter((r) => r.normalized.startsWith(sw));
     }
     return rows.map((r) => ({
       canonical: r.title,
@@ -186,12 +287,12 @@ async function queryDatasetLabels(
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(desc(refPlaces.population));
 
-    if (params.containsLetter) {
-      const ch = String(params.containsLetter).toLowerCase();
+    const ch = normalizeFilterToken(params.containsLetter);
+    if (ch) {
       rows = rows.filter((r) => r.normalized.includes(ch));
     }
-    if (params.startsWith) {
-      const sw = String(params.startsWith).toLowerCase();
+    const sw = normalizeFilterToken(params.startsWith);
+    if (sw) {
       rows = rows.filter((r) => r.normalized.startsWith(sw));
     }
     return rows.map((r) => ({
@@ -202,7 +303,7 @@ async function queryDatasetLabels(
   }
 
   if (templateKey === "wikidata_category") {
-    const category = String(params.category ?? "");
+    const category = normalizeWikidataCategory(String(params.category ?? ""));
     if (!category) return [];
 
     let rows = await db
@@ -211,12 +312,12 @@ async function queryDatasetLabels(
       .where(eq(refWikidata.category, category))
       .orderBy(desc(refWikidata.sitelinks));
 
-    if (params.containsLetter) {
-      const ch = String(params.containsLetter).toLowerCase();
+    const ch = normalizeFilterToken(params.containsLetter);
+    if (ch) {
       rows = rows.filter((r) => r.normalized.includes(ch));
     }
-    if (params.startsWith) {
-      const sw = String(params.startsWith).toLowerCase();
+    const sw = normalizeFilterToken(params.startsWith);
+    if (sw) {
       rows = rows.filter((r) => r.normalized.startsWith(sw));
     }
     return rows.map((r) => ({
@@ -238,7 +339,10 @@ export async function matchDatasetPrompt(
   const norm = normalizeAnswer(rawAnswer);
   if (!norm) return null;
 
-  const rows = await queryDatasetLabels(templateKey, paramsJson);
+  const cacheKey = `dataset:rows:${templateKey}:${paramsJson ?? ""}`;
+  const rows = await getOrSet(cacheKey, 300, () =>
+    queryDatasetLabels(templateKey, paramsJson)
+  );
   if (rows.length === 0) return null;
 
   const hit = findBestCandidate(norm, rows);
@@ -253,17 +357,24 @@ export async function matchDatasetPrompt(
   };
 }
 
-export async function getDatasetRevealExamples(
-  templateKey: string | null | undefined,
-  paramsJson: string | null | undefined
-): Promise<{
-  krillionGems: { canonical: string; tier: string; score: number }[];
-  deepCuts: { canonical: string; tier: string; score: number }[];
-  rare: { canonical: string; tier: string; score: number }[];
-  schooler: { canonical: string; tier: string; score: number }[];
-  plankton: { canonical: string; tier: string; score: number }[];
-}> {
-  if (!templateKey) {
+export interface RevealExampleEntry {
+  canonical: string;
+  tier: string;
+  score: number;
+}
+
+export interface DatasetRevealExamples {
+  krillionGems: RevealExampleEntry[];
+  deepCuts: RevealExampleEntry[];
+  rare: RevealExampleEntry[];
+  schooler: RevealExampleEntry[];
+  plankton: RevealExampleEntry[];
+}
+
+export function buildRevealExamplesFromRows(
+  rows: { canonical: string }[]
+): DatasetRevealExamples {
+  if (rows.length === 0) {
     return {
       krillionGems: [],
       deepCuts: [],
@@ -273,53 +384,51 @@ export async function getDatasetRevealExamples(
     };
   }
 
+  const buckets: DatasetRevealExamples = {
+    krillionGems: [],
+    deepCuts: [],
+    rare: [],
+    schooler: [],
+    plankton: [],
+  };
+
+  const n = rows.length;
+  for (let i = 0; i < n; i++) {
+    const tier = tierFromPercentile(i, n);
+    const entry: RevealExampleEntry = {
+      canonical: rows[i].canonical,
+      tier,
+      score: TIERS[tier].score,
+    };
+
+    if (tier === "krillion") {
+      if (buckets.krillionGems.length < 1) buckets.krillionGems.push(entry);
+    } else if (tier === "deepcut") {
+      if (buckets.deepCuts.length < 5) buckets.deepCuts.push(entry);
+    } else if (tier === "rare") {
+      if (buckets.rare.length < 5) buckets.rare.push(entry);
+    } else if (tier === "schooler") {
+      if (buckets.schooler.length < 5) buckets.schooler.push(entry);
+    } else if (tier === "plankton") {
+      if (buckets.plankton.length < 5) buckets.plankton.push(entry);
+    }
+  }
+
+  return buckets;
+}
+
+export async function getDatasetRevealExamples(
+  templateKey: string | null | undefined,
+  paramsJson: string | null | undefined
+): Promise<DatasetRevealExamples> {
+  if (!templateKey) {
+    return buildRevealExamplesFromRows([]);
+  }
+
   const cacheKey = `reveal:dataset:${templateKey}:${paramsJson ?? ""}`;
 
   return getOrSet(cacheKey, 86400, async () => {
     const rows = await queryDatasetLabels(templateKey, paramsJson);
-    if (rows.length === 0) {
-      return {
-        krillionGems: [],
-        deepCuts: [],
-        rare: [],
-        schooler: [],
-        plankton: [],
-      };
-    }
-
-    const n = rows.length;
-    const planktonEnd = Math.max(1, Math.floor(n * 0.02));
-    const schoolerStart = Math.min(n - 1, Math.floor(n * 0.06));
-    const rareStart = Math.min(n - 1, Math.floor(n * 0.25));
-    const deepCutStart = Math.min(n - 1, Math.floor(n * 0.65));
-    const krillionStart = Math.min(n - 1, Math.floor(n * 0.95));
-
-    return {
-      krillionGems: rows.slice(krillionStart, krillionStart + 1).map((r) => ({
-        canonical: r.canonical,
-        tier: "krillion",
-        score: 100,
-      })),
-      deepCuts: rows.slice(deepCutStart, deepCutStart + 5).map((r) => ({
-        canonical: r.canonical,
-        tier: "deepcut",
-        score: 85,
-      })),
-      rare: rows.slice(rareStart, rareStart + 5).map((r) => ({
-        canonical: r.canonical,
-        tier: "rare",
-        score: 60,
-      })),
-      schooler: rows.slice(schoolerStart, schoolerStart + 5).map((r) => ({
-        canonical: r.canonical,
-        tier: "schooler",
-        score: 30,
-      })),
-      plankton: rows.slice(0, Math.min(5, planktonEnd)).map((r) => ({
-        canonical: r.canonical,
-        tier: "plankton",
-        score: 10,
-      })),
-    };
+    return buildRevealExamplesFromRows(rows);
   });
 }

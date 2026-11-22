@@ -1,9 +1,12 @@
+import assert from "node:assert/strict";
 import {
+  getPromptGenerationRules,
   validatePromptAnswers,
   PromptCandidate,
   TierAnswer,
 } from "@/lib/ai/tier-validator";
 import { tierFromPercentile } from "@/lib/ai/dataset-matcher";
+import { sampleDailyPillars, ANCHOR_PILLARS } from "@/lib/ai/categories";
 
 function runTests() {
   console.log("=== 1. Testing validatePromptAnswers (Expansive Pool Requirements) ===");
@@ -30,6 +33,59 @@ function runTests() {
   console.assert(valA.counts.krillion === 3, "Expected 3 krillion gems");
   console.assert(valA.counts.tooclever === 8, "Expected 8 tooclever answers");
   console.log("✓ Valid Expansive Pool passed (77 answers, full 6-tier coverage, 3 Krillion gems)");
+
+  // Test Case A2: Valid 180-answer Expansive Pool (150–220 target) & Bloated 180-answer rejection
+  const answersA2: TierAnswer[] = [
+    ...Array.from({ length: 14 }, (_, i) => ({ canonical: `Plankton 180-${i}`, tier: "plankton" as const })),
+    ...Array.from({ length: 15 }, (_, i) => ({ canonical: `TooClever 180-${i}`, tier: "tooclever" as const })),
+    ...Array.from({ length: 28 }, (_, i) => ({ canonical: `Schooler 180-${i}`, tier: "schooler" as const })),
+    ...Array.from({ length: 55 }, (_, i) => ({ canonical: `Rare 180-${i}`, tier: "rare" as const })),
+    ...Array.from({ length: 56 }, (_, i) => ({ canonical: `Deepcut 180-${i}`, tier: "deepcut" as const })),
+    ...Array.from({ length: 12 }, (_, i) => ({ canonical: `Krillion 180-${i}`, tier: "krillion" as const })),
+  ];
+  const valid180Pool: PromptCandidate = {
+    text: "Name an Olympic Figure Skating singles gold medalist",
+    category: "SPORTS • Olympic Figure Skating",
+    archetype: "expansive",
+    answers: answersA2,
+  };
+  const valA2 = validatePromptAnswers(valid180Pool);
+  assert.equal(valA2.valid, true, `Expected 180-answer pool to pass, got: ${valA2.reasons.join(", ")}`);
+  assert.equal(valA2.totalValidAnswers, 180, `Expected 180 answers, got ${valA2.totalValidAnswers}`);
+  assert.equal(valA2.counts.schooler, 28, "Expected 28 schooler answers");
+  console.log("✓ Valid 180-answer Expansive Pool passed (proportional Schooler cap allows 28/180)");
+
+  const bloated180Pool: PromptCandidate = {
+    text: "Name an Olympic Figure Skating singles gold medalist",
+    category: "SPORTS • Olympic Figure Skating",
+    archetype: "expansive",
+    answers: [
+      ...Array.from({ length: 10 }, (_, i) => ({ canonical: `Plankton B180-${i}`, tier: "plankton" as const })),
+      ...Array.from({ length: 10 }, (_, i) => ({ canonical: `TooClever B180-${i}`, tier: "tooclever" as const })),
+      ...Array.from({ length: 60 }, (_, i) => ({ canonical: `Schooler B180-${i}`, tier: "schooler" as const })),
+      ...Array.from({ length: 45 }, (_, i) => ({ canonical: `Rare B180-${i}`, tier: "rare" as const })),
+      ...Array.from({ length: 45 }, (_, i) => ({ canonical: `Deepcut B180-${i}`, tier: "deepcut" as const })),
+      ...Array.from({ length: 10 }, (_, i) => ({ canonical: `Krillion B180-${i}`, tier: "krillion" as const })),
+    ],
+  };
+  const valB3 = validatePromptAnswers(bloated180Pool);
+  assert.equal(valB3.valid, false, "Expected bloated 180-answer pool (60 schoolers) to fail");
+  assert.ok(
+    valB3.reasons.some((r) => r.includes("Schooler tier is bloated")),
+    `Expected Schooler tier is bloated reason, got: ${valB3.reasons.join("; ")}`
+  );
+  console.log("✓ Rejection of bloated 180-answer Schooler pool (60/180) passed");
+
+  const rules = getPromptGenerationRules();
+  assert.ok(rules.includes("150"), "Prompt generation rules must include 150");
+  assert.ok(rules.includes("220"), "Prompt generation rules must include 220");
+  for (const scoreLabel of ["10 pts", "15 pts", "30 pts", "60 pts", "85 pts", "100 pts"]) {
+    assert.ok(rules.includes(scoreLabel), `Prompt generation rules must include "${scoreLabel}"`);
+  }
+  for (const staleLabel of ["65–85", "75 pts", "50 pts", "25 pts"]) {
+    assert.ok(!rules.includes(staleLabel), `Prompt generation rules must omit stale "${staleLabel}"`);
+  }
+  console.log("✓ getPromptGenerationRules() targets 150–220 answers with aligned 10/15/30/60/85/100 pts");
 
   // Test Case B: Ineligible Expansive Candidate (< 50 answers)
   const tooFewAnswers: PromptCandidate = {
@@ -147,22 +203,21 @@ function runTests() {
   console.log("✓ Large pool N=100 properly spans all 6 tiers");
 
   console.log("\n=== 4. Testing Dynamic Anchor Pillars & Deterministic Sampling ===");
-  const { sampleDailyPillars, ANCHOR_PILLARS } = require("../src/lib/ai/categories");
   const sampledA = sampleDailyPillars(7, "2026-11-22");
   const sampledB = sampleDailyPillars(7, "2026-11-22");
   const sampledC = sampleDailyPillars(7, "2026-11-25");
 
   console.assert(sampledA.length === 7, `Expected 7 pillars, got ${sampledA.length}`);
   console.assert(
-    new Set(sampledA.map((p: any) => p.id)).size === 7,
+    new Set(sampledA.map((p) => p.id)).size === 7,
     "Expected 7 distinct pillars in a single day"
   );
   console.assert(
-    JSON.stringify(sampledA.map((p: any) => p.id)) === JSON.stringify(sampledB.map((p: any) => p.id)),
+    JSON.stringify(sampledA.map((p) => p.id)) === JSON.stringify(sampledB.map((p) => p.id)),
     "Expected identical pillar order for identical date seed"
   );
   console.assert(
-    JSON.stringify(sampledA.map((p: any) => p.id)) !== JSON.stringify(sampledC.map((p: any) => p.id)),
+    JSON.stringify(sampledA.map((p) => p.id)) !== JSON.stringify(sampledC.map((p) => p.id)),
     "Expected different pillar distribution for different date seed"
   );
 
