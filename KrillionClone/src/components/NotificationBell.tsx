@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { playSfx } from "@/lib/media/sfx";
 
 interface NotificationItem {
   id: string;
@@ -24,6 +25,7 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const lastUnreadRef = useRef<number | null>(null);
 
   const fetchNotifications = async () => {
     if (!isLoggedIn) return;
@@ -31,8 +33,13 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
       const res = await fetch("/api/notifications");
       if (res.ok) {
         const data = await res.json();
+        const count = data.unreadCount || 0;
+        if (lastUnreadRef.current !== null && count > lastUnreadRef.current) {
+          playSfx("bell_ding");
+        }
+        lastUnreadRef.current = count;
         setNotifications(data.notifications || []);
-        setUnreadCount(data.unreadCount || 0);
+        setUnreadCount(count);
       }
     } catch {
       // Non-critical background fetch failure
@@ -105,6 +112,7 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
     <div className="relative inline-block" ref={containerRef}>
       <button
         onClick={() => {
+          playSfx("bell_ding");
           setIsOpen(!isOpen);
           if (!isOpen) fetchNotifications();
         }}

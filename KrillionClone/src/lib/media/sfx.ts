@@ -32,7 +32,20 @@ export type SfxEvent =
   | "air_break_splash"
   | "countdown_ping"
   | "urgent_tick"
-  | "bounty_complete";
+  | "bounty_complete"
+  | "tierline_plankton"
+  | "tierline_schooler"
+  | "tierline_rare"
+  | "tierline_deepcut"
+  | "tierline_krillion"
+  | "water_plunge_splash"
+  | "hull_creak"
+  | "ghost_sonar_ping"
+  | "duel_victory"
+  | "duel_defeat"
+  | "duel_tie"
+  | "bell_ding"
+  | "keystroke";
 
 interface ToneOptions {
   type?: OscillatorType;
@@ -85,6 +98,7 @@ class DescentAudio {
   private muted = false;
   private weatherSoundsEnabled = true;
   private ambientSoundsEnabled = true;
+  private keyboardSoundsEnabled = false;
   private isStartingAmbience = false;
   private noiseBuffer3: AudioBuffer | null = null;
   private noiseBuffer4: AudioBuffer | null = null;
@@ -117,6 +131,14 @@ class DescentAudio {
 
   isAmbientSoundsEnabled(): boolean {
     return this.ambientSoundsEnabled;
+  }
+
+  setKeyboardSoundsEnabled(enabled: boolean) {
+    this.keyboardSoundsEnabled = enabled;
+  }
+
+  isKeyboardSoundsEnabled(): boolean {
+    return this.keyboardSoundsEnabled;
   }
 
   private bindUnlockGesture() {
@@ -541,6 +563,27 @@ class DescentAudio {
           lp: 2500,
         });
         break;
+      case "tierline_plankton":
+        this.tone({ type: "sine", f0: 261.63, dur: 0.08, peak: 0.12, lp: 2200 });
+        break;
+      case "tierline_schooler":
+        this.tone({ type: "triangle", f0: 329.63, dur: 0.09, peak: 0.14, lp: 2600 });
+        break;
+      case "tierline_rare":
+        this.tone({ type: "triangle", f0: 392.0, dur: 0.1, peak: 0.16, lp: 3000 });
+        break;
+      case "tierline_deepcut":
+        this.tone({ type: "sine", f0: 493.88, dur: 0.12, peak: 0.18, lp: 3400 });
+        break;
+      case "tierline_krillion":
+        this.arp([523.25, 659.25, 783.99, 1046.5], {
+          type: "triangle",
+          step: 0.05,
+          dur: 0.25,
+          peak: 0.2,
+          lp: 4500,
+        });
+        break;
       case "sink":
         this.tone({ f0: 1150, dur: 0.7, a: 0.01, peak: 0.1 });
         this.noise({ dur: 1.3, lp: 1400, sweepTo: 180, peak: 0.16 });
@@ -711,6 +754,56 @@ class DescentAudio {
         this.noise({ dur: 0.22, lp: 1400, sweepTo: 260, peak: 0.22, a: 0.005 });
         this.noise({ dur: 2.1, lp: 210, sweepTo: 85, peak: 0.24, a: 0.14, delay: 0.08 });
         this.tone({ f0: 62, f1: 30, dur: 1.7, peak: 0.2, a: 0.06, delay: 0.05 });
+        break;
+      case "water_plunge_splash":
+        this.tone({ f0: 160, f1: 45, dur: 0.6, peak: 0.32 });
+        this.noise({ dur: 0.8, lp: 1800, sweepTo: 300, peak: 0.22, a: 0.01 });
+        break;
+      case "hull_creak":
+        this.tone({ type: "sine", f0: 95, f1: 82, dur: 1.4, peak: 0.16, lp: 600 });
+        this.noise({ dur: 1.2, lp: 450, hp: 120, peak: 0.08, delay: 0.1 });
+        break;
+      case "ghost_sonar_ping":
+        this.tone({ type: "sine", f0: 830, dur: 0.09, peak: 0.1, lp: 2800 });
+        this.tone({ type: "sine", f0: 835, dur: 0.08, peak: 0.06, delay: 0.01 });
+        break;
+      case "duel_victory":
+        this.tone({ f0: 130, f1: 65, dur: 0.5, peak: 0.28 });
+        this.arp([523.25, 659.25, 783.99, 987.77, 1046.5], {
+          type: "triangle",
+          step: 0.08,
+          dur: 0.55,
+          peak: 0.22,
+          lp: 4000,
+        });
+        break;
+      case "duel_defeat":
+        this.arp([311.13, 261.63, 207.65, 174.61], {
+          type: "sine",
+          step: 0.14,
+          dur: 0.65,
+          peak: 0.2,
+          lp: 1800,
+        });
+        this.tone({ f0: 85, f1: 42, dur: 0.9, peak: 0.3, delay: 0.4 });
+        break;
+      case "duel_tie":
+        this.arp([261.63, 349.23, 392.0, 293.66, 440.0], {
+          type: "sine",
+          step: 0.11,
+          dur: 0.55,
+          peak: 0.15,
+          lp: 2500,
+        });
+        break;
+      case "bell_ding":
+        this.tone({ type: "sine", f0: 2093, dur: 0.35, peak: 0.15, lp: 5000 });
+        this.tone({ type: "sine", f0: 3136, dur: 0.25, peak: 0.08, delay: 0.02 });
+        break;
+      case "keystroke":
+        if (!this.keyboardSoundsEnabled) return;
+        this.noise({ dur: 0.007, lp: 3400, hp: 1600, peak: 0.05, a: 0.001 });
+        this.tone({ type: "sine", f0: 1200, dur: 0.005, peak: 0.03, lp: 4000 });
         break;
     }
   }

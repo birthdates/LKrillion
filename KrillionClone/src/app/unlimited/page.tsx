@@ -152,6 +152,7 @@ export default function UnlimitedPage() {
           lowPower?: boolean;
           weatherSounds?: boolean;
           ambientSounds?: boolean;
+          keyboardSounds?: boolean;
         };
         if (typeof parsed.answerCorrections === "boolean")
           setAnswerCorrections(parsed.answerCorrections);
@@ -164,6 +165,8 @@ export default function UnlimitedPage() {
           getDescentAudio().setWeatherSoundsEnabled(parsed.weatherSounds);
         if (typeof parsed.ambientSounds === "boolean")
           getDescentAudio().setAmbientSoundsEnabled(parsed.ambientSounds);
+        if (typeof parsed.keyboardSounds === "boolean")
+          getDescentAudio().setKeyboardSoundsEnabled(parsed.keyboardSounds);
       }
     } catch {
       // ignore
@@ -924,6 +927,11 @@ export default function UnlimitedPage() {
                           ref={inputRef}
                           type="text"
                           value={answer}
+                          onKeyDown={(e) => {
+                            if (e.key === "Backspace" || e.key.length === 1) {
+                              playSfx("keystroke");
+                            }
+                          }}
                           onChange={(e) => {
                             setAnswer(e.target.value);
                             if (rejectedGuess) setRejectedGuess(null);

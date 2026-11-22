@@ -12,6 +12,7 @@ export interface LKrillionSettings {
   shareLink: boolean;
   weatherSounds: boolean;
   ambientSounds: boolean;
+  keyboardSounds: boolean;
 }
 
 interface SettingsModalProps {
@@ -122,6 +123,11 @@ export default function SettingsModal({
       key: "ambientSounds",
       title: "AMBIENT SOUNDS",
       desc: "Deep ocean hydrophone rumble and water atmosphere.",
+    },
+    {
+      key: "keyboardSounds",
+      title: "KEYBOARD SOUNDS",
+      desc: "Tactile acoustic click on keystrokes and typing.",
     },
   ];
 

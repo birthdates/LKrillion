@@ -52,6 +52,7 @@ const DEFAULT_SETTINGS: LKrillionSettings = {
   shareLink: false,
   weatherSounds: true,
   ambientSounds: true,
+  keyboardSounds: false,
 };
 
 export default function KrillionGame({
@@ -185,6 +186,7 @@ export default function KrillionGame({
         setSettings(merged);
         getDescentAudio().setWeatherSoundsEnabled(merged.weatherSounds);
         getDescentAudio().setAmbientSoundsEnabled(merged.ambientSounds);
+        getDescentAudio().setKeyboardSoundsEnabled(merged.keyboardSounds);
         document.documentElement.classList.toggle(
           "colorblind",
           merged.colorblind
@@ -558,6 +560,9 @@ export default function KrillionGame({
       }
       if (key === "ambientSounds") {
         getDescentAudio().setAmbientSoundsEnabled(next.ambientSounds);
+      }
+      if (key === "keyboardSounds") {
+        getDescentAudio().setKeyboardSoundsEnabled(next.keyboardSounds);
       }
       try {
         localStorage.setItem("lkrillion-settings", JSON.stringify(next));
@@ -1093,6 +1098,11 @@ export default function KrillionGame({
                         ref={inputRef}
                         type="text"
                         value={answer}
+                        onKeyDown={(e) => {
+                          if (e.key === "Backspace" || e.key.length === 1) {
+                            playSfx("keystroke");
+                          }
+                        }}
                         onChange={(e) => {
                           setAnswer(e.target.value);
                           if (rejectedGuess) setRejectedGuess(null);

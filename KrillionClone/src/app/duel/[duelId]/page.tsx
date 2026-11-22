@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { useState, useEffect, useRef, use } from "react";
 import Link from "next/link";
 import OceanCanvas, { DescendingAnswerVisual, GhostSubmarineVisual } from "@/components/OceanCanvas";
 import { NotificationBell } from "@/components/NotificationBell";
 import SettingsModal, { LKrillionSettings } from "@/components/SettingsModal";
 import { TierId } from "@/lib/game/constants";
-import { playSfx, playTierSfx } from "@/lib/media/sfx";
+import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
 
 interface DuelData {
   id: string;
@@ -70,6 +70,7 @@ const DEFAULT_SETTINGS: LKrillionSettings = {
   shareLink: false,
   weatherSounds: true,
   ambientSounds: true,
+  keyboardSounds: false,
 };
 
 function PixelGoogleIcon({ size = 18 }: { size?: number }) {
@@ -128,6 +129,58 @@ export default function DuelGamePage({
   // Visuals & Settings
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<LKrillionSettings>(DEFAULT_SETTINGS);
+  const hasPlayedDuelResultSfxRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("lkrillion-settings");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<LKrillionSettings>;
+        const merged = { ...DEFAULT_SETTINGS, ...parsed };
+        setSettings(merged);
+        getDescentAudio().setWeatherSoundsEnabled(merged.weatherSounds);
+        getDescentAudio().setAmbientSoundsEnabled(merged.ambientSounds);
+        getDescentAudio().setKeyboardSoundsEnabled(merged.keyboardSounds);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleToggleSetting = (key: keyof LKrillionSettings) => {
+    setSettings((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (key === "weatherSounds") {
+        getDescentAudio().setWeatherSoundsEnabled(next.weatherSounds);
+      }
+      if (key === "ambientSounds") {
+        getDescentAudio().setAmbientSoundsEnabled(next.ambientSounds);
+      }
+      if (key === "keyboardSounds") {
+        getDescentAudio().setKeyboardSoundsEnabled(next.keyboardSounds);
+      }
+      try {
+        localStorage.setItem("lkrillion-settings", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (duel?.status === "completed" && !hasPlayedDuelResultSfxRef.current) {
+      hasPlayedDuelResultSfxRef.current = true;
+      const myId = duel.isChallenger ? duel.challenger.id : duel.opponent?.id;
+      if (duel.winnerId === myId) {
+        playSfx("duel_victory");
+      } else if (!duel.winnerId) {
+        playSfx("duel_tie");
+      } else {
+        playSfx("duel_defeat");
+      }
+    }
+  }, [duel?.status, duel?.winnerId, duel?.isChallenger, duel?.challenger.id, duel?.opponent?.id]);
 
   // Fetch initial duel data
   const loadDuel = async () => {
@@ -276,6 +329,9 @@ export default function DuelGamePage({
     : null;
 
   const leadMeters = myDepth - challengerRunningDepth;
+  const roundStartDepth = roundResults
+    .slice(0, currentRound)
+    .reduce((acc, r) => acc + r.score * 10, 0);
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#050a14] text-[#e8f1ff] font-mono select-none flex flex-col items-center justify-between p-4">
@@ -289,6 +345,7 @@ export default function DuelGamePage({
         lastTier={lastTier}
         descendingAnswer={descendingAnswer}
         showLandingLine={false}
+        roundStartDepth={roundStartDepth}
         ghostSub={gameStarted ? ghostSub : null}
       />
 
@@ -542,6 +599,11 @@ export default function DuelGamePage({
                 autoFocus
                 disabled={submitting}
                 value={inputAnswer}
+                onKeyDown={(e) => {
+                  if (e.key === "Backspace" || e.key.length === 1) {
+                    playSfx("keystroke");
+                  }
+                }}
                 onChange={(e) => setInputAnswer(e.target.value)}
                 placeholder="TYPE YOUR ANSWER..."
                 className="flex-1 bg-[#050a14] border-2 border-[#1b2c47] focus:border-[#4de3ff] px-4 py-3 text-lg text-[#e8f1ff] uppercase tracking-wider outline-none placeholder:text-[#3b5275] disabled:opacity-50"
@@ -562,7 +624,7 @@ export default function DuelGamePage({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
-        onToggle={(key) => setSettings((s) => ({ ...s, [key]: !s[key] }))}
+        onToggle={handleToggleSetting}
         isLoggedIn={isLoggedIn}
       />
     </main>

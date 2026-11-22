@@ -231,15 +231,25 @@ export default function OceanCanvas({
   const hasKrillionRef = useRef(Boolean(hasKrillion));
   const ghostSubRef = useRef<GhostSubmarineVisual | null>(ghostSub);
   const ghostDisplayDepthRef = useRef<number>(ghostSub?.depth ?? 0);
+  const lastGhostDepthRef = useRef<number>(ghostSub?.depth ?? 0);
   const burstParticlesRef = useRef<BurstParticle[]>([]);
   const shakeTimerRef = useRef(0);
   const lastTriggeredBurstIdRef = useRef(0);
   const hasPlayedSurfaceSplashRef = useRef(false);
+  const hasPlayedPlungeSplashRef = useRef(false);
+  const nextCreakTimeRef = useRef(0);
+  const passedTiersRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     ghostSubRef.current = ghostSub ?? null;
-    if (ghostSub && ghostDisplayDepthRef.current === 0) {
-      ghostDisplayDepthRef.current = ghostSub.depth;
+    if (ghostSub) {
+      if (ghostDisplayDepthRef.current === 0) {
+        ghostDisplayDepthRef.current = ghostSub.depth;
+      }
+      if (ghostSub.depth > lastGhostDepthRef.current) {
+        playSfx("ghost_sonar_ping");
+      }
+      lastGhostDepthRef.current = ghostSub.depth;
     }
   }, [ghostSub]);
 
@@ -247,6 +257,8 @@ export default function OceanCanvas({
     isSurfacingRef.current = isSurfacing;
     if (!isSurfacing) {
       hasPlayedSurfaceSplashRef.current = false;
+    } else {
+      hasPlayedPlungeSplashRef.current = false;
     }
   }, [isSurfacing]);
 
@@ -324,6 +336,9 @@ export default function OceanCanvas({
 
   useEffect(() => {
     descendingAnswerRef.current = descendingAnswer;
+    if (descendingAnswer) {
+      passedTiersRef.current.clear();
+    }
   }, [descendingAnswer]);
 
   useEffect(() => {
@@ -830,13 +845,52 @@ export default function OceanCanvas({
         }
       }
 
+      // Pressure hull creaks in deep abyss
+      if (currDepth > 2500) {
+        if (nextCreakTimeRef.current === 0) {
+          nextCreakTimeRef.current = now + 18000 + Math.random() * 12000;
+        } else if (now >= nextCreakTimeRef.current) {
+          playSfx("hull_creak");
+          nextCreakTimeRef.current = now + 20000 + Math.random() * 15000;
+        }
+      } else {
+        nextCreakTimeRef.current = 0;
+      }
+
+      // Tier milestone chimes during descent
+      if (descendingAnswerRef.current) {
+        const delta = currDepth - roundStartDepthRef.current;
+        if (delta >= 100 && !passedTiersRef.current.has("plankton")) {
+          passedTiersRef.current.add("plankton");
+          playSfx("tierline_plankton");
+        }
+        if (delta >= 300 && !passedTiersRef.current.has("schooler")) {
+          passedTiersRef.current.add("schooler");
+          playSfx("tierline_schooler");
+        }
+        if (delta >= 600 && !passedTiersRef.current.has("rare")) {
+          passedTiersRef.current.add("rare");
+          playSfx("tierline_rare");
+        }
+        if (delta >= 850 && !passedTiersRef.current.has("deepcut")) {
+          passedTiersRef.current.add("deepcut");
+          playSfx("tierline_deepcut");
+        }
+        if (delta >= 1000 && !passedTiersRef.current.has("krillion")) {
+          passedTiersRef.current.add("krillion");
+          playSfx("tierline_krillion");
+        }
+      }
+
       const curr100 = Math.floor(currDepth / 100);
       if (curr100 > last100mRef.current) {
         for (let m = last100mRef.current + 1; m <= curr100; m++) {
           pingFlashMapRef.current.set(m * 100, now);
         }
         last100mRef.current = curr100;
-        playSfx("tierline");
+        if (!descendingAnswerRef.current) {
+          playSfx("tierline");
+        }
       } else if (curr100 < last100mRef.current) {
         last100mRef.current = curr100;
       }
@@ -881,6 +935,13 @@ export default function OceanCanvas({
       if (isSurfacingRef.current && currDepth <= 15 && !hasPlayedSurfaceSplashRef.current) {
         hasPlayedSurfaceSplashRef.current = true;
         playSfx("air_break_splash");
+      }
+
+      if (!isLandingRef.current && !isSurfacingRef.current && currDepth > 15 && !hasPlayedPlungeSplashRef.current) {
+        hasPlayedPlungeSplashRef.current = true;
+        playSfx("water_plunge_splash");
+      } else if (currDepth <= 5) {
+        hasPlayedPlungeSplashRef.current = false;
       }
 
       const surfaceY = currentSurfaceY;
