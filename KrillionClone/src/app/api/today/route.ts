@@ -7,6 +7,7 @@ import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/auth/player";
 import {
   getActiveDive,
   getDivePrompts,
+  prewarmPromptAnswers,
   syncSessionState,
 } from "@/lib/game/dive-engine";
 import { getClientIp } from "@/lib/security/ip";
@@ -38,6 +39,7 @@ export async function GET(req: Request) {
   }
 
   const divePrompts = await getDivePrompts(dive.date);
+  void prewarmPromptAnswers(divePrompts.map((p) => p.id));
   const synced = await syncSessionState(playerId, dive.date);
   let userDisplayName: string | null = null;
 

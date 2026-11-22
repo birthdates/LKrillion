@@ -1,10 +1,12 @@
 // ==UserScript==
 // @name         Krillion AI Diver
 // @namespace    https://krillion.io/
-// @version      1.1.0
-// @description  Automated Gemini player for Krillion with human-like WPM, thinking delays, and Ghost Mode
+// @version      1.2.0
+// @description  Automated Gemini player for Krillion & LKrillion Clone with human-like WPM, thinking delays, Ghost Mode, and automatic site detection
 // @match        *://krillion.io/*
 // @match        *://*.krillion.io/*
+// @match        *://lkrillion.io/*
+// @match        *://*.lkrillion.io/*
 // @match        *://localhost:*/*
 // @match        *://127.0.0.1:*/*
 // @grant        GM_xmlhttpRequest
@@ -84,7 +86,88 @@
     ];
 
     // =========================================================================
-    // 2. STATE & PERSISTENCE
+    // 2. SITE DETECTION (Clone vs Real Site - Non-IP/Non-Domain based)
+    // =========================================================================
+    /**
+     * Determines whether we are running on the clone site (LKrillion) or the
+     * official real site (Krillion) using DOM markers, document title, storage keys,
+     * and page signatures, completely independent of IP or domain name.
+     */
+    function detectSite() {
+        // 1. Check document title (Clone uses "LKrillion", real uses "Krillion")
+        if (/lkrillion/i.test(document.title)) {
+            return {
+                type: 'clone',
+                name: 'Clone (LKrillion)',
+                badge: 'CLONE',
+                confidence: 'title'
+            };
+        }
+
+        // 2. Check LocalStorage signatures unique to LKrillion clone
+        try {
+            if (
+                localStorage.getItem('lkrillion-settings') !== null ||
+                localStorage.getItem('lkrillion-muted') !== null
+            ) {
+                return {
+                    type: 'clone',
+                    name: 'Clone (LKrillion)',
+                    badge: 'CLONE',
+                    confidence: 'storage'
+                };
+            }
+        } catch { /* ignore */ }
+
+        // 3. Check Cookie signatures unique to LKrillion clone
+        try {
+            if (/lkrillion_(?:session|player_id|oauth_state)/.test(document.cookie)) {
+                return {
+                    type: 'clone',
+                    name: 'Clone (LKrillion)',
+                    badge: 'CLONE',
+                    confidence: 'cookie'
+                };
+            }
+        } catch { /* ignore */ }
+
+        // 4. Check DOM content / branding signatures
+        // Clone features "one in a lkrillion", "LKRILLION", "One in a LKrillion", "MY LKRILLION"
+        const footer = document.querySelector('footer');
+        if (footer && /one in a lkrillion/i.test(footer.textContent)) {
+            return {
+                type: 'clone',
+                name: 'Clone (LKrillion)',
+                badge: 'CLONE',
+                confidence: 'footer'
+            };
+        }
+
+        const lkrillionNodes = document.querySelectorAll('h1, h2, h3, div, span, p, a, button');
+        for (const node of lkrillionNodes) {
+            // Skip our own HUD
+            if (node.closest('#krillion-ai-hud')) continue;
+            if (node.children.length === 0 && /\b(?:LKRILLION|lkrillion)\b/i.test(node.textContent)) {
+                return {
+                    type: 'clone',
+                    name: 'Clone (LKrillion)',
+                    badge: 'CLONE',
+                    confidence: 'dom'
+                };
+            }
+        }
+
+        // Default to official Krillion site
+        return {
+            type: 'official',
+            name: 'Official (Krillion)',
+            badge: 'OFFICIAL',
+            confidence: 'default'
+        };
+    }
+
+    // =========================================================================
+    // 3. STATE & PERSISTENCE
     // =========================================================================
     let settings = loadSettings();
     let apiKey = loadApiKey();
@@ -93,6 +176,7 @@
 
     const runtime = {
         state: 'IDLE',
+        detectedSite: detectSite(),
         lastPrompt: '',
         lastAnswer: '—',
         currentWpm: '—',
@@ -259,6 +343,31 @@
                 letter-spacing: 1.1px;
                 color: #38bdf8;
                 text-shadow: 0 0 8px rgba(56, 189, 248, 0.45), 1px 1px 0px #f43f5e;
+            }
+
+            .kai-site-badge {
+                display: inline-block;
+                padding: 1px 5px;
+                font-size: 8.5px;
+                font-family: 'Silkscreen', monospace;
+                letter-spacing: 0.5px;
+                border-radius: 2px;
+                line-height: 1.2;
+                vertical-align: middle;
+            }
+
+            .kai-site-badge.clone {
+                background: rgba(167, 139, 250, 0.16);
+                border: 1px solid #a78bfa;
+                color: #c4b5fd;
+                text-shadow: 0 0 6px rgba(167, 139, 250, 0.5);
+            }
+
+            .kai-site-badge.official {
+                background: rgba(56, 189, 248, 0.16);
+                border: 1px solid #38bdf8;
+                color: #7dd3fc;
+                text-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
             }
 
             .kai-collapse-btn {
@@ -617,12 +726,15 @@
 
         const levels = ['low', 'medium', 'high'];
         const activeLvl = MODEL_MAP[levels[settings.thinkingLevel]] || MODEL_MAP.medium;
+        const site = detectSite();
+        runtime.detectedSite = site;
 
         hud.innerHTML = `
             <div class="kai-header">
                 <span class="kai-title">
                     <button id="kai-collapse-btn" class="kai-collapse-btn" type="button" title="Collapse / Expand Menu" aria-label="Collapse or expand menu" aria-expanded="${!settings.collapsed}">▼</button>
                     <span>KRILLION AI</span>
+                    <span id="kai-header-site-badge" class="kai-site-badge ${site.type}">${site.badge}</span>
                 </span>
                 <button id="kai-toggle-bot" class="kai-power-btn ${settings.enabled ? 'active' : ''}">
                     ${settings.enabled ? 'ON' : 'OFF'}
@@ -638,6 +750,10 @@
             <div class="kai-body">
                 <!-- STATUS PANEL -->
                 <div id="kai-panel-status" class="kai-panel active">
+                    <div class="kai-stat-box">
+                        <div class="kai-stat-k">Site Target</div>
+                        <div id="kai-st-site" class="kai-stat-v"><span class="kai-site-badge ${site.type}">${site.name}</span></div>
+                    </div>
                     <div class="kai-stat-box">
                         <div class="kai-stat-k">Engine State</div>
                         <div id="kai-st-state" class="kai-stat-v highlight">${settings.enabled ? 'IDLE' : 'PAUSED'}</div>
@@ -1003,8 +1119,23 @@
         if (hud) hud.classList.toggle('ghost-hidden', isGhostMode);
     }
 
+    function updateSiteBadge() {
+        const site = detectSite();
+        runtime.detectedSite = site;
+        const elSite = document.querySelector('#kai-st-site');
+        if (elSite) {
+            elSite.innerHTML = `<span class="kai-site-badge ${site.type}">${site.name}</span>`;
+        }
+        const elHeaderBadge = document.querySelector('#kai-header-site-badge');
+        if (elHeaderBadge) {
+            elHeaderBadge.textContent = site.badge;
+            elHeaderBadge.className = `kai-site-badge ${site.type}`;
+        }
+    }
+
     function setStatus(stateText, extra = {}) {
         runtime.state = stateText;
+        updateSiteBadge();
         const elState = document.querySelector('#kai-st-state');
         if (elState) elState.textContent = stateText;
 
@@ -1023,16 +1154,29 @@
     }
 
     // =========================================================================
-    // 4. DOM DISCOVERY (With Configurable Selectors + Smart Fallbacks)
+    // 5. DOM DISCOVERY (With Configurable Selectors + Smart Fallbacks)
     // =========================================================================
     function extractPromptFromContainer(container) {
         if (!container) return null;
+
+        // 1. In KrillionClone and modern Krillion, the question text is rendered inside an <h1> tag
+        const h1 = container.querySelector('h1');
+        if (h1 && h1.offsetParent !== null && h1.textContent.trim()) {
+            const h1Text = h1.textContent.trim();
+            if (!/^(?:THE DAILY DIVE|ENDLESS TRENCH|LKRILLION|KRILLION)/i.test(h1Text)) {
+                return h1Text;
+            }
+        }
+
+        // 2. Filtered fallback text search (ignoring prompt counters, rarity instructions, countdowns, and categories)
         const lines = Array.from(container.querySelectorAll('div, p, h1, h2, h3, span'))
             .map(n => n.textContent.trim())
             .filter(txt =>
                 txt.length > 5 &&
                 !/^PROMPT\s+\d+\s+OF\s+\d+$/i.test(txt) &&
-                !/rarer answers sink deeper/i.test(txt)
+                !/rarer answers sink deeper/i.test(txt) &&
+                !/descending\s*·\s*the clock starts in/i.test(txt) &&
+                !/^(?:Cinema & Film|Music & Audio|Sports & Athletics|Animals & Wildlife|Video Games & Tech|History & Mythology|Food, Drink & Culture|Geography & Landmarks|Pop Culture & Fandom|Science & Astronomy)$/i.test(txt)
             );
         if (lines.length > 0) {
             return lines.sort((a, b) => b.length - a.length)[0];
@@ -1102,7 +1246,7 @@
     function findDescendButton() {
         const buttons = document.querySelectorAll('button');
         for (const btn of buttons) {
-            if (btn.offsetParent !== null && !btn.disabled && /^DESCEND\b/i.test(btn.textContent.trim())) {
+            if (btn.offsetParent !== null && !btn.disabled && /^(?:DESCEND|SURFACE)\b/i.test(btn.textContent.trim())) {
                 return btn;
             }
         }
@@ -1111,8 +1255,12 @@
 
     function isDiveCompleteScreen() {
         if (findAnswerInput()) return false;
-        return hasVisibleFeedback(/DIVE\s*(?:#\d+\s*)?COMPLETE/i) ||
-            hasVisibleFeedback(/BETTER THAN\s+\d+%\s+OF\s+TODAY/i);
+        return (
+            hasVisibleFeedback(/(?:DIVE|UNLIMITED).*(?:COMPLETE|COMPLETED)/i) ||
+            hasVisibleFeedback(/BETTER THAN\s+\d+%\s+OF/i) ||
+            hasVisibleFeedback(/DIVE LOG/i) ||
+            (hasVisibleFeedback(/COMPLETED/i) && hasVisibleFeedback(/PTS|POINTS/i))
+        );
     }
 
     function hasVisibleFeedback(regex) {
@@ -1148,21 +1296,65 @@
         const hud = document.getElementById('krillion-ai-hud');
         let depth = null;
         let score = null;
-        const nodes = document.querySelectorAll('div, p, span');
-        for (const el of nodes) {
-            if (hud && hud.contains(el)) continue;
-            if (el.children.length !== 0 || el.offsetParent === null) continue;
-            const rect = el.getBoundingClientRect();
-            if (rect.top > 130) continue; // Top HUD bar only
-            const txt = el.textContent.trim();
-            const depthMatch = txt.match(/^(\d+(?:,\d+)*)\s*m$/i);
-            if (depthMatch && depth === null) {
-                depth = parseInt(depthMatch[1].replace(/,/g, ''), 10);
-                continue;
+
+        // 1. Check for labeled DEPTH and SCORE blocks (both clone & real site)
+        const labeledBlocks = document.querySelectorAll('div, section, header');
+        for (const block of labeledBlocks) {
+            if (hud && hud.contains(block)) continue;
+            if (block.offsetParent === null) continue;
+
+            const rect = block.getBoundingClientRect();
+            if (rect.top > 160) continue; // Top HUD bar only
+
+            const text = block.textContent.trim();
+
+            // Check combined "DEPTH / SCORE" block (used in Unlimited mode on Clone)
+            // Example: "DEPTH / SCORE\n-1,000m · 250" or "0m · 0"
+            if (/DEPTH\s*\/\s*SCORE/i.test(text)) {
+                const combinedMatch = text.match(/-?(\d+(?:,\d+)*)\s*m\s*[·•\/-]\s*(\d+(?:,\d+)*)/i);
+                if (combinedMatch) {
+                    if (depth === null) depth = parseInt(combinedMatch[1].replace(/,/g, ''), 10);
+                    if (score === null) score = parseInt(combinedMatch[2].replace(/,/g, ''), 10);
+                }
             }
-            const scoreMatch = txt.match(/^\d+(?:,\d+)*$/);
-            if (scoreMatch && score === null) {
-                score = parseInt(txt.replace(/,/g, ''), 10);
+
+            // Check individual DEPTH label
+            if (depth === null && /^DEPTH$/i.test(text)) {
+                const sibling = block.nextElementSibling;
+                if (sibling) {
+                    const m = sibling.textContent.trim().match(/^-?(\d+(?:,\d+)*)\s*m$/i);
+                    if (m) depth = parseInt(m[1].replace(/,/g, ''), 10);
+                }
+            }
+
+            // Check individual SCORE label
+            if (score === null && /^SCORE$/i.test(text)) {
+                const sibling = block.nextElementSibling;
+                if (sibling) {
+                    const m = sibling.textContent.trim().match(/^(\d+(?:,\d+)*)/);
+                    if (m) score = parseInt(m[1].replace(/,/g, ''), 10);
+                }
+            }
+        }
+
+        // 2. Generic fallback: inspect top HUD bar nodes
+        if (depth === null || score === null) {
+            const nodes = document.querySelectorAll('div, p, span');
+            for (const el of nodes) {
+                if (hud && hud.contains(el)) continue;
+                if (el.children.length !== 0 || el.offsetParent === null) continue;
+                const rect = el.getBoundingClientRect();
+                if (rect.top > 160) continue; // Top HUD bar only
+                const txt = el.textContent.trim();
+                const depthMatch = txt.match(/^-?(\d+(?:,\d+)*)\s*m$/i);
+                if (depthMatch && depth === null) {
+                    depth = parseInt(depthMatch[1].replace(/,/g, ''), 10);
+                    continue;
+                }
+                const scoreMatch = txt.match(/^\d+(?:,\d+)*$/);
+                if (scoreMatch && score === null) {
+                    score = parseInt(txt.replace(/,/g, ''), 10);
+                }
             }
         }
         return { depth, score };
@@ -1206,9 +1398,14 @@
         return new Promise((resolve, reject) => {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-            const tierRubric = SCORE_TIERS.map(t => `- ${t.name} (${t.pts} pts): ${t.desc}`).join('\n');
+            const site = detectSite();
+            const gameName = site.type === 'clone' ? 'LKrillion' : 'Krillion';
+            const tierRubric = SCORE_TIERS.map(t => {
+                const tierName = (t.pts === 100 && site.type === 'clone') ? 'One in a LKrillion' : t.name;
+                return `- ${tierName} (${t.pts} pts): ${t.desc}`;
+            }).join('\n');
             const systemInstruction = [
-                'You are playing Krillion, an international word trivia game with 6 rarity tiers:',
+                `You are playing ${gameName}, an international word trivia game with 6 rarity tiers:`,
                 tierRubric,
                 'CRITICAL ANTI-CLICHE RULE: Avoid the Too Clever (15 pts) trap! When asked for obscure answers, do NOT pick the first 2-3 clever trivia cliches that immediately come to mind (e.g. Bhutan, Djibouti, Capybara, Platypus, Axolotl, Vantablack, Andorra)—other players and AIs pick those and only get 15 pts.',
                 'Think globally across every culture, language, country, religion, mythology, history, cuisine, and niche domain worldwide, while ensuring the answer is 100% real, verifiable, and strictly satisfies every constraint in the prompt.',
@@ -1598,6 +1795,8 @@
                 createHUD();
             }
 
+            updateSiteBadge();
+
             if (!settings.enabled) return;
 
             // Pause on the end-of-dive summary screen (e.g. "DIVE #128 COMPLETE")
@@ -1646,5 +1845,8 @@
     // Bootstrap
     injectStyles();
     createHUD();
+    const bootSite = detectSite();
+    runtime.detectedSite = bootSite;
+    console.log(`[Krillion AI] Booted on ${bootSite.name} (signature: ${bootSite.confidence})`);
     startObserverLoop();
 })();

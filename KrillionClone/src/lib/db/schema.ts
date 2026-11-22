@@ -314,3 +314,87 @@ export const bannedEntities = pgTable("banned_entities", {
   bannedAt: bigint("banned_at", { mode: "number" }).notNull(),
   expiresAt: bigint("expires_at", { mode: "number" }), // null if permanent
 });
+
+// ============================================================================
+// 8. DUELS (HEAD-TO-HEAD ASYNCHRONOUS CHALLENGES)
+// ============================================================================
+export const duels = pgTable(
+  "duels",
+  {
+    id: text("id").primaryKey(), // e.g. duel_c91a82f
+    date: text("date").notNull(), // Daily dive date prompts are based on
+    challengerId: text("challenger_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    opponentId: text("opponent_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    challengerRunId: text("challenger_run_id").notNull(),
+    opponentRunId: text("opponent_run_id"),
+    challengerScore: integer("challenger_score").notNull(),
+    opponentScore: integer("opponent_score"),
+    challengerDepth: integer("challenger_depth").notNull(),
+    opponentDepth: integer("opponent_depth"),
+    status: text("status").notNull().default("pending"), // "pending" | "completed" | "expired"
+    winnerId: text("winner_id").references(() => users.id, {
+      onDelete: "set null",
+    }), // null if tie or pending
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(), // 12h
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+    completedAt: bigint("completed_at", { mode: "number" }),
+  },
+  (t) => [
+    index("duels_challenger_idx").on(t.challengerId),
+    index("duels_opponent_idx").on(t.opponentId),
+    index("duels_status_created_idx").on(t.status, t.createdAt),
+    index("duels_winner_idx").on(t.winnerId, t.completedAt),
+  ]
+);
+
+export const duelRoundSnapshots = pgTable(
+  "duel_round_snapshots",
+  {
+    id: serial("id").primaryKey(),
+    duelId: text("duel_id")
+      .notNull()
+      .references(() => duels.id, { onDelete: "cascade" }),
+    playerId: text("player_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roundIndex: integer("round_index").notNull(), // 0..6
+    promptId: text("prompt_id").notNull(),
+    submittedAnswer: text("submitted_answer").notNull(),
+    matchedCanonical: text("matched_canonical"),
+    tier: text("tier").notNull(),
+    score: integer("score").notNull(),
+    depthMeters: integer("depth_meters").notNull(),
+    submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    index("duel_snapshots_duel_player_idx").on(t.duelId, t.playerId, t.roundIndex),
+  ]
+);
+
+// ============================================================================
+// 9. IN-APP NOTIFICATIONS
+// ============================================================================
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // "duel_completed" | "duel_expired" | "duel_challenge"
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    linkUrl: text("link_url"),
+    readAt: bigint("read_at", { mode: "number" }),
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    index("notifications_user_exp_idx").on(t.userId, t.expiresAt),
+    index("notifications_user_read_idx").on(t.userId, t.readAt),
+  ]
+);

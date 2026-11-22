@@ -48,7 +48,8 @@ Located in [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillio
 
 ### Overview
 
-- **Target Sites:** Automatically matches `https://krillion.io/*`, `https://*.krillion.io/*`, `http://localhost:*/*`, and `http://127.0.0.1:*/*`.
+- **Target Sites:** Automatically matches `https://krillion.io/*`, `https://*.krillion.io/*`, `https://lkrillion.io/*`, `https://*.lkrillion.io/*`, `http://localhost:*/*`, and `http://127.0.0.1:*/*`.
+- **Automatic Site Detection (Non-IP/Domain):** Intelligently detects whether you are playing on the clone website (**LKrillion**) or the official site (**Krillion**) using DOM signatures, document title, and storage signatures without relying on IP or hostname checks. Displays the active environment directly in the cyber HUD status panel and header badge.
 - **Underlying Engine:** Powered by the **Google Gemini API** (`generativelanguage.googleapis.com`) with automated model fallback chains.
 - **Human Emulation:** Uses randomized typing speeds (WPM), inter-keystroke jitter, and customizable thinking delays to bypass bot-detection heuristics and feel indistinguishable from human play.
 
@@ -84,6 +85,11 @@ Located in [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillio
 6. **Smart DOM Observers:**
    - Watches for round transitions, countdown timers, and answer inputs without manual user intervention.
    - Automatically focuses inputs, types out characters sequentially, and triggers the `DIVE` descent button.
+7. **LKrillion Clone & Unlimited Mode Compatibility:**
+   - Seamlessly supports `h1` prompt extraction alongside category badges without misidentifying category names as questions.
+   - Fully supports both `DESCEND ▼` and final round `SURFACE ▲` buttons.
+   - Reads both standard Daily Dive and Unlimited combined `DEPTH / SCORE` top bars with negative depth offsets (`-1,000m`).
+   - Detects dive completion across Daily, Unlimited, and Archive modes.
 
 ### Installation & Browser Setup
 

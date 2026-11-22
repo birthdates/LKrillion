@@ -103,12 +103,12 @@ export async function generateSinglePromptAnswers(
 - "schooler": 5 to 8 common answers.
 - "plankton": 5 to 8 universally recognizable blurt-out answers (e.g. France, Finland, Fiji) to PROTECT DAILY STREAKS.`
     : `TARGET TIERS FOR THIS EXPANSIVE PROMPT (total 65 to 85 answers):
-- "krillion": 2 to 4 trench-floor gems (+100 pts) - hyper obscure, ultra niche.
-- "deepcut": 10 to 14 deep lore answers.
-- "rare": 18 to 25 uncommon answers.
-- "tooclever": 6 to 10 false-obscurity trap answers.
-- "schooler": 20 to 30 common answers.
-- "plankton": 8 to 12 obvious default answers to PROTECT DAILY STREAKS.`;
+- "krillion": 2 to 4 trench-floor gems (+100 pts) - hyper-obscure, ultra-niche arcana.
+- "deepcut": 18 to 24 deep lore answers (+75 pts) - specific named weapons, quest rewards, franchise lore, cult favorites (e.g. Wunderwaffe DG-2, Wabbajack, Soul Reaver, Timor-Leste, Comoros, Vanuatu, Custom Robo).
+- "rare": 18 to 24 franchise-staple answers (+50 pts) - recognizable to gamers, fans, or geography enthusiasts (e.g. Needler, Energy Sword, Gravity Gun, Hidden Blade, Keyblade, Blades of Chaos, Bahrain, Brunei, Fiji, Maldives, Fire Emblem, Pikmin).
+- "tooclever": 6 to 10 false-obscurity trap answers (+15 pts) - gotchas and clichés (e.g. BFG 9000, Portal Gun, Death Star, Greenland, Puerto Rico).
+- "schooler": 10 to 16 common answers (+25 pts) - standard pop-culture/geography (e.g. Master Sword, Buster Sword, Phaser, Ray Gun, Indonesia, Philippines, Cuba, Metroid, Donkey Kong).
+- "plankton": 6 to 10 universally obvious blurt-outs (+10 pts) - anyone knows these (e.g. Lightsaber, Mjolnir, Batarang, Captain America's Shield, Japan, United Kingdom, Australia, Super Mario, Pokemon, Zelda) to PROTECT DAILY STREAKS.`;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const promptText = `You are generating the authoritative answer bank for LKrillion:

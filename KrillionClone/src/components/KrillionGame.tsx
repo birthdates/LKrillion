@@ -119,6 +119,12 @@ export default function KrillionGame({
   answerRef.current = answer;
   const rejectedGuessRef = useRef<string | null>(null);
   rejectedGuessRef.current = rejectedGuess;
+  const [isEchoing, setIsEchoing] = useState(false);
+  const rejectedGuessesRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    rejectedGuessesRef.current.clear();
+  }, [session?.currentRound]);
 
   const loadToday = useCallback(async () => {
     try {
@@ -213,10 +219,28 @@ export default function KrillionGame({
       const currentPrompt = prompts[session.currentRound];
       if (!currentPrompt) return;
 
-      setSubmitting(true);
-      playSfx(value.trim() ? "submit" : "submit_soft");
-
+      const trimmed = value.trim();
+      const normInput = trimmed.toLowerCase();
       const isConfirming = !!pendingConfirmation;
+
+      // 0ms Client-side Instant Rejection for empty, single char, or repeat misses
+      if (!isTimeout) {
+        if (!trimmed || trimmed.length < 2) {
+          playSfx("reject");
+          setRejectedGuess(trimmed || "—");
+          return;
+        }
+
+        if (!isConfirming && rejectedGuessesRef.current.has(normInput)) {
+          playSfx("reject");
+          setRejectedGuess(trimmed);
+          return;
+        }
+      }
+
+      setSubmitting(true);
+      setIsEchoing(true);
+      playSfx(trimmed ? "submit" : "submit_soft");
 
       try {
         const res = await fetch("/api/check-answer", {
@@ -255,6 +279,9 @@ export default function KrillionGame({
 
         if (data.rejected) {
           playSfx("reject");
+          if (normInput) {
+            rejectedGuessesRef.current.add(normInput);
+          }
           setRejectedGuess(data.submittedAnswer || value);
           setPendingConfirmation(null);
           if (settings.clearRejected) setAnswer("");
@@ -336,6 +363,7 @@ export default function KrillionGame({
           }, descentDuration);
         }
       } finally {
+        setIsEchoing(false);
         setSubmitting(false);
       }
     },
@@ -1013,7 +1041,7 @@ export default function KrillionGame({
                   <>
 
                 {rejectedGuess && !pendingConfirmation && (
-                  <div className="text-center text-lg text-[#ff9f43] tracking-wide">
+                  <div className="text-center text-lg text-[#ff5d8f] tracking-wide animate-shake select-none">
                     &ldquo;{rejectedGuess}&rdquo;: no echo. try again
                   </div>
                 )}
@@ -1060,15 +1088,23 @@ export default function KrillionGame({
                             setPendingConfirmation(null);
                           }
                         }}
-                        placeholder="type one answer..."
-                        className="flex-1 bg-[#050a14]/90 border-2 border-[#4de3ff] px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none"
+                        placeholder={isEchoing ? "echoing..." : "type one answer..."}
+                        className={`flex-1 bg-[#050a14]/90 border-2 px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none transition-all ${
+                          isEchoing
+                            ? "border-white animate-echo-pulse text-[#4de3ff]"
+                            : "border-[#4de3ff]"
+                        }`}
                       />
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="px-6 py-3 bg-[#ff5d8f] text-[#050a14] text-2xl tracking-widest hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        className={`px-6 py-3 text-[#050a14] text-2xl tracking-widest cursor-pointer transition-all ${
+                          isEchoing
+                            ? "bg-[#4de3ff] shadow-[0_0_20px_#4de3ff] animate-pulse"
+                            : "bg-[#ff5d8f] hover:opacity-90 disabled:opacity-50"
+                        }`}
                       >
-                        DIVE
+                        {isEchoing ? "ECHO..." : "DIVE"}
                       </button>
                     </div>
                     <div className="w-full h-1 bg-[#101d33] overflow-hidden">

@@ -1,4 +1,4 @@
-import { asc, desc, eq, and } from "drizzle-orm";
+import { asc, desc, eq, and, inArray } from "drizzle-orm";
 import { db } from "../db";
 import {
   dailyDives,
@@ -144,20 +144,84 @@ export async function syncSessionState(playerId: string, date: string) {
   return { session, results };
 }
 
-const promptAnswerCache = new Map<string, (typeof promptAnswers.$inferSelect)[]>();
+export interface CachedPromptBank {
+  rows: (typeof promptAnswers.$inferSelect)[];
+  exactMap: Map<string, typeof promptAnswers.$inferSelect>;
+  aliasMap: Map<string, typeof promptAnswers.$inferSelect>;
+}
+
+const promptBankCache = new Map<string, CachedPromptBank>();
+
+export function buildPromptBank(
+  rows: (typeof promptAnswers.$inferSelect)[]
+): CachedPromptBank {
+  const exactMap = new Map<string, typeof promptAnswers.$inferSelect>();
+  const aliasMap = new Map<string, typeof promptAnswers.$inferSelect>();
+
+  for (const r of rows) {
+    const norm = r.normalized;
+    if (norm && !exactMap.has(norm)) {
+      exactMap.set(norm, r);
+    }
+    let aliases: string[] = [];
+    try {
+      aliases = JSON.parse(r.aliasesJson || "[]") as string[];
+    } catch {
+      aliases = [];
+    }
+    (r as typeof r & { parsedAliases?: string[] }).parsedAliases = aliases;
+    for (const a of aliases) {
+      const an = normalizeAnswer(a);
+      if (an && !aliasMap.has(an) && !exactMap.has(an)) {
+        aliasMap.set(an, r);
+      }
+    }
+  }
+
+  return { rows, exactMap, aliasMap };
+}
 
 export function clearPromptAnswerCache(promptId?: string) {
   if (promptId) {
-    promptAnswerCache.delete(promptId);
+    promptBankCache.delete(promptId);
   } else {
-    promptAnswerCache.clear();
+    promptBankCache.clear();
+  }
+}
+
+export async function prewarmPromptAnswers(promptIds: string[]) {
+  const missing = promptIds.filter((id) => !promptBankCache.has(id));
+  if (missing.length === 0) return;
+
+  try {
+    const rows = await db
+      .select()
+      .from(promptAnswers)
+      .where(inArray(promptAnswers.promptId, missing));
+
+    const grouped = new Map<string, (typeof promptAnswers.$inferSelect)[]>();
+    for (const r of rows) {
+      let list = grouped.get(r.promptId);
+      if (!list) {
+        list = [];
+        grouped.set(r.promptId, list);
+      }
+      list.push(r);
+    }
+
+    for (const id of missing) {
+      const list = grouped.get(id) ?? [];
+      promptBankCache.set(id, buildPromptBank(list));
+    }
+  } catch (err) {
+    console.warn("[DiveEngine] Failed to prewarm prompt answers:", err);
   }
 }
 
 export async function matchPromptAnswer(
   promptId: string,
   rawAnswer: string,
-  promptText?: string,
+  _promptText?: string,
   templateKey?: string | null,
   paramsJson?: string | null
 ): Promise<{
@@ -171,7 +235,7 @@ export async function matchPromptAnswer(
     return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
   }
 
-  // 0. Zero-copy Dataset Engine lookup (IMDb, Geo, Wikidata)
+  // 0. Zero-copy Dataset Engine lookup (IMDb, Geo, Wikidata) (< 0.05ms)
   if (templateKey) {
     const dsMatch = await matchDatasetPrompt(templateKey, paramsJson, rawAnswer);
     if (dsMatch) {
@@ -179,17 +243,41 @@ export async function matchPromptAnswer(
     }
   }
 
-  // 1. In-memory / Pre-seeded PostgreSQL answer bank (Instant < 0.1ms)
-  let candidates = promptAnswerCache.get(promptId);
-  if (!candidates) {
-    candidates = await db
+  // 1. In-memory Answer Bank with O(1) exact and alias lookups (Instant < 0.01ms)
+  let bank = promptBankCache.get(promptId);
+  if (!bank) {
+    const rows = await db
       .select()
       .from(promptAnswers)
       .where(eq(promptAnswers.promptId, promptId));
-    promptAnswerCache.set(promptId, candidates);
+    bank = buildPromptBank(rows);
+    promptBankCache.set(promptId, bank);
   }
 
-  const localMatch = findBestAnswerMatch(rawAnswer, candidates);
+  // Fast O(1) exact match
+  const exactMatch = bank.exactMap.get(norm);
+  if (exactMatch) {
+    return {
+      tier: exactMatch.tier as TierId,
+      score: exactMatch.score,
+      matchedCanonical: exactMatch.canonical,
+      wasFuzzy: false,
+    };
+  }
+
+  // Fast O(1) alias match
+  const aliasMatch = bank.aliasMap.get(norm);
+  if (aliasMatch) {
+    return {
+      tier: aliasMatch.tier as TierId,
+      score: aliasMatch.score,
+      matchedCanonical: aliasMatch.canonical,
+      wasFuzzy: false,
+    };
+  }
+
+  // Fast fuzzy, segment, Roman numeral, and acronym match (< 0.15ms)
+  const localMatch = findBestAnswerMatch(rawAnswer, bank.rows);
   if (localMatch) {
     return {
       tier: localMatch.row.tier as TierId,
@@ -199,35 +287,6 @@ export async function matchPromptAnswer(
     };
   }
 
-  // 2. Fast live Gemini fallback judge with strict 800ms cap (for deep unlisted gems)
-  if (promptText && norm.length >= 3) {
-    const judged = await judgeAnswerWithGemini(promptText, rawAnswer);
-    if (judged) {
-      const score = TIERS[judged.tier].score;
-      const canonNorm = normalizeAnswer(judged.canonical);
-      const aliases = canonNorm !== norm ? [rawAnswer.trim()] : [];
-
-      const inserted = await db.insert(promptAnswers).values({
-        promptId,
-        canonical: judged.canonical,
-        normalized: canonNorm || norm,
-        aliasesJson: JSON.stringify(aliases),
-        tier: judged.tier,
-        score,
-      }).returning();
-
-      if (inserted[0]) {
-        candidates.push(inserted[0]);
-      }
-
-      return {
-        tier: judged.tier,
-        score,
-        matchedCanonical: judged.canonical,
-        wasFuzzy: canonNorm !== norm && canonNorm.length >= 3,
-      };
-    }
-  }
-
+  // Instant miss without blocking on synchronous Gemini network calls!
   return { tier: "miss", score: 0, matchedCanonical: null, wasFuzzy: false };
 }

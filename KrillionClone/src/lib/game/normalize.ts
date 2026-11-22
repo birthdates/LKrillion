@@ -56,9 +56,20 @@ export function damerauLevenshtein(a: string, b: string): number {
 export interface AnswerCandidateRow {
   canonical: string;
   normalized: string;
-  aliasesJson: string;
+  aliasesJson: string | null;
   tier: string;
   score: number;
+  parsedAliases?: string[];
+}
+
+export function getRowAliases(row: AnswerCandidateRow): string[] {
+  if (row.parsedAliases) return row.parsedAliases;
+  try {
+    row.parsedAliases = JSON.parse(row.aliasesJson || "[]") as string[];
+  } catch {
+    row.parsedAliases = [];
+  }
+  return row.parsedAliases;
 }
 
 /**
@@ -410,7 +421,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
     if (row.normalized === norm) {
       return { row, wasFuzzy: false };
     }
-    const aliases: string[] = JSON.parse(row.aliasesJson || "[]");
+    const aliases = getRowAliases(row);
     for (const alias of aliases) {
       if (normalizeAnswer(alias) === norm) {
         return { row, wasFuzzy: false };
@@ -454,7 +465,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
           return { row, wasFuzzy: true };
         }
       }
-      const aliases: string[] = JSON.parse(row.aliasesJson || "[]");
+      const aliases = getRowAliases(row);
       for (const alias of aliases) {
         const aliasAcrs = getCandidateAcronyms(alias);
         for (const acr of aliasAcrs) {
@@ -475,7 +486,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
 
   for (const row of candidates) {
     const targets = [row.normalized];
-    const aliases: string[] = JSON.parse(row.aliasesJson || "[]");
+    const aliases = getRowAliases(row);
     for (const alias of aliases) {
       const an = normalizeAnswer(alias);
       if (an.length >= 3) targets.push(an);

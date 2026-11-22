@@ -9,13 +9,13 @@ import { tierFromPercentile } from "../src/lib/ai/dataset-matcher";
 function runTests() {
   console.log("=== 1. Testing validatePromptAnswers (Expansive Pool Requirements) ===");
 
-  // Test Case A: Valid Expansive Pool (77 answers, all 6 tiers, 3 Krillion gems)
+  // Test Case A: Valid Expansive Pool (77 answers, all 6 tiers, 3 Krillion gems, balanced Rares & Deep Cuts)
   const answersA: TierAnswer[] = [];
   for (let i = 1; i <= 10; i++) answersA.push({ canonical: `Plankton Weapon ${i}`, tier: "plankton" });
   for (let i = 1; i <= 8; i++) answersA.push({ canonical: `Too Clever Weapon ${i}`, tier: "tooclever" });
-  for (let i = 1; i <= 24; i++) answersA.push({ canonical: `Schooler Weapon ${i}`, tier: "schooler" });
-  for (let i = 1; i <= 18; i++) answersA.push({ canonical: `Rare Weapon ${i}`, tier: "rare" });
-  for (let i = 1; i <= 14; i++) answersA.push({ canonical: `Deep Cut Weapon ${i}`, tier: "deepcut" });
+  for (let i = 1; i <= 14; i++) answersA.push({ canonical: `Schooler Weapon ${i}`, tier: "schooler" });
+  for (let i = 1; i <= 22; i++) answersA.push({ canonical: `Rare Weapon ${i}`, tier: "rare" });
+  for (let i = 1; i <= 20; i++) answersA.push({ canonical: `Deep Cut Weapon ${i}`, tier: "deepcut" });
   for (let i = 1; i <= 3; i++) answersA.push({ canonical: `Krillion Weapon ${i}`, tier: "krillion" });
 
   const validExpansivePool: PromptCandidate = {
@@ -55,6 +55,27 @@ function runTests() {
     `Expected minimum 50 answers failure reason, got: ${valB.reasons.join("; ")}`
   );
   console.log("✓ Rejection of < 50 answers for expansive prompts passed");
+
+  // Test Case B2: Ineligible Expansive Candidate (Bloated Schooler Pool)
+  const bloatedSchoolerPool: PromptCandidate = {
+    text: "Name a fictional weapon",
+    category: "Pop Culture",
+    archetype: "expansive",
+    answers: [
+      ...Array.from({ length: 6 }, (_, i) => ({ canonical: `Plankton ${i}`, tier: "plankton" as const })),
+      ...Array.from({ length: 30 }, (_, i) => ({ canonical: `Schooler ${i}`, tier: "schooler" as const })),
+      ...Array.from({ length: 10 }, (_, i) => ({ canonical: `Rare ${i}`, tier: "rare" as const })),
+      ...Array.from({ length: 4 }, (_, i) => ({ canonical: `Deepcut ${i}`, tier: "deepcut" as const })),
+      ...Array.from({ length: 2 }, (_, i) => ({ canonical: `Krillion ${i}`, tier: "krillion" as const })),
+    ],
+  };
+  const valB2 = validatePromptAnswers(bloatedSchoolerPool);
+  console.assert(!valB2.valid, "Expected bloatedSchoolerPool to be rejected");
+  console.assert(
+    valB2.reasons.some((r) => r.includes("Schooler tier is bloated")),
+    `Expected bloated schooler reason, got: ${valB2.reasons.join("; ")}`
+  );
+  console.log("✓ Rejection of bloated Schooler pool (>18 answers) passed");
 
   console.log("\n=== 2. Testing validatePromptAnswers (Calibrated Constrained Requirements) ===");
 

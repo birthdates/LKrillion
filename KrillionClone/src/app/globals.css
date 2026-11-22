@@ -91,3 +91,23 @@ body::-webkit-scrollbar {
 .animate-slide-up-fade {
   animation: slideUpFade 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+.animate-shake {
+  animation: shake 0.28s ease-in-out;
+}
+
+@keyframes echoPulse {
+  0% { box-shadow: 0 0 0 0 rgba(77, 227, 255, 0.7); }
+  70% { box-shadow: 0 0 0 12px rgba(77, 227, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(77, 227, 255, 0); }
+}
+
+.animate-echo-pulse {
+  animation: echoPulse 0.4s ease-out;
+}

@@ -151,12 +151,22 @@ export function validatePromptAnswers(prompt: PromptCandidate): ValidationResult
     if (counts.deepcut < 5) reasons.push(`Constrained prompt requires >= 5 Deep Cut answers (got ${counts.deepcut})`);
     if (counts.krillion < 1) reasons.push(`Constrained prompt requires >= 1 Krillion answer (got ${counts.krillion})`);
   } else {
-    // Expansive prompt
+    // Expansive prompt (60–85+ answers)
     if (total < MINIMUM_EXPANSIVE_ANSWERS) {
       reasons.push(
         `Expansive prompt total valid answers (${total}) is below required minimum of ${MINIMUM_EXPANSIVE_ANSWERS}`
       );
     }
+    if (counts.plankton < 5) reasons.push(`Expansive prompt requires >= 5 Plankton answers (got ${counts.plankton})`);
+    if (counts.schooler < 8) reasons.push(`Expansive prompt requires >= 8 Schooler answers (got ${counts.schooler})`);
+    if (counts.schooler > 18) {
+      reasons.push(
+        `Expansive prompt Schooler tier is bloated (${counts.schooler} answers, max 18 allowed). Shift franchise staples and lore to Rare (+50) or Deep Cut (+75).`
+      );
+    }
+    if (counts.rare < 15) reasons.push(`Expansive prompt requires >= 15 Rare answers (got ${counts.rare})`);
+    if (counts.deepcut < 15) reasons.push(`Expansive prompt requires >= 15 Deep Cut answers (got ${counts.deepcut})`);
+    if (counts.krillion < 2) reasons.push(`Expansive prompt requires >= 2 Krillion answers (got ${counts.krillion})`);
     if (missingTiers.length > 0) {
       reasons.push(`Missing required tiers with >= 1 answer: [${missingTiers.join(", ")}]`);
     }
@@ -192,14 +202,14 @@ export function getPromptGenerationRules(): string {
 
 3. **Reverse-Cascade Generation (Rarest First)**:
    - **"krillion" (One in a Krillion, 100 pts) [Exactly 2–4 answers]**:
-     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Zero sword").
+     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Tuvalu", "Nauru").
    - **"deepcut" (75 pts) [18–24 answers]**:
-     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, characters, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Needler", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "The Red Violin", "Fossa"). MUST have 18–24 answers!
+     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, quest rewards, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe DG-2", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "Timor-Leste", "Comoros", "Vanuatu"). MUST have 18–24 answers!
    - **"rare" (50 pts) [18–24 answers]**:
-     Iconic second-tier recognizable answers from major franchises or works (e.g. "Portal Gun", "Crowbar", "Master Sword", "Energy Sword", "Phaser", "Ray Gun", "Cheetah", "Snow leopard").
-   - **"tooclever" (15 pts) [6–10 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky (e.g. "BFG 9000", "Keyblade", "Excalibur II").
-   - **"schooler" (25 pts) [15–22 answers]**: Solid mid-tier, common/well-known answers (e.g. "Bow and arrow", "Katana", "AK-47", "Glock").
-   - **"plankton" (10 pts) [8–12 answers]**: Obvious default blurt-outs anyone blurts out (e.g. "Lightsaber", "Excalibur", "Mjolnir").
+     FRANCHISE STAPLES & SOLID ENTHUSIAST PICKS. Distinctive franchise weapons, regional nations, or famous works recognizable to medium enthusiasts (e.g. "Needler", "Energy Sword", "Gravity Gun", "Hidden Blade", "Keyblade", "Blades of Chaos", "Frostmourne", "Ashbringer", "Bahrain", "Brunei", "Fiji", "Maldives", "Fire Emblem", "Pikmin").
+   - **"tooclever" (15 pts) [6–10 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky, or non-sovereign territories (e.g. "BFG 9000", "Portal Gun", "Excalibur II", "Greenland", "Puerto Rico").
+   - **"schooler" (25 pts) [10–16 answers]**: Solid mid-tier, common/well-known answers (e.g. "Master Sword", "Buster Sword", "Phaser", "Ray Gun", "Crowbar", "Indonesia", "Philippines", "Cuba", "Metroid", "Donkey Kong").
+   - **"plankton" (10 pts) [6–10 answers]**: Obvious default blurt-outs anyone on the street knows (e.g. "Lightsaber", "Excalibur", "Mjolnir", "Batarang", "Captain America's Shield", "Japan", "United Kingdom", "Australia", "Super Mario", "Pokemon").
 
 4. **Guaranteed 6 Tiers**:
    - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2, deepcut >= 15, rare >= 15, tooclever >= 5, schooler >= 12, plankton >= 5.
