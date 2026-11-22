@@ -476,19 +476,19 @@ export default function OceanCanvas({
             ? 16 + Math.random() * 8
             : 12 + Math.random() * 4,
       speed: isBlizzard
-        ? 260 + Math.random() * 180
+        ? 180 + Math.random() * 125
         : isGentleSnow
-          ? 28 + Math.random() * 32
+          ? 20 + Math.random() * 22
           : isStorm
-            ? 540 + Math.random() * 140
-            : 400 + Math.random() * 80,
+            ? 380 + Math.random() * 100
+            : 280 + Math.random() * 55,
       drift: isBlizzard
-        ? 280 + Math.random() * 140
+        ? 195 + Math.random() * 100
         : isGentleSnow
-          ? 12 + Math.random() * 18
+          ? 8 + Math.random() * 12
           : isStorm
-            ? 85 + Math.random() * 35
-            : 35 + Math.random() * 15,
+            ? 60 + Math.random() * 25
+            : 25 + Math.random() * 10,
     }));
 
     // More bubbles (48) so deeper biomes & fast descents show dense small packs
@@ -966,18 +966,18 @@ export default function OceanCanvas({
         // Trochoidal steepened wave profile with traveling wave packet modulation
         // (uneven peaks: surging rogue crests up to 38px and deep troughs, plus turbulent cross-seas chop)
         waveYAt = (x: number) => {
-          const theta1 = x * 0.0092 - t * 3.4;
+          const theta1 = x * 0.0092 - t * 2.38;
           // Trochoidal harmonic steepening: sharp pointed crests, broad deep troughs
           const steepCrest =
             Math.sin(theta1) +
             0.44 * Math.sin(theta1 * 2) -
             0.18 * Math.sin(theta1 * 3);
           // Wave packet envelope creates uneven peaks (surging sets vs intermediate waves)
-          const envelope = 0.68 + 0.44 * Math.sin(x * 0.0031 - t * 0.75);
+          const envelope = 0.68 + 0.44 * Math.sin(x * 0.0031 - t * 0.52);
           // Turbulent secondary cross-seas and chaotic chop
           const crossChop =
-            Math.sin(x * 0.022 + t * 4.2) * Math.cos(x * 0.011 - t * 2.1) * 6.5 +
-            Math.sin(x * 0.045 - t * 6.0) * 2.8;
+            Math.sin(x * 0.022 + t * 2.94) * Math.cos(x * 0.011 - t * 1.47) * 6.5 +
+            Math.sin(x * 0.045 - t * 4.2) * 2.8;
 
           return surfaceY + envelope * 32 * steepCrest + crossChop;
         };
@@ -986,17 +986,17 @@ export default function OceanCanvas({
         // Wind-shear asymmetric leaning sawtooth waves driven by gale-force arctic winds
         // (steep breaking leeward face, gust surge modulation, and high-frequency frozen spray chop)
         waveYAt = (x: number) => {
-          const theta = x * 0.0084 - t * 3.1;
+          const theta = x * 0.0084 - t * 2.15;
           // Skewed phase angle creates asymmetric leaning waves (wind-shear Stokes drift)
           const thetaSkew = theta + 0.46 * Math.sin(theta);
           const windWave =
             Math.sin(thetaSkew) + 0.35 * Math.cos(thetaSkew * 1.75);
           // Gust envelope surges
-          const gust = 0.72 + 0.38 * Math.sin(x * 0.0038 - t * 0.95);
+          const gust = 0.72 + 0.38 * Math.sin(x * 0.0038 - t * 0.66);
           // High-frequency frozen slush/spray chop
           const freezeChop =
-            Math.sin(x * 0.034 - t * 4.8) * 5.2 +
-            Math.sin(x * 0.068 + t * 3.5) * 2.8;
+            Math.sin(x * 0.034 - t * 3.36) * 5.2 +
+            Math.sin(x * 0.068 + t * 2.45) * 2.8;
 
           return surfaceY + gust * 26 * windWave + freezeChop;
         };
@@ -1005,11 +1005,11 @@ export default function OceanCanvas({
         // Moderate accelerated swells with raindrop surface dimpling ripples
         waveYAt = (x: number) => {
           const swell =
-            Math.sin(x * 0.0095 - t * 1.95) * 17 +
-            Math.sin(x * 0.0048 + t * 0.85) * 6.5;
+            Math.sin(x * 0.0095 - t * 1.36) * 17 +
+            Math.sin(x * 0.0048 + t * 0.59) * 6.5;
           const rainRipples =
-            Math.sin(x * 0.042 - t * 3.6) *
-            Math.cos(x * 0.021 + t * 1.8) *
+            Math.sin(x * 0.042 - t * 2.52) *
+            Math.cos(x * 0.021 + t * 1.26) *
             3.2;
           return surfaceY + swell + rainRipples;
         };
@@ -1019,15 +1019,15 @@ export default function OceanCanvas({
         // (reflective canvas for the aurora borealis dancing overhead)
         waveYAt = (x: number) =>
           surfaceY +
-          Math.sin(x * 0.0062 - t * 0.95) * 12 +
-          Math.sin(x * 0.0125 + t * 0.45) * 4.5;
+          Math.sin(x * 0.0062 - t * 0.66) * 12 +
+          Math.sin(x * 0.0125 + t * 0.31) * 4.5;
       } else {
         // --- 5. CALM / CLEAR / GOLDEN HOUR / NIGHT (DEFAULT) ---
         // Classic dual undulating rolling ocean swells
         waveYAt = (x: number) =>
           surfaceY +
-          Math.sin(x * 0.0095 - t * 1.25) * 14 +
-          Math.sin(x * 0.0045 + t * 0.62) * 5.3;
+          Math.sin(x * 0.0095 - t * 0.88) * 14 +
+          Math.sin(x * 0.0045 + t * 0.43) * 5.3;
       }
 
       const boatX = width * 0.19;
@@ -1185,7 +1185,7 @@ export default function OceanCanvas({
 
         for (const cl of clouds) {
           if (!lowPowerRef.current) {
-            cl.x += cl.speed * (isStorm ? 1.8 : 1) * dt;
+            cl.x += cl.speed * (isStorm || isBlizzard ? 1.25 : 1) * dt;
             if (cl.x > width + 60) cl.x = -260;
           }
           drawPixelCloud(
@@ -1411,7 +1411,7 @@ export default function OceanCanvas({
             d.y += d.speed * dt;
             if (isGentleSnow) {
               // Gentle horizontal waver for soft snowflakes
-              d.x += (d.drift + Math.sin(t * 2.2 + d.y * 0.04) * 16) * dt;
+              d.x += (d.drift + Math.sin(t * 1.5 + d.y * 0.04) * 12) * dt;
             } else {
               d.x += d.drift * dt;
             }
@@ -1431,8 +1431,8 @@ export default function OceanCanvas({
                 splashes.push({
                   x: d.x,
                   y: waterTop,
-                  vx: 32 + Math.random() * 45,
-                  vy: -(12 + Math.random() * 18),
+                  vx: (32 + Math.random() * 45) * 0.7,
+                  vy: -(12 + Math.random() * 18) * 0.7,
                   life: 0,
                   maxLife: 0.2,
                 });
