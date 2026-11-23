@@ -1,15 +1,24 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { asc, count, desc, eq, inArray } from "drizzle-orm";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { archivedGames } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { GAME_CONFIG } from "@/lib/game/constants";
 import { PackedResultPayload } from "@/lib/game/result-codec";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { resolveServerI18n } from "@/lib/i18n/server";
 
 const MAX_ARCHIVED_GAMES = 100;
+const DEFAULT_ARCHIVE_PAGE_SIZE = 10;
+const MAX_ARCHIVE_PAGE_SIZE = 50;
+
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -28,12 +37,29 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: messages.api.signInRequired }, { status: 401 });
   }
 
+  const { searchParams } = new URL(req.url);
+  const requestedPage = parsePositiveInt(searchParams.get("page"), 1);
+  const limit = Math.min(
+    parsePositiveInt(searchParams.get("limit"), DEFAULT_ARCHIVE_PAGE_SIZE),
+    MAX_ARCHIVE_PAGE_SIZE
+  );
+
+  const countRows = await db
+    .select({ total: count() })
+    .from(archivedGames)
+    .where(eq(archivedGames.userId, user.userId));
+  const total = countRows[0]?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * limit;
+
   const rows = await db
     .select()
     .from(archivedGames)
     .where(eq(archivedGames.userId, user.userId))
     .orderBy(desc(archivedGames.savedAt))
-    .limit(MAX_ARCHIVED_GAMES);
+    .limit(limit)
+    .offset(offset);
 
   return NextResponse.json({
     games: rows.map((r) => ({
@@ -42,9 +68,17 @@ export async function GET(req: Request) {
       titleLabel: r.titleLabel,
       diveDate: r.diveDate,
       totalScore: r.totalScore,
+      depth: r.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
       payload: JSON.parse(r.payloadJson) as PackedResultPayload,
       savedAt: r.savedAt,
     })),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      maxSaved: MAX_ARCHIVED_GAMES,
+    },
   });
 }
 

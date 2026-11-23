@@ -387,6 +387,10 @@ const en = {
     savedCount: "{count} / 100 saved",
     noArchiveSaved:
       "No games archived yet. Press ARCHIVE ⟲ on any completed end screen to save up to 100 dives.",
+    archivePrev: "← PREV",
+    archiveNext: "NEXT →",
+    archivePageOf: "PAGE {page} / {total}",
+    archiveLoading: "loading archive...",
     duelRecordTitle: "DUEL RECORD",
     winRateSummary: "{wins}W – {losses}L{ties} ({rate}% WIN RATE)",
     matches: "Matches",

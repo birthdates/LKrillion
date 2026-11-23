@@ -389,6 +389,10 @@ const pt = {
     savedCount: "{count} / 100 salvos",
     noArchiveSaved:
       "Nenhum jogo arquivado. Pressione ARQUIVAR ⟲ ao final para salvar até 100.",
+    archivePrev: "← ANT.",
+    archiveNext: "PRÓX. →",
+    archivePageOf: "PÁG. {page} / {total}",
+    archiveLoading: "carregando arquivo...",
     duelRecordTitle: "HISTÓRICO DE DUELOS",
     winRateSummary: "{wins}V – {losses}D{ties} ({rate}% VITÓRIAS)",
     matches: "Partidas",

@@ -389,6 +389,10 @@ const fr = {
     savedCount: "{count} / 100 sauvegardées",
     noArchiveSaved:
       "Aucune partie archivée. Appuyez sur ARCHIVER ⟲ en fin de partie pour en sauvegarder jusqu'à 100.",
+    archivePrev: "← PRÉC.",
+    archiveNext: "SUIV. →",
+    archivePageOf: "PAGE {page} / {total}",
+    archiveLoading: "chargement des archives...",
     duelRecordTitle: "BILAN DES DUELS",
     winRateSummary: "{wins}V – {losses}D{ties} ({rate}% VICTOIRES)",
     matches: "Matchs",

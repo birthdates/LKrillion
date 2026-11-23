@@ -385,6 +385,10 @@ const ko = {
     savedCount: "{count} / 100 저장됨",
     noArchiveSaved:
       "보관된 게임이 없습니다. 완료 화면에서 보관하기 ⟲를 눌러 최대 100개를 저장하세요.",
+    archivePrev: "← 이전",
+    archiveNext: "다음 →",
+    archivePageOf: "{page} / {total} 페이지",
+    archiveLoading: "기록보관함 불러오는 중...",
     duelRecordTitle: "대결 전적",
     winRateSummary: "{wins}승 – {losses}패{ties} (승률 {rate}%)",
     matches: "경기",

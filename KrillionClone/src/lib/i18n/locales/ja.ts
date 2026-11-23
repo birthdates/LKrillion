@@ -385,6 +385,10 @@ const ja = {
     savedCount: "{count} / 100 保存",
     noArchiveSaved:
       "保存されたゲームはありません。結果画面のアーカイブ ⟲ から最大100件保存できます。",
+    archivePrev: "← 前へ",
+    archiveNext: "次へ →",
+    archivePageOf: "{page} / {total} ページ",
+    archiveLoading: "アーカイブ読み込み中...",
     duelRecordTitle: "デュエル戦績",
     winRateSummary: "{wins}勝 – {losses}敗{ties} (勝率 {rate}%)",
     matches: "対戦数",

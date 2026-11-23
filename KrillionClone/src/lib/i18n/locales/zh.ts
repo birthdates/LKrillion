@@ -383,6 +383,10 @@ const zh = {
     savedCount: "已保存 {count} / 100",
     noArchiveSaved:
       "暂无已保存的对局。在任意结算页面点击归档 ⟲ 即可保存最多100场。",
+    archivePrev: "← 上一页",
+    archiveNext: "下一页 →",
+    archivePageOf: "第 {page} / {total} 页",
+    archiveLoading: "正在加载档案...",
     duelRecordTitle: "对决战绩",
     winRateSummary: "{wins}胜 – {losses}负{ties}（胜率 {rate}%）",
     matches: "总场次",

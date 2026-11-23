@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
-  archivedGames,
   diveSessions,
   unlimitedGames,
   unlimitedSessions,
@@ -103,14 +102,6 @@ export async function GET(req: Request) {
     ? formatShortDate(lastUpdated + COOLDOWN_MS)
     : null;
 
-  const savedArchiveRows = authUser
-    ? await db
-        .select()
-        .from(archivedGames)
-        .where(eq(archivedGames.userId, authUser.userId))
-        .orderBy(desc(archivedGames.savedAt))
-        .limit(100)
-    : [];
 
   return NextResponse.json({
     googleConfigured: Boolean(
@@ -161,16 +152,6 @@ export async function GET(req: Request) {
         startedAt: r.startedAt,
       })),
     },
-    savedArchive: savedArchiveRows.map((g) => ({
-      id: g.id,
-      mode: g.mode,
-      titleLabel: g.titleLabel,
-      diveDate: g.diveDate,
-      totalScore: g.totalScore,
-      depth: g.totalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
-      payload: JSON.parse(g.payloadJson),
-      savedAt: g.savedAt,
-    })),
   });
 }
 

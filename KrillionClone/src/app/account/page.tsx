@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BuddyAvatar from "@/components/BuddyAvatar";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { ASSETS } from "@/lib/game/constants";
@@ -9,6 +9,10 @@ import { validateDisplayNameLocal } from "@/lib/auth/display-name";
 import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
 import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+
+const SAVED_ARCHIVE_PAGE_SIZE = 10;
+const DISPLAY_NAME_MAX_LENGTH = 16;
+const MAX_VISIBLE_PAGE_BUTTONS = 5;
 
 interface AccountData {
   googleConfigured: boolean;
@@ -54,16 +58,48 @@ interface AccountData {
       startedAt: number;
     }[];
   };
-  savedArchive?: {
-    id: string;
-    mode: string;
-    titleLabel: string;
-    diveDate: string | null;
-    totalScore: number;
-    depth: number;
-    payload: PackedResultPayload;
-    savedAt: number;
-  }[];
+}
+
+interface SavedArchiveGame {
+  id: string;
+  mode: string;
+  titleLabel: string;
+  diveDate: string | null;
+  totalScore: number;
+  depth: number;
+  payload: PackedResultPayload;
+  savedAt: number;
+}
+
+interface SavedArchiveResponse {
+  games: SavedArchiveGame[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    maxSaved: number;
+  };
+}
+
+function buildPaginationItems(
+  currentPage: number,
+  totalPages: number
+): (number | "ellipsis")[] {
+  if (totalPages <= MAX_VISIBLE_PAGE_BUTTONS) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+  }
+  const items: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) items.push("ellipsis");
+  for (let p = start; p <= end; p++) {
+    items.push(p);
+  }
+  if (end < totalPages - 1) items.push("ellipsis");
+  items.push(totalPages);
+  return items;
 }
 
 interface DuelRecord {
@@ -115,21 +151,52 @@ export default function AccountPage() {
     activeCallsign: string | null;
     callsigns: CallsignItem[];
   } | null>(null);
+  const [archiveData, setArchiveData] = useState<SavedArchiveResponse | null>(
+    null
+  );
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const archiveReqIdRef = useRef(0);
   const [equippingCallsign, setEquippingCallsign] = useState(false);
   const [loading, setLoading] = useState(true);
   const [displayNameInput, setDisplayNameInput] = useState("");
+  const [displayNameFocused, setDisplayNameFocused] = useState(false);
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
   const [displayNameSuccess, setDisplayNameSuccess] = useState<string | null>(
     null
   );
   const [savingName, setSavingName] = useState(false);
 
-  const fetchAccount = async () => {
+  const fetchArchivePage = useCallback(async (page: number) => {
+    const reqId = ++archiveReqIdRef.current;
+    setArchiveLoading(true);
     try {
-      const [accRes, duelRes, callsignRes] = await Promise.all([
+      const res = await fetch(
+        `/api/account/archive?page=${page}&limit=${SAVED_ARCHIVE_PAGE_SIZE}`,
+        { cache: "no-store" }
+      );
+      if (reqId !== archiveReqIdRef.current) return;
+      if (res.ok) {
+        const parsed = (await res.json()) as SavedArchiveResponse;
+        setArchiveData(parsed);
+      } else {
+        setArchiveData(null);
+      }
+    } finally {
+      if (reqId === archiveReqIdRef.current) {
+        setArchiveLoading(false);
+      }
+    }
+  }, []);
+
+  const fetchAccount = useCallback(async () => {
+    try {
+      const [accRes, duelRes, callsignRes, archiveRes] = await Promise.all([
         fetch("/api/account", { cache: "no-store" }),
         fetch("/api/account/duels", { cache: "no-store" }),
         fetch("/api/account/callsign", { cache: "no-store" }),
+        fetch(`/api/account/archive?page=1&limit=${SAVED_ARCHIVE_PAGE_SIZE}`, {
+          cache: "no-store",
+        }),
       ]);
       if (accRes.ok) {
         const parsed = (await accRes.json()) as AccountData;
@@ -146,10 +213,16 @@ export default function AccountPage() {
         const csJson = await callsignRes.json();
         setCallsignsData(csJson);
       }
+      if (archiveRes.ok) {
+        const archiveJson = (await archiveRes.json()) as SavedArchiveResponse;
+        setArchiveData(archiveJson);
+      } else {
+        setArchiveData(null);
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const handleEquipCallsign = async (key: string | null) => {
     setEquippingCallsign(true);
@@ -169,7 +242,7 @@ export default function AccountPage() {
 
   useEffect(() => {
     void fetchAccount();
-  }, []);
+  }, [fetchAccount]);
 
   const handleSaveDisplayName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,20 +408,71 @@ export default function AccountPage() {
                     )}
 
                     <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        id="displayNameInput"
-                        type="text"
-                        value={displayNameInput}
-                        disabled={!data.user.displayNameCanChange}
-                        onChange={(e) => {
-                          setDisplayNameInput(e.target.value);
-                          setDisplayNameError(null);
-                          setDisplayNameSuccess(null);
-                        }}
-                        maxLength={24}
-                        placeholder="e.g. ABYSSAL_KRILL"
-                        className="flex-1 bg-abyss border border-line-muted focus:border-lumen-cyan px-3 py-2 text-lg text-foam focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
-                      />
+                      <div
+                        className={`relative flex-1 flex items-center bg-abyss border transition-colors min-h-[50px] ${
+                          !data.user.displayNameCanChange
+                            ? "border-line-muted/70"
+                            : displayNameFocused
+                              ? "border-lumen-cyan shadow-[0_0_12px_rgba(77,227,255,0.2)]"
+                              : "border-line-muted hover:border-line-light"
+                        }`}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute left-3 right-14 bottom-2 border-b border-dashed transition-colors ${
+                            !data.user.displayNameCanChange
+                              ? "border-krillion/25"
+                              : displayNameFocused
+                                ? "border-lumen-cyan/55"
+                                : "border-line-light/60"
+                          }`}
+                        />
+                        <input
+                          id="displayNameInput"
+                          type="text"
+                          value={displayNameInput}
+                          disabled={!data.user.displayNameCanChange}
+                          onFocus={() => setDisplayNameFocused(true)}
+                          onBlur={() => setDisplayNameFocused(false)}
+                          onChange={(e) => {
+                            setDisplayNameInput(e.target.value);
+                            setDisplayNameError(null);
+                            setDisplayNameSuccess(null);
+                          }}
+                          maxLength={24}
+                          placeholder="e.g. ABYSSAL_KRILL"
+                          className="relative z-10 w-full bg-transparent pl-3 pr-24 py-2 text-lg tracking-wider text-foam focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
+                        />
+                        <div className="pointer-events-none select-none absolute right-2 inset-y-0 flex items-center gap-2">
+                          {data.user.displayNameCanChange && (
+                            <span
+                              className={`text-[11px] tracking-wider tabular-nums ${
+                                displayNameInput.trim().length >
+                                DISPLAY_NAME_MAX_LENGTH
+                                  ? "text-lumen-pink"
+                                  : displayNameFocused
+                                    ? "text-lumen-cyan"
+                                    : "text-drift/80"
+                              }`}
+                            >
+                              {displayNameInput.trim().length}/
+                              {DISPLAY_NAME_MAX_LENGTH}
+                            </span>
+                          )}
+                          <img
+                            src={ASSETS.krillWriter}
+                            alt=""
+                            aria-hidden="true"
+                            className={`h-10 w-auto [image-rendering:pixelated] transition-all duration-200 ${
+                              !data.user.displayNameCanChange
+                                ? "opacity-55 grayscale-[35%]"
+                                : displayNameFocused
+                                  ? "animate-krill-write drop-shadow-[0_0_8px_rgba(255,209,102,0.55)]"
+                                  : "animate-krill-idle drop-shadow-[0_0_6px_rgba(255,93,143,0.35)]"
+                            }`}
+                          />
+                        </div>
+                      </div>
                       <button
                         type="submit"
                         disabled={savingName || !data.user.displayNameCanChange}
@@ -638,46 +762,145 @@ export default function AccountPage() {
               </section>
             </div>
 
-            {/* Saved Game Archive (Max 100 FIFO) */}
-            {data?.user && (
-              <section className="bg-surface border border-line-muted p-5 flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-line pb-2">
-                  <h2 className="text-xl tracking-[0.2em] text-krillion">
-                    {messages.account.savedArchiveTitle}
-                  </h2>
-                  <span className="text-sm text-drift">
-                    {t("account.savedCount", {
-                      count: formatter.number(data.savedArchive?.length ?? 0),
-                    })}
-                  </span>
-                </div>
-                {data.savedArchive && data.savedArchive.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                    {data.savedArchive.map((g) => {
-                      const token = encodeResultToken(g.payload);
-                      return (
-                        <Link
-                          key={g.id}
-                          href={`/result?r=${encodeURIComponent(token)}`}
-                          className="flex items-center justify-between bg-abyss border border-line hover:border-lumen-cyan px-3 py-2"
+            {/* Saved Game Archive (Max 100 FIFO, Server-Paginated) */}
+            {data?.user &&
+              (() => {
+                const archiveGames = archiveData?.games ?? [];
+                const archiveTotal = archiveData?.pagination.total ?? 0;
+                const archivePage = archiveData?.pagination.page ?? 1;
+                const archiveTotalPages =
+                  archiveData?.pagination.totalPages ?? 1;
+                const pageItems = buildPaginationItems(
+                  archivePage,
+                  archiveTotalPages
+                );
+
+                return (
+                  <section className="bg-surface border border-line-muted p-5 flex flex-col gap-3">
+                    <div className="flex items-center justify-between border-b border-line pb-2">
+                      <h2 className="text-xl tracking-[0.2em] text-krillion">
+                        {messages.account.savedArchiveTitle}
+                      </h2>
+                      <span className="text-sm text-drift">
+                        {t("account.savedCount", {
+                          count: formatter.number(archiveTotal),
+                        })}
+                      </span>
+                    </div>
+
+                    {archiveLoading && archiveGames.length === 0 ? (
+                      <p className="py-6 text-center text-sm tracking-wider text-drift animate-pulse">
+                        {messages.account.archiveLoading}
+                      </p>
+                    ) : archiveGames.length > 0 ? (
+                      <>
+                        <div
+                          className={`grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm transition-opacity ${
+                            archiveLoading
+                              ? "opacity-50 pointer-events-none"
+                              : ""
+                          }`}
                         >
-                          <span className="text-foam tracking-wider">
-                            {g.titleLabel}
-                          </span>
-                          <span className="text-lumen-cyan">
-                            {formatter.number(g.totalScore)} {messages.leaderboards.ptsLabel} ({formatter.depth(g.depth, true)})
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-sm text-drift">
-                    {messages.account.noArchiveSaved}
-                  </p>
-                )}
-              </section>
-            )}
+                          {archiveGames.map((g) => {
+                            const token = encodeResultToken(g.payload);
+                            return (
+                              <Link
+                                key={g.id}
+                                href={`/result?r=${encodeURIComponent(token)}`}
+                                className="flex items-center justify-between bg-abyss border border-line hover:border-lumen-cyan px-3 py-2 transition-colors"
+                              >
+                                <span className="text-foam tracking-wider truncate pr-2">
+                                  {g.titleLabel}
+                                </span>
+                                <span className="text-lumen-cyan shrink-0">
+                                  {formatter.number(g.totalScore)}{" "}
+                                  {messages.leaderboards.ptsLabel} (
+                                  {formatter.depth(g.depth, true)})
+                                </span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+
+                        {archiveTotalPages > 1 && (
+                          <nav
+                            aria-label={messages.account.savedArchiveTitle}
+                            className="border-t border-line pt-3 flex items-center justify-between gap-2"
+                          >
+                            <button
+                              type="button"
+                              disabled={archiveLoading || archivePage <= 1}
+                              onClick={() =>
+                                void fetchArchivePage(archivePage - 1)
+                              }
+                              className="px-3 py-1 bg-shallow border border-line hover:border-lumen-cyan text-xs tracking-[0.18em] text-foam cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line"
+                            >
+                              {messages.account.archivePrev}
+                            </button>
+
+                            <div className="hidden sm:flex items-center gap-1">
+                              {pageItems.map((item, idx) =>
+                                item === "ellipsis" ? (
+                                  <span
+                                    key={`ellipsis-${idx}`}
+                                    className="px-1.5 text-xs text-drift"
+                                  >
+                                    …
+                                  </span>
+                                ) : (
+                                  <button
+                                    key={item}
+                                    type="button"
+                                    disabled={
+                                      archiveLoading || item === archivePage
+                                    }
+                                    onClick={() => void fetchArchivePage(item)}
+                                    aria-current={
+                                      item === archivePage ? "page" : undefined
+                                    }
+                                    className={`min-w-[28px] px-2 py-1 border text-xs tracking-wider transition-colors ${
+                                      item === archivePage
+                                        ? "bg-[#0b2133] border-lumen-cyan text-lumen-cyan font-bold cursor-default"
+                                        : "bg-abyss border-line text-drift hover:border-lumen-cyan/60 hover:text-foam cursor-pointer disabled:opacity-50"
+                                    }`}
+                                  >
+                                    {formatter.number(item)}
+                                  </button>
+                                )
+                              )}
+                            </div>
+
+                            <span className="sm:hidden text-xs tracking-[0.18em] text-drift">
+                              {t("account.archivePageOf", {
+                                page: formatter.number(archivePage),
+                                total: formatter.number(archiveTotalPages),
+                              })}
+                            </span>
+
+                            <button
+                              type="button"
+                              disabled={
+                                archiveLoading ||
+                                archivePage >= archiveTotalPages
+                              }
+                              onClick={() =>
+                                void fetchArchivePage(archivePage + 1)
+                              }
+                              className="px-3 py-1 bg-shallow border border-line hover:border-lumen-cyan text-xs tracking-[0.18em] text-foam cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line"
+                            >
+                              {messages.account.archiveNext}
+                            </button>
+                          </nav>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-drift">
+                        {messages.account.noArchiveSaved}
+                      </p>
+                    )}
+                  </section>
+                );
+              })()}
 
             {/* Duel Record & History */}
             {data?.user && (

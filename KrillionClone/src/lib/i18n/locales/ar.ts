@@ -385,6 +385,10 @@ const ar = {
     savedCount: "{count} / 100 محفوظة",
     noArchiveSaved:
       "لا توجد ألعاب مؤرشفة بعد. اضغط أرشفة ⟲ في شاشة النهاية لحفظ حتى 100 جولة.",
+    archivePrev: "← السابق",
+    archiveNext: "التالي →",
+    archivePageOf: "صفحة {page} / {total}",
+    archiveLoading: "جارٍ تحميل الأرشيف...",
     duelRecordTitle: "سجل المبارزات",
     winRateSummary: "{wins}ف – {losses}خ{ties} (نسبة الفوز {rate}%)",
     matches: "المباريات",

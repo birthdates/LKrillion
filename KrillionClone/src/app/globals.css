@@ -171,3 +171,35 @@ body::-webkit-scrollbar {
 .animate-glint-twinkle {
   animation: glintTwinkle 1.9s ease-in-out infinite;
 }
+
+@keyframes krillScribeIdle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(-2deg);
+  }
+}
+
+@keyframes krillScribeWrite {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(-2px, 1px) rotate(-6deg);
+  }
+  50% {
+    transform: translate(1px, -1.5px) rotate(3deg);
+  }
+  75% {
+    transform: translate(-1.5px, 1px) rotate(-4deg);
+  }
+}
+
+.animate-krill-idle {
+  animation: krillScribeIdle 2.8s ease-in-out infinite;
+}
+
+.animate-krill-write {
+  animation: krillScribeWrite 0.42s ease-in-out infinite;
+}

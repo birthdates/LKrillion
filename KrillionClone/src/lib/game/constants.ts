@@ -292,6 +292,8 @@ export const EASING = {
 export const ASSETS = {
   font: "/fonts/VT323-regular.woff2",
   waterBg: "/water-bg.webp",
+  krillWriter: "/gen/lexicon/krill-writer-clean.png",
+  podium: "/gen/optimized/v1/gauntlet/podium.webp",
   backgrounds: {
     skyUpperClean: "/gen/optimized/v1/bg-sky-upper-clean.webp",
     sky: "/gen/optimized/v1/bg-sky.webp",
