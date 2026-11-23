@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { dailyDives, schedulerState } from "@/lib/db/schema";
 import { generateDailyBatch } from "@/lib/ai/gemini-generator";
 import { cacheDel } from "@/lib/cache/cache";
+import { formatDurationHms } from "@/lib/time";
 
 const globalForScheduler = globalThis as unknown as {
   __lkrillionSchedulerStarted?: boolean;
@@ -130,7 +131,7 @@ export function startDailyScheduler() {
   const scheduleMidnightTrigger = () => {
     const delay = getMsUntilNextMidnightEst();
     console.info(
-      `[LKrillion Scheduler] Next 12:00 AM EST dive reset scheduled in ${Math.round(delay / 60000)} minutes.`
+      `[LKrillion Scheduler] Next 12:00 AM EST dive reset scheduled in ${formatDurationHms(delay)}.`
     );
     setTimeout(async () => {
       console.info(

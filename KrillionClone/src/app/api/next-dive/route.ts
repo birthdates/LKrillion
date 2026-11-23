@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveDive } from "@/lib/game/dive-engine";
 import { GAME_CONFIG } from "@/lib/game/constants";
+import { formatDurationHms } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +26,7 @@ export async function GET() {
 
   const msRemaining = Math.max(0, nextResetMs - now.getTime());
   const secondsRemaining = Math.floor(msRemaining / 1000);
-  const hours = Math.floor(secondsRemaining / 3600);
-  const minutes = Math.floor((secondsRemaining % 3600) / 60);
-  const seconds = secondsRemaining % 60;
-
-  const formatted = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  const formatted = formatDurationHms(msRemaining);
 
   return NextResponse.json({
     currentDate: dive?.date ?? now.toISOString().slice(0, 10),

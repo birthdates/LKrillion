@@ -13,6 +13,7 @@ import {
   bandFor,
 } from "@/lib/game/constants";
 import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
+import { formatDurationHms } from "@/lib/time";
 
 export interface ResultLogItem {
   roundIndex: number;
@@ -282,13 +283,7 @@ export default function ResultsLog({
         }
         return;
       }
-      const totalSec = Math.floor(remainingMs / 1000);
-      const h = Math.floor(totalSec / 3600);
-      const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      setCountdown(
-        `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-      );
+      setCountdown(formatDurationHms(remainingMs));
     };
 
     update();
