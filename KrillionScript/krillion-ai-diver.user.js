@@ -1402,7 +1402,14 @@
         return describeTier((minPts + maxPts) / 2);
     }
 
-    function callGeminiModel(promptQuestion, model, thinkingLevel, rejectedAnswers = [], targetTier = null) {
+    function getAdjustedTargetRange(wrongCount = 0) {
+        const penalty = Math.max(0, wrongCount) * 20;
+        const min = Math.max(10, settings.scoreMin - penalty);
+        const max = Math.max(min, Math.max(10, settings.scoreMax - penalty));
+        return { min, max };
+    }
+
+    function callGeminiModel(promptQuestion, model, thinkingLevel, rejectedAnswers = [], targetTier = null, targetRange = null) {
         return new Promise((resolve, reject) => {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -1421,9 +1428,14 @@
                 'Output ONLY the answer itself—no punctuation, no quotes, no explanations, no extra words.'
             ].join('\n');
 
+            const wrongCount = rejectedAnswers.length;
+            const effectiveRange = targetRange || getAdjustedTargetRange(wrongCount);
             const parts = [];
             if (targetTier) {
-                parts.push(`TARGET TIER FOR THIS ROUND: ${targetTier.name} (${targetTier.pts} pts) — ${targetTier.desc}. Aim specifically for this rarity level (configured range: ${settings.scoreMin}-${settings.scoreMax} pts).`);
+                const penaltyNote = wrongCount > 0
+                    ? ` (adjusted down by ${wrongCount * 20} pts after ${wrongCount} wrong answer${wrongCount === 1 ? '' : 's'} from ${settings.scoreMin}-${settings.scoreMax} pts)`
+                    : '';
+                parts.push(`TARGET TIER FOR THIS ROUND: ${targetTier.name} (${targetTier.pts} pts) — ${targetTier.desc}. Aim specifically for this rarity level (target range: ${effectiveRange.min}-${effectiveRange.max} pts${penaltyNote}).`);
             }
             if (runtime.gameHistory.length > 0) {
                 const histLines = runtime.gameHistory.map((h, idx) => {
@@ -1444,7 +1456,7 @@
             if (rejectedAnswers.length > 0) {
                 const lastRejected = rejectedAnswers[rejectedAnswers.length - 1];
                 parts.push(
-                    `That answer ("${lastRejected}") was not accepted—try something a little more familiar that clearly fits the prompt.\n` +
+                    `Wrong answers so far on this question: ${rejectedAnswers.length}. That answer ("${lastRejected}") was not accepted—step down in obscurity to match the lowered target (${effectiveRange.min}-${effectiveRange.max} pts) and pick a more established, well-known valid answer.\n` +
                     `Guessed answers already tried for this question (NEVER repeat any of these): ${rejectedAnswers.join(', ')}`
                 );
             }
@@ -1545,7 +1557,7 @@
         });
     }
 
-    async function askGemini(promptQuestion, rejectedAnswers = [], targetTier = null) {
+    async function askGemini(promptQuestion, rejectedAnswers = [], targetTier = null, targetRange = null) {
         if (!apiKey) throw new Error('Missing Gemini API Key');
 
         const levels = ['low', 'medium', 'high'];
@@ -1558,7 +1570,7 @@
             const elModel = document.querySelector('#kai-st-model');
             if (elModel) elModel.textContent = `${candidate.model} (${candidate.thinkingLevel})`;
             try {
-                const res = await callGeminiModel(promptQuestion, candidate.model, candidate.thinkingLevel, rejectedAnswers, targetTier);
+                const res = await callGeminiModel(promptQuestion, candidate.model, candidate.thinkingLevel, rejectedAnswers, targetTier, targetRange);
                 runtime.preferredModel = candidate;
                 return res;
             } catch (err) {
@@ -1752,11 +1764,16 @@
                     if (currentAnswer && !rejectedAnswers.some(a => a.toLowerCase() === normalizedCur)) {
                         rejectedAnswers.push(currentAnswer.trim());
                     }
-                    setStatus('REJECTED — RETRYING...');
+                    setStatus(`REJECTED (${rejectedAnswers.length}) — RETRYING...`);
                     try {
-                        let nextAnswer = await askGemini(promptText, rejectedAnswers, targetTier);
+                        const retryRange = getAdjustedTargetRange(rejectedAnswers.length);
+                        const retryTier = pickTargetTier(retryRange.min, retryRange.max);
+                        let nextAnswer = await askGemini(promptText, rejectedAnswers, retryTier, retryRange);
                         if (rejectedAnswers.some(a => a.toLowerCase() === nextAnswer.trim().toLowerCase())) {
-                            nextAnswer = await askGemini(promptText, [...rejectedAnswers, nextAnswer.trim()], targetTier);
+                            const dupList = [...rejectedAnswers, nextAnswer.trim()];
+                            const nextRange = getAdjustedTargetRange(dupList.length);
+                            const nextTier = pickTargetTier(nextRange.min, nextRange.max);
+                            nextAnswer = await askGemini(promptText, dupList, nextTier, nextRange);
                         }
                         currentAnswer = nextAnswer;
                     } catch (err) {
