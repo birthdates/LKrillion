@@ -241,6 +241,33 @@ async function main() {
     process.exit(1);
   }
 
+  const clientId = process.GOOGLE_CLIENT_ID?.trim();
+  if (!clientId)
+  {
+    console.error(
+      "Missing GOOGLE_CLIENT_ID. Add it to .env.local (find it at https://console.cloud.google.com/](https://console.cloud.google.com/)."
+    );
+    process.exit(1);
+  }
+
+  const clientSecret = process.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientSecret)
+  {
+    console.error(
+      "Missing GOOGLE_CLIENT_SECRET. Add it to .env.local (find it at https://console.cloud.google.com/](https://console.cloud.google.com/)."
+    );
+    process.exit(1);
+  }
+
+  const cookieSecret = process.PLAYER_COOKIE_SECRET?.trim();
+  if (!cookieSecret)
+  {
+    console.error(
+      "Missing PLAYER_COOKIE_SECRET. Generate long random string and add it to .env.local."
+    );
+    process.exit(1);
+  }
+
   const daysArg = process.argv.find((a) => a.startsWith("--days="));
   const daysCount = Math.min(7, Math.max(1, Number(daysArg?.split("=")[1] ?? 1)));
 
