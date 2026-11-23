@@ -621,21 +621,102 @@ export default function OceanCanvas({
     };
 
     const drawPixelAurora = (skyH: number, t: number) => {
-      const colW = 8;
-      for (let x = 0; x < width; x += colW) {
-        const wave = Math.sin(x * 0.008 + t * 0.6) * 18;
-        const h = 44 + Math.sin(x * 0.015 - t * 0.4) * 22;
-        const y = skyH * 0.18 + wave;
-        const ratio = (Math.sin(x * 0.01 + t * 0.3) + 1) * 0.5;
-        ctx.fillStyle =
-          ratio > 0.6
-            ? "rgba(77, 227, 255, 0.16)"
-            : ratio > 0.3
-              ? "rgba(80, 227, 137, 0.16)"
-              : "rgba(157, 123, 255, 0.15)";
-        ctx.fillRect(x, y, colW - 2, h);
-        ctx.fillRect(x, y + h, colW - 2, 10);
+      ctx.save();
+      // Additive screen blend mode produces brilliant ethereal glow where rays & curtains overlap
+      ctx.globalCompositeOperation = "screen";
+
+      // 1. Soft atmospheric diffuse backdrop wash
+      const ambientGrad = ctx.createLinearGradient(0, 0, 0, skyH * 0.85);
+      ambientGrad.addColorStop(0, "rgba(90, 45, 140, 0.12)");
+      ambientGrad.addColorStop(0.35, "rgba(45, 215, 160, 0.10)");
+      ambientGrad.addColorStop(0.7, "rgba(30, 180, 220, 0.06)");
+      ambientGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = ambientGrad;
+      ctx.fillRect(0, 0, width, skyH);
+
+      // 2. Two majestic dancing aurora ribbon curtains
+      const ribbons = [
+        // Ribbon 1: High background sweeping veil (deep emerald into violet tips)
+        {
+          yBaseRatio: 0.10,
+          baseHeight: 95,
+          waveFreq1: 0.0035,
+          waveSpeed1: 0.28,
+          waveAmp1: 32,
+          waveFreq2: 0.0085,
+          waveSpeed2: -0.18,
+          waveAmp2: 18,
+          fluteFreq: 0.016,
+          fluteSpeed: 0.45,
+          shimmerSpeed: 0.9,
+          colorBottom: "rgba(35, 245, 155, ",
+          colorMid: "rgba(55, 220, 255, ",
+          colorTop: "rgba(185, 80, 255, ",
+          alphaMul: 0.38,
+        },
+        // Ribbon 2: Foreground energetic folding curtain (neon mint/cyan with vivid magenta pleats)
+        {
+          yBaseRatio: 0.22,
+          baseHeight: 120,
+          waveFreq1: 0.0042,
+          waveSpeed1: 0.38,
+          waveAmp1: 38,
+          waveFreq2: 0.011,
+          waveSpeed2: 0.22,
+          waveAmp2: 22,
+          fluteFreq: 0.022,
+          fluteSpeed: 0.65,
+          shimmerSpeed: 1.4,
+          colorBottom: "rgba(60, 255, 175, ",
+          colorMid: "rgba(75, 230, 255, ",
+          colorTop: "rgba(225, 95, 255, ",
+          alphaMul: 0.48,
+        },
+      ];
+
+      const step = 4; // 4px smooth vertical ray flutes (fine retro resolution without chunky gaps)
+
+      for (const r of ribbons) {
+        const yBase = skyH * r.yBaseRatio;
+
+        for (let x = 0; x < width + step; x += step) {
+          // Compound sinusoidal waves simulating magnetic curtain drift & folding
+          const w1 = Math.sin(x * r.waveFreq1 - t * r.waveSpeed1) * r.waveAmp1;
+          const w2 = Math.sin(x * r.waveFreq2 + t * r.waveSpeed2) * r.waveAmp2;
+          const w3 = Math.cos(x * 0.0018 - t * 0.12) * 12;
+          const bottomY = yBase + w1 + w2 + w3 + 50;
+
+          // Variable curtain height with breathing swells
+          const heightMod =
+            Math.sin(x * 0.0055 - t * 0.25) * 28 +
+            Math.cos(x * 0.013 + t * 0.35) * 16;
+          const curtainH = Math.max(40, r.baseHeight + heightMod);
+          const topY = bottomY - curtainH;
+
+          // Ray pleats / vertical magnetic flux fluting
+          const flute =
+            Math.sin(x * r.fluteFreq + t * r.fluteSpeed) *
+            Math.cos(x * 0.007 - t * 0.3);
+          const shimmer = Math.sin(x * 0.035 + t * r.shimmerSpeed) * 0.15;
+          const rayIntensity = Math.pow(Math.max(0, 0.48 + 0.52 * flute + shimmer), 1.6);
+          const alpha = Math.min(0.85, rayIntensity * r.alphaMul);
+
+          if (alpha < 0.02) continue;
+
+          // Vertical atmospheric ionization gradient (emerald -> cyan -> electric violet -> fade)
+          const rayGrad = ctx.createLinearGradient(0, bottomY, 0, topY);
+          rayGrad.addColorStop(0, `${r.colorBottom}0)`);
+          rayGrad.addColorStop(0.12, `${r.colorBottom}${alpha})`);
+          rayGrad.addColorStop(0.48, `${r.colorMid}${alpha * 0.85})`);
+          rayGrad.addColorStop(0.82, `${r.colorTop}${alpha * 0.65})`);
+          rayGrad.addColorStop(1, `${r.colorTop}0)`);
+
+          ctx.fillStyle = rayGrad;
+          ctx.fillRect(x, topY, step + 1, curtainH);
+        }
       }
+
+      ctx.restore();
     };
 
     const drawBoat = (x: number, y: number, tiltRad: number) => {
@@ -1273,10 +1354,14 @@ export default function OceanCanvas({
             ? "rgba(240, 248, 255, 0.9)"
             : isSnow
               ? weather.isNight
-                ? "rgba(140, 205, 240, 0.6)"
+                ? weather.aurora
+                  ? "rgba(110, 255, 215, 0.82)"
+                  : "rgba(140, 205, 240, 0.6)"
                 : "rgba(215, 240, 255, 0.7)"
               : weather.isNight
-                ? "rgba(100, 160, 215, 0.45)"
+                ? weather.aurora
+                  ? "rgba(110, 255, 215, 0.78)"
+                  : "rgba(100, 160, 215, 0.45)"
                 : weather.isGoldenHour
                   ? "rgba(255, 215, 165, 0.55)"
                   : "rgba(135, 210, 255, 0.6)";
@@ -1314,6 +1399,21 @@ export default function OceanCanvas({
               ctx.fillRect(x, waveYAt(x) + 2, 3, 3);
             }
           }
+        }
+
+        if (weather.aurora && !lowPowerRef.current) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          for (let x = 8; x < width; x += 16) {
+            const refPulse =
+              Math.sin(t * 1.6 + x * 0.012) * Math.cos(x * 0.028 - t * 0.8);
+            if (refPulse > 0.15) {
+              const alpha = (refPulse - 0.15) * 0.35;
+              ctx.fillStyle = `rgba(75, 245, 195, ${alpha})`;
+              ctx.fillRect(x, waveYAt(x) + 1, 10, 2);
+            }
+          }
+          ctx.restore();
         }
 
         if (!lowPowerRef.current) {
