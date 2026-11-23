@@ -190,6 +190,8 @@ export default function LeaderboardsPage() {
               src={ASSETS.podium}
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               style={{
                 width: "84px",
                 height: "auto",
@@ -431,6 +433,7 @@ export default function LeaderboardsPage() {
                             src={ASSETS.podium}
                             alt=""
                             aria-hidden="true"
+                            decoding="async"
                             style={{
                               width: "84px",
                               height: "auto",

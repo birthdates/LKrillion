@@ -70,7 +70,6 @@ const nextConfig: NextConfig = {
       "./scripts/**",
       "./tests/**",
       "./docs/**",
-      "./data/**",
       "./prompts/**",
     ],
   },

@@ -7,6 +7,7 @@ interface BuddyAvatarProps {
   size?: "sm" | "md" | "lg";
   gold?: boolean;
   animated?: boolean;
+  loading?: "lazy" | "eager";
   className?: string;
 }
 
@@ -24,6 +25,7 @@ export default function BuddyAvatar({
   size = "md",
   gold = false,
   animated = true,
+  loading = "lazy",
   className = "",
 }: BuddyAvatarProps) {
   const buddy = getCallsignBuddy(callsignKey, gold);
@@ -40,6 +42,8 @@ export default function BuddyAvatar({
         src={buddy.aura}
         alt=""
         aria-hidden="true"
+        loading={loading}
+        decoding="async"
         className={`absolute inset-0 m-auto object-contain opacity-80 pointer-events-none ${dims.aura} ${
           animated ? "animate-spin-slow" : ""
         }`}
@@ -47,6 +51,8 @@ export default function BuddyAvatar({
       <img
         src={buddy.sprite}
         alt={buddy.name}
+        loading={loading}
+        decoding="async"
         className={`relative z-10 object-contain ${dims.sprite}`}
         style={{
           filter: `drop-shadow(0 0 6px ${buddy.color}99)`,

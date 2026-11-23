@@ -346,16 +346,18 @@ export default function AccountPage() {
                         <img
                           src={data.user.avatarUrl}
                           alt={data.user.name ?? "Avatar"}
+                          decoding="async"
                           className="w-14 h-14 border-2 border-lumen-cyan"
                         />
                       ) : callsignsData?.activeCallsign ? (
                         <div className="w-14 h-14 border-2 border-lumen-cyan bg-abyss flex items-center justify-center">
-                          <BuddyAvatar callsignKey={callsignsData.activeCallsign} size="lg" />
+                          <BuddyAvatar callsignKey={callsignsData.activeCallsign} size="lg" loading="eager" />
                         </div>
                       ) : (
                         <img
                           src={ASSETS.tiers.krillion}
                           alt="Krill"
+                          decoding="async"
                           className="w-14 h-14"
                         />
                       )}
@@ -484,6 +486,8 @@ export default function AccountPage() {
                             src={ASSETS.krillWriter}
                             alt=""
                             aria-hidden="true"
+                            loading="lazy"
+                            decoding="async"
                             className={
                               !data.user.displayNameCanChange
                                 ? ""
