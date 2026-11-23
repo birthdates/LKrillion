@@ -6,10 +6,10 @@ import {
   migrateGuestDataToUser,
 } from "@/lib/auth/auth";
 import { getGuestCookiePlayerId } from "@/lib/auth/player";
+import { getAppUrl } from "@/lib/server/env";
 
 export async function GET(req: Request) {
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "http://localhost:3000";
+  const appUrl = getAppUrl();
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");

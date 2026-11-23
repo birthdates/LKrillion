@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { getAppUrl } from "@/lib/server/env";
 
 export async function GET() {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "http://localhost:3000";
+  const appUrl = getAppUrl();
 
   if (!clientId) {
     return NextResponse.redirect(
