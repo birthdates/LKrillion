@@ -734,15 +734,15 @@ export default function OceanCanvas({
           const effectiveH = bottomY - topY;
           if (effectiveH <= 4) continue;
 
-          // Ray pleats / vertical magnetic flux fluting
+          // Continuous curtain with luminous magnetic pleats (guaranteed unbroken veil across sky)
           const flute =
             Math.sin(x * r.fluteFreq + t * r.fluteSpeed) *
             Math.cos(x * 0.007 - t * 0.3);
-          const shimmer = Math.sin(x * 0.035 + t * r.shimmerSpeed) * 0.15;
-          const rayIntensity = Math.pow(Math.max(0, 0.48 + 0.52 * flute + shimmer), 1.6);
+          const pleat = 0.5 + 0.5 * flute;
+          const shimmer = Math.sin(x * 0.035 + t * r.shimmerSpeed) * 0.12;
+          // Floor of 0.32 guarantees the ribbon is an unbroken, continuous curtain across the horizon
+          const rayIntensity = Math.min(1.0, 0.32 + 0.68 * Math.pow(Math.max(0, pleat + shimmer), 1.3));
           const alpha = Math.min(0.85, rayIntensity * r.alphaMul);
-
-          if (alpha < 0.02) continue;
 
           // Vertical atmospheric ionization gradient (emerald -> cyan -> electric violet -> fade)
           const rayGrad = ctx.createLinearGradient(0, bottomY, 0, topY);
