@@ -4,11 +4,13 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  IS_PRODUCTION
+    ? "script-src 'self' 'unsafe-inline'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  IS_PRODUCTION ? "connect-src 'self'" : "connect-src 'self' ws: wss:",
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
