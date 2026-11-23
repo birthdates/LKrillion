@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { dailyDives, diveResults, diveSessions, users } from "@/lib/db/schema";
+import { dailyDives, diveResults, diveSessions, duels, users } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getActiveDive } from "@/lib/game/dive-engine";
 import { GAME_CONFIG } from "@/lib/game/constants";
@@ -36,7 +36,23 @@ function longestConsecutiveRun(
   return { longest, current };
 }
 
+export interface DuelLeaderboardItem {
+  rank: number;
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  activeCallsign?: string | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  totalMatches: number;
+  winRate: number;
+  totalDepth: number;
+  isCurrentUser?: boolean;
+}
+
 interface CachedLeaderboardData {
+  timeframe: string;
   diveDate: string | null;
   dayNumber: number;
   today: {
@@ -75,17 +91,32 @@ interface CachedLeaderboardData {
     currentStreak: number;
     perfectGames: number;
   }[];
+  duels: DuelLeaderboardItem[];
 }
 
-async function computeLeaderboards(): Promise<CachedLeaderboardData> {
+function computeCutoffDateStr(days: number): string {
+  const d = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+async function computeLeaderboards(timeframe: string = "30d"): Promise<CachedLeaderboardData> {
   const activeDive = await getActiveDive();
 
-  // All daily dive dates in chronological order
+  let days = 30;
+  if (timeframe === "7d") days = 7;
+  else if (timeframe === "1y") days = 365;
+
+  const cutoffDateStr = computeCutoffDateStr(days);
+  const cutoffTimestamp = Date.now() - days * 24 * 60 * 60 * 1000;
+
+  // All daily dive dates in chronological order within timeframe
   const allDiveRows = await db
     .select({ date: dailyDives.date })
     .from(dailyDives)
     .orderBy(asc(dailyDives.date));
-  const orderedDiveDates = allDiveRows.map((r) => r.date);
+  const orderedDiveDates = allDiveRows
+    .map((r) => r.date)
+    .filter((d) => d >= cutoffDateStr);
 
   // All users who have set a display name
   const namedUsers = await db
@@ -93,20 +124,18 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       id: users.id,
       displayName: users.displayName,
       activeCallsign: users.activeCallsign,
+      avatarUrl: users.avatarUrl,
     })
     .from(users)
     .where(isNotNull(users.displayName));
-  const userNameMap = new Map<string, { displayName: string; activeCallsign: string | null }>();
+  const userNameMap = new Map<string, { displayName: string; activeCallsign: string | null; avatarUrl: string | null }>();
   for (const u of namedUsers) {
     if (u.displayName) {
-      userNameMap.set(u.id, {
-        displayName: u.displayName,
-        activeCallsign: u.activeCallsign,
-      });
+      userNameMap.set(u.id, { displayName: u.displayName, activeCallsign: u.activeCallsign, avatarUrl: u.avatarUrl });
     }
   }
 
-  // 1. TODAY'S LEADERBOARD (active daily dive, completed runs)
+  // 1. TODAY'S LEADERBOARD (ranked by score on today's active dive)
   const todayRows = activeDive
     ? await db
         .select({
@@ -139,7 +168,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       };
     });
 
-  // Load all completed daily sessions for named users
+  // Load completed daily sessions for named users within timeframe
   const allCompleted = await db
     .select({
       runId: diveSessions.runId,
@@ -149,6 +178,8 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
     })
     .from(diveSessions)
     .where(eq(diveSessions.status, "completed"));
+
+  const filteredSessions = allCompleted.filter((s) => s.date >= cutoffDateStr);
 
   const allResults = await db
     .select({
@@ -174,7 +205,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
 
   const perUser = new Map<string, UserAgg>();
 
-  for (const s of allCompleted) {
+  for (const s of filteredSessions) {
     const u = userNameMap.get(s.playerId);
     if (!u) continue;
 
@@ -205,7 +236,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
     }
   }
 
-  // 2. BEST AVERAGE LEADERBOARD
+  // 2. BEST AVERAGE LEADERBOARD (within selected timeframe)
   const average = Array.from(perUser.entries())
     .filter(([, agg]) => agg.scores.length > 0)
     .map(([playerId, agg]) => {
@@ -235,7 +266,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       bestScore: entry.bestScore,
     }));
 
-  // 3. LONGEST ACTIVE STREAK LEADERBOARD
+  // 3. LONGEST ACTIVE STREAK LEADERBOARD (within selected timeframe)
   const streak = Array.from(perUser.entries())
     .map(([playerId, agg]) => {
       const { longest, current } = longestConsecutiveRun(
@@ -264,7 +295,7 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       played: entry.played,
     }));
 
-  // 4. PERFECT STREAK LEADERBOARD
+  // 4. PERFECT STREAK LEADERBOARD (within selected timeframe)
   const perfectStreak = Array.from(perUser.entries())
     .map(([playerId, agg]) => {
       const { longest, current } = longestConsecutiveRun(
@@ -293,13 +324,96 @@ async function computeLeaderboards(): Promise<CachedLeaderboardData> {
       perfectGames: entry.perfectGames,
     }));
 
+  // 5. DUELS LEADERBOARD (within selected timeframe)
+  const completedDuels = await db
+    .select()
+    .from(duels)
+    .where(
+      and(
+        eq(duels.status, "completed"),
+        isNotNull(duels.completedAt),
+        gte(duels.completedAt, cutoffTimestamp)
+      )
+    );
+
+  interface DuelPlayerStats {
+    userId: string;
+    wins: number;
+    losses: number;
+    ties: number;
+    totalDepth: number;
+  }
+
+  const duelStatsMap = new Map<string, DuelPlayerStats>();
+  const getOrCreateDuelStats = (userId: string): DuelPlayerStats => {
+    let stats = duelStatsMap.get(userId);
+    if (!stats) {
+      stats = { userId, wins: 0, losses: 0, ties: 0, totalDepth: 0 };
+      duelStatsMap.set(userId, stats);
+    }
+    return stats;
+  };
+
+  for (const d of completedDuels) {
+    const p1 = getOrCreateDuelStats(d.challengerId);
+    p1.totalDepth += Math.abs(d.challengerDepth);
+
+    if (d.opponentId) {
+      const p2 = getOrCreateDuelStats(d.opponentId);
+      p2.totalDepth += Math.abs(d.opponentDepth ?? 0);
+
+      if (!d.winnerId) {
+        p1.ties++;
+        p2.ties++;
+      } else if (d.winnerId === d.challengerId) {
+        p1.wins++;
+        p2.losses++;
+      } else if (d.winnerId === d.opponentId) {
+        p2.wins++;
+        p1.losses++;
+      }
+    }
+  }
+
+  const duelList = Array.from(duelStatsMap.values());
+  const duelRanked = duelList.map((item) => {
+    const u = userNameMap.get(item.userId);
+    const total = item.wins + item.losses + item.ties;
+    const winRate = total > 0 ? Math.round((item.wins / total) * 100) : 0;
+    return {
+      userId: item.userId,
+      displayName: u?.displayName || "Submariner",
+      activeCallsign: u?.activeCallsign || null,
+      avatarUrl: u?.avatarUrl || null,
+      wins: item.wins,
+      losses: item.losses,
+      ties: item.ties,
+      totalMatches: total,
+      winRate,
+      totalDepth: item.totalDepth,
+    };
+  });
+
+  duelRanked.sort((a, b) => {
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+    return b.totalDepth - a.totalDepth;
+  });
+
+  const duelsData = duelRanked.slice(0, 100).map((p, idx) => ({
+    rank: idx + 1,
+    ...p,
+  }));
+
   return {
+    timeframe,
     diveDate: activeDive?.date ?? null,
     dayNumber: activeDive?.dayNumber ?? 0,
     today,
     average,
     streak,
     perfectStreak,
+    duels: duelsData,
   };
 }
 
@@ -314,6 +428,10 @@ export async function GET(req: Request) {
     return rateLimitResponse(rl);
   }
 
+  const { searchParams } = new URL(req.url);
+  const rawTf = searchParams.get("timeframe")?.toLowerCase() || "30d";
+  const timeframe = ["7d", "30d", "1y"].includes(rawTf) ? rawTf : "30d";
+
   const authUser = await getAuthenticatedUser();
   let currentUserRecord: { id: string; displayName: string | null } | null = null;
   if (authUser) {
@@ -325,11 +443,13 @@ export async function GET(req: Request) {
     if (rows[0]) currentUserRecord = rows[0];
   }
 
-  // Heavy calculation cached for 60 seconds
-  const cached = await getOrSet("leaderboards:daily:v1", 60, computeLeaderboards);
+  // Heavy calculation cached per timeframe for 60 seconds
+  const cacheKey = `leaderboards:daily:v2:${timeframe}`;
+  const cached = await getOrSet(cacheKey, 60, () => computeLeaderboards(timeframe));
 
   const res = NextResponse.json(
     {
+      timeframe: cached.timeframe,
       diveDate: cached.diveDate,
       dayNumber: cached.dayNumber,
       currentUser: {
@@ -352,6 +472,10 @@ export async function GET(req: Request) {
       perfectStreak: cached.perfectStreak.map((r) => ({
         ...r,
         isCurrentUser: authUser?.userId === r.playerId,
+      })),
+      duels: cached.duels.map((r) => ({
+        ...r,
+        isCurrentUser: authUser?.userId === r.userId,
       })),
     },
     {
