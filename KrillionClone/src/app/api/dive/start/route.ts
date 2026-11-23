@@ -71,7 +71,9 @@ export async function POST(req: Request) {
   const now = Date.now();
   const runId = crypto.randomUUID();
   const roundExpiresAt =
-    now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
+    now +
+    GAME_CONFIG.INITIAL_DESCENT_COUNTDOWN_MS +
+    GAME_CONFIG.PROMPT_DURATION_MS;
 
   await db.insert(diveSessions).values({
     runId,

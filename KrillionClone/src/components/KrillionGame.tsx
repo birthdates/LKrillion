@@ -407,7 +407,7 @@ export default function KrillionGame({
           (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
         );
         setDescentCountdown((prev) => {
-          if (prev !== dSec && dSec > 0 && dSec <= 3) {
+          if (prev !== dSec && dSec > 0 && dSec <= 6) {
             playSfx("countdown_ping");
           }
           return dSec;
@@ -783,7 +783,7 @@ export default function KrillionGame({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <span className="text-sm tracking-[0.2em] text-[#9eb4d4]">
-                DIVE #{dayNumber}
+                DAILY DIVE <span className="text-[#4de3ff] drop-shadow-[0_0_8px_rgba(77,227,255,0.45)]">#{dayNumber}</span>
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {isLoggedIn ? (
