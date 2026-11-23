@@ -8,8 +8,10 @@ import { getActiveDive } from "@/lib/game/dive-engine";
 import { getOrSet } from "@/lib/cache/cache";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const rl = await checkRateLimit("reveal_read", ip, {
     limit: 30,
@@ -24,7 +26,7 @@ export async function GET(req: Request) {
   const date = searchParams.get("date");
   if (!date) {
     return NextResponse.json(
-      { error: "date query param is required." },
+      { error: messages.api.dateRequired },
       { status: 400 }
     );
   }
@@ -32,7 +34,7 @@ export async function GET(req: Request) {
   const playerId = await getPlayerId();
   if (!playerId) {
     return NextResponse.json(
-      { error: "Complete the dive before viewing revealed answers." },
+      { error: messages.api.completeDiveBeforeReveal },
       { status: 403 }
     );
   }
@@ -48,7 +50,7 @@ export async function GET(req: Request) {
   const session = sessionRows[0];
   if (!session || session.status !== "completed") {
     return NextResponse.json(
-      { error: "Answers are only revealed after completing the dive." },
+      { error: messages.api.answersRevealAfterDive },
       { status: 403 }
     );
   }

@@ -5,8 +5,10 @@ import { duels, users } from "@/lib/db/schema";
 import { getOrSet } from "@/lib/cache/cache";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const rl = await checkRateLimit("leaderboards_duels_read", ip, {
     limit: 60,
@@ -140,6 +142,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error("[Leaderboards/Duels] error:", err);
-    return NextResponse.json({ error: "Failed to fetch duel leaderboard" }, { status: 500 });
+    return NextResponse.json({ error: messages.api.duelLeaderboardFailed }, { status: 500 });
   }
 }

@@ -2,18 +2,28 @@
 
 Welcome to the **Krillion** repository. This project contains a complete, production-grade recreation of the ocean-depth trivia game [*Krillion*](https://krillion.io) alongside an automated AI-powered Tampermonkey bot solver.
 
+![LKrillion Main Screen](./previews/main.gif)
+
+> **More Screenshots:** View all gameplay, results, leaderboard, account, settings, and userscript previews in [**PREVIEWS.md**](./PREVIEWS.md).
+
 ```
 Krillion/
+├── .github/workflows/       # Fast CI typecheck & syntax verification workflow
 ├── KrillionScript/          # Tampermonkey AI Diver bot solver (Gemini-powered)
 │   └── krillion-ai-diver.user.js
-└── KrillionClone/           # Full-stack Next.js 15 clone of the Krillion web app
-    ├── src/
-    │   ├── app/             # Next.js App Router (pages & API routes)
-    │   ├── components/      # UI components & HTML5 Canvas ocean renderer
-    │   └── lib/             # Modular domain libraries (ai, auth, cache, cron, db, etc.)
-    ├── scripts/             # Database seeding, daily prompt generation, and datasets
-    ├── public/              # Static assets (pixel art sprites, fonts, textures)
-    └── drizzle/             # Drizzle ORM schema migrations
+├── KrillionClone/           # Full-stack Next.js 16 clone of the Krillion web app
+│   ├── src/
+│   │   ├── app/             # Next.js App Router (pages & API routes)
+│   │   ├── components/      # UI components & HTML5 Canvas ocean renderer
+│   │   ├── lib/             # Modular domain libraries (ai, auth, cache, cron, datasets, db, game, i18n, media, security, server)
+│   │   ├── styles/          # Shared CSS design tokens
+│   │   └── proxy.ts         # Request proxy & security headers
+│   ├── scripts/             # Database seeding, daily generation, dataset sync, health checks & build profiler
+│   ├── public/              # Static assets (pixel art sprites, fonts, textures)
+│   └── drizzle/             # Drizzle ORM schema migrations
+├── previews/                # UI & gameplay preview images
+├── PREVIEWS.md              # Full visual showcase gallery
+└── ROADMAP.md               # Remaining roadmap & expansion items
 ```
 
 ---
@@ -61,7 +71,7 @@ Located in [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillio
    - Collapsible header to save screen space during dives.
 2. **Ghost Mode (Stealth):**
    - Completely hides the HUD and suppresses UI traces from DOM observation.
-   - Default hotkey: <kbd>Home</kbd> (can be rebound to any key directly in the HUD).
+   - Default hotkey: Home (can be rebound to any key directly in the HUD).
 3. **Humanized Typing & Delay Simulation:**
    - **Thinking Time Range:** Configurable `Min` and `Max` delays (e.g. 3s to 12s) before answering.
    - **WPM Simulation:** Configurable typing speed range (e.g. 60 to 110 WPM) with natural timing variance per letter.
@@ -74,14 +84,17 @@ Located in [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillio
      - **Deep Cut (85 pts):** Obscure, deeply hidden answers.
      - **One in a Krillion (100 pts):** Ultra-rare, top-tier trench gems.
 5. **Multi-Model Fallback Strategy:**
-   - Automatically chains across available Gemini preview and flash-lite models if rate limits or quota errors are encountered:
+   - Queries `listGenerateContentModels()` at startup to filter `FALLBACK_MODELS` down to text-capable `generateContent` models available to your API key (excluding TTS, image, audio, robotics, and agent-preview endpoints):
      - `gemini-3.1-flash-lite-preview`
+     - `gemini-3.1-flash-lite`
+     - `gemini-3-flash-preview`
      - `gemini-3.5-flash-lite`
+     - `gemini-3.5-flash`
      - `gemini-3.6-flash`
+     - `gemini-3.7-flash`
      - `gemini-3.8-flash`
-     - `gemini-4-hydrogen`
-     - `gemini-4-neon`
-     - `gemini-2.5-flash-lite`
+     - `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-4-argon` / `gemini-4-carbon`
+     - `gemini-flash-lite-latest` / `gemini-flash-latest`
 6. **Smart DOM Observers:**
    - Watches for round transitions, countdown timers, and answer inputs without manual user intervention.
    - Automatically focuses inputs, types out characters sequentially, and triggers the `DIVE` descent button.
@@ -93,10 +106,10 @@ Located in [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillio
 
 ### Installation & Browser Setup
 
-1. Install the [Tampermonkey extension](https://www.tampermonkey.net/) in Chrome, Brave, Firefox, or Edge.
+1. Install the [Tampermonkey extension](https://www.tampermonkey.net/) in a Chromium browser.
 2. Open the Tampermonkey Dashboard, click the **Utilities** or **+ (Add Script)** tab.
 3. Copy the entire contents of [`KrillionScript/krillion-ai-diver.user.js`](./KrillionScript/krillion-ai-diver.user.js) and paste it into the editor.
-4. Save the script (<kbd>Ctrl+S</kbd> or <kbd>Cmd+S</kbd>).
+4. Save the script (Ctrl+S or Cmd+S).
 5. Navigate to either `https://krillion.io` or your local instance at `http://localhost:3000`.
 6. The cyber HUD will appear in the top-left area. Paste your free **Google Gemini API Key** (obtainable from [Google AI Studio](https://aistudio.google.com/apikey)) into the API Key field and save.
 
@@ -112,92 +125,124 @@ All settings are stored in Tampermonkey's isolated persistent storage (`GM_setVa
 | **Typing Speed** | `60 – 105` | `20 – 200 WPM` | Simulated typing velocity with inter-key variations |
 | **Target Score** | `60 – 100` | `10 – 100 pts` | Desired point tier to aim for during each round |
 | **Thinking Level** | `Medium` | Low / Med / High | Gemini model reasoning effort depth |
-| **Ghost Keybind** | <kbd>Home</kbd> | Any Key | Global keyboard shortcut to toggle HUD visibility |
+| **Ghost Keybind** | Home | Any Key | Global keyboard shortcut to toggle HUD visibility |
 
 ---
 
 # Part 2: KrillionClone (The Web Application)
 
-Located in [`KrillionClone/`](./KrillionClone/), this is a full-featured, zero-compromise clone of **Krillion**. Built with Next.js 15 (App Router, Turbopack) and React 19, it includes real-time Canvas graphics, procedural Web Audio synthesis, PostgreSQL 16 persistence, Redis 7 caching and rate limiting, Google OAuth authentication, and automated midnight EST daily dive generation.
+Located in [`KrillionClone/`](./KrillionClone/), this is a full-featured clone of **Krillion**. Built with Next.js 16 (App Router) and React 19, it includes real-time Canvas graphics, procedural Web Audio synthesis, PostgreSQL 16 persistence, Redis 7 caching and rate limiting, Google OAuth authentication, 10-language i18n, Crews, 1v1 Duels, Daily Bounties, and automated midnight EST daily dive generation.
+
+### Features
+
+- **Daily Dive (`/`)**: 7-round daily trivia challenge resetting at 12:00 AM EST with 6 obscurity tiers (`Plankton` to `One in a LKrillion`), live countdown timer, tier reveal breakdowns, and shareable result cards (`/result`).
+- **Unlimited Mode (`/unlimited`)**: Infinite procedural unranked dives drawn from an auto-replenishing Gemini pool.
+- **Archive Vault (`/archive`)**: Historical calendar picker to replay past daily dives and compare against community distributions.
+- **1v1 Dive Duels (`/duel/[duelId]`)**: Asynchronous head-to-head challenge links with 12-hour expiration, round-by-round showdown comparisons, and duel leaderboards.
+- **Crews (`/crew`)**: 15-diver private guilds with 6-character invite codes, captain controls (rename/kick), daily crew challenges, and crew leaderboards.
+- **Daily Bounties & Callsigns**: Rotating daily objectives with 1x daily reroll and unlockable player callsigns displayed on profiles and leaderboards.
+- **10-Language Localization**: Full server- and client-side i18n (`en`, `es`, `fr`, `de`, `it`, `pt`, `ja`, `ko`, `zh`, `ar`) with localized API errors and automatic browser detection.
+- **60 FPS Pixel Ocean Engine & Procedural Audio**: Multi-biome ocean descent, pixel-art clouds and sun, dynamic daily weather, Golden Krill spotlight evolution, and Web Audio synthesizer with master volume slider & mute toggle.
+- **Hardened Security & Caching**: CSP & security headers, Redis sliding-window rate limiting with auto-jail, HMAC-signed guest/session cookies, and automated 12:00 AM EST scheduler.
 
 ---
 
 ### Tech Stack
 
-- **Framework:** [Next.js 15.1.6](https://nextjs.org/) (App Router, Turbopack, React 19 Server & Client Components)
+- **Framework:** [Next.js 16](https://nextjs.org/) & React 19
 - **Language:** TypeScript 5.7 (strict typing, no `any` shims)
-- **Styling:** Tailwind CSS 3.4 with custom retro CRT dark-mode palette (`#050a14` abyss, `#4de3ff` cyan, `#ff5d8f` pink, `#ffd166` gold)
-- **Database:** [PostgreSQL 16](https://www.postgresql.org/) with [Drizzle ORM 0.38](https://orm.drizzle.team/)
+- **Styling:** Tailwind CSS 3.4
+- **Database:** [PostgreSQL 16](https://www.postgresql.org/) with [Drizzle ORM 0.45](https://orm.drizzle.team/)
 - **Cache & Rate Limiter:** [Redis 7](https://redis.io/) (`ioredis`) for sliding-window rate limiting, 15-minute auto-jails, and sub-millisecond leaderboard caching
 - **Authentication:** Google OAuth 2.0 with cryptographically signed HMAC player cookies
-- **AI Generator & Evaluator:** Google Gemini API (`@google/genai` / REST) for automated midnight dive creation and answer matching
-- **Graphics:** HTML5 Canvas 2D engine running at 60 FPS with pixel-art trench biomes, dynamic weather, and particle physics
-- **Audio:** 100% procedural Web Audio API synthesizer (no external audio files)
+- **AI Generator & Evaluator:** Google Gemini API (`@google/genai` / REST) for automated midnight dive creation, dataset enrichment, and answer matching
+- **Graphics:** HTML5 Canvas 2D engine running at 60 FPS with pixel-art trench biomes, pixel clouds/sun, dynamic weather, and particle physics
+- **Audio:** 100% procedural Web Audio API synthesizer (no external audio files) with master volume control
 
 ---
 
-### System Requirements
+### Project Requirements
 
 - **Node.js:** `v20.12.0` or higher (tested on Node v20 & v22)
-- **Package Manager:** `npm` (v10+)
-- **PostgreSQL:** `v16+` (listening on `localhost:5432`)
-- **Redis:** `v7.0+` (listening on `127.0.0.1:6379`)
-- **Operating System:** macOS (Apple Silicon / Intel), Linux (Ubuntu 22.04+), or Windows WSL2
+- **PostgreSQL Server:** `v16+`
+- **Redis Server:** `v7.0+`
 
 ---
 
 ### Directory Structure
 
-The codebase is organized into cleanly partitioned domain modules inside `KrillionClone/src/`:
+The codebase is organized into cleanly partitioned domain modules inside `KrillionClone/`:
 
 ```
 KrillionClone/
 ├── drizzle/                    # Drizzle ORM schema migrations
 ├── prompts/                    # Gemini web prompt templates (e.g., manual pack generator)
-├── public/                     # Static media
-│   ├── tiers/                  # Pixel art creature sprites (krillion-gold, deepcut, rare, schooler, fossil)
-│   ├── fonts/                  # Custom VT323 pixel font
-│   └── gen/                    # Pre-rendered cards & ocean textures
-├── scripts/                    # CLI operational scripts
-│   ├── seed.ts                 # Database seed script (daily dive, prompts, answers)
-│   ├── generate-daily.ts       # Gemini-powered automated dive generator
-│   ├── regen-daily-questions.ts # Two-phase expansive dive regenerator
-│   └── sync-datasets.ts        # Canonical trivia corpus sync
+├── public/                     # Static media (tier icons, pixel textures, sprites)
+├── scripts/                    # CLI operational & profiling scripts
+│   ├── generate-daily.ts       # Gemini daily dive generator
+│   ├── health-check-dives.ts   # Daily dive integrity & coverage checker
+│   ├── profile-build.ts        # Next.js build profiler & bundle analyzer
+│   ├── regen-daily-questions.ts# Regenerates today's daily dive prompts/answers
+│   ├── seed.ts                 # Seeds initial daily dives & leaderboards
+│   └── sync-datasets.ts        # Refreshes offline canonical dictionaries
 └── src/
     ├── app/                    # Next.js App Router
-    │   ├── account/            # Player profile & 30-day display name manager
+    │   ├── account/            # Player profile, callsigns, duels & 30-day display name manager
     │   ├── archive/            # Historical calendar dive picker
-    │   ├── leaderboards/       # Cached global & daily rankings
-    │   ├── packs/              # Trivia category pack selector
+    │   ├── crew/               # 15-diver private crews & invite management
+    │   ├── duel/[duelId]/      # 1v1 challenge & showdown view
+    │   ├── leaderboards/       # Cached daily, all-time & duel rankings
+    │   ├── packs/              # Trivia category pack selector (coming soon)
+    │   ├── policy/             # Terms & policy page
+    │   ├── privacy/            # Privacy notice page
     │   ├── result/             # Shareable result card & breakdown
     │   ├── unlimited/          # Infinite procedural unranked dive mode
     │   ├── page.tsx            # The Daily Dive main page
     │   └── api/                # REST endpoints
-    │       ├── account/        # Profile & display name cooldown APIs
+    │       ├── account/        # Profile, callsign, archive, duels & display-name APIs
     │       ├── archive/        # Past dive data loader
-    │       ├── auth/           # Google OAuth handlers
+    │       ├── auth/           # Google OAuth handlers & logout
+    │       ├── bounties/       # Daily bounty progress & reroll APIs
     │       ├── check-answer/   # Answer validation & scoring
-    │       ├── dive/start/     # Daily dive session initialization
-    │       ├── leaderboards/   # Cached leaderboard query
+    │       ├── crew/           # Crew create, join, leave, rename & kick APIs
+    │       ├── dive/           # Daily dive start, next-round & distribution APIs
+    │       ├── duel/           # Duel create, accept, check-answer & fetch APIs
+    │       ├── leaderboards/   # Cached daily, global & duel leaderboard queries
     │       ├── next-dive/      # 12:00 AM EST countdown timer
+    │       ├── notifications/  # Notification inbox & read tracking
     │       ├── reveal/         # Tier answer reveals & gem unlocks
     │       ├── today/          # Today's active dive loader
-    │       └── unlimited/      # Unlimited session, answer, & reveal endpoints
+    │       └── unlimited/      # Unlimited session, answer & reveal endpoints
     ├── components/             # Reusable React components
+    │   ├── BountyBoard.tsx     # Daily bounty tracker & reroll UI
+    │   ├── BuddyAvatar.tsx     # Pixel diver/buddy avatar renderer
+    │   ├── ComingSoonPage.tsx  # Shared placeholder view
+    │   ├── CrewTab.tsx         # Crew management & invite code UI
     │   ├── KrillionGame.tsx    # Daily Dive interactive game loop & UI
+    │   ├── KrillionSelect.tsx  # Styled pixel dropdown selector
+    │   ├── NotificationBell.tsx# HUD notification bell & dropdown
     │   ├── OceanCanvas.tsx     # 60fps HTML5 Canvas 2D engine
-    │   ├── PixelGoogleIcon.tsx # Sharp 16x16 pixel SVG Google logo
-    │   ├── ResultsLog.tsx      # Dive complete summary, bell curve, & dive log
-    │   └── SettingsModal.tsx   # Audio, colorblind, and account settings
+    │   ├── PixelGoogleIcon.tsx # Shared 16x16 pixel SVG Google logo
+    │   ├── ResultsLog.tsx      # Dive complete summary, bell curve & dive log
+    │   ├── SettingsModal.tsx   # Language, volume, colorblind & gameplay settings
+    │   ├── TierRevealVfx.tsx   # Tier unlock visual effects
+    │   └── VolumeControl.tsx   # HUD speaker button & volume slider popover
+    ├── styles/                 # Shared design tokens (`tokens.css`)
+    ├── instrumentation.ts      # Server startup hook (cron & DB init)
+    ├── proxy.ts                # Request proxy & security middleware
     └── lib/                    # Domain logic
-        ├── ai/                 # Gemini API prompt generation & answer evaluator
-        ├── auth/               # Google OAuth, cookie signing, & session management
-        ├── cache/              # Redis connection & leaderboard cache
+        ├── ai/                 # Gemini API prompt generation, moderation & answer judge
+        ├── auth/               # Google OAuth, cookie signing & session management
+        ├── cache/              # Redis connection, negative cache & leaderboard cache
         ├── cron/               # Exact midnight 12:00 AM EST scheduler
+        ├── datasets/           # Offline canonical dataset loaders & sync engine
         ├── db/                 # PostgreSQL connection pool & Drizzle schemas
-        ├── game/               # Scoring formulas, tier definitions, & game constants
+        ├── game/               # Bounties, callsigns, crews, scoring, pixel clouds & dive engine
+        ├── i18n/               # 10-locale message bundles, formatters & server/client helpers
         ├── media/              # Procedural Web Audio synth & weather simulation
-        └── security/           # Rate limiting & 15-minute IP jailing
+        ├── security/           # IP extraction, rate limiting & 15-minute IP jailing
+        ├── server/             # Environment validation helpers
+        └── time.ts             # Shared EST rollover & duration formatting utilities
 ```
 
 ---
@@ -253,6 +298,20 @@ DATABASE_URL="postgres://localhost:5432/lkrillion"
 # Format: redis://:<password>@<host>:<port>
 REDIS_URL="redis://:your-redis-password@127.0.0.1:6379"
 ```
+
+#### Obtaining Your Credentials
+
+- **Gemini API Key (`GEMINI_API_KEY`):**
+  1. Sign in to [Google AI Studio](https://aistudio.google.com/apikey).
+  2. Click **Create API key** and copy the generated `AIzaSy...` key into `.env.local`.
+  3. Powers daily dive generation (`npm run generate`), Unlimited Mode pool generation, real-time answer judging, and AI display-name moderation.
+- **Google OAuth Client ID & Secret (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`):**
+  1. Open [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials).
+  2. Configure the **OAuth consent screen**, then create an **OAuth 2.0 Client ID** (**Web application**).
+  3. Add Authorized Redirect URIs:
+     - `http://localhost:3000/api/auth/google/callback` (local development)
+     - `https://yourdomain.com/api/auth/google/callback` (production)
+  4. Copy the Client ID and Client Secret into `.env.local`.
 
 ---
 
@@ -331,16 +390,6 @@ The application includes dedicated maintenance scripts in `KrillionClone/scripts
 | `npm run generate` | `scripts/generate-daily.ts` | Calls Gemini API to generate 7 novel prompts and pre-ranked answer bands |
 | `npm run regen-daily-questions` | `scripts/regen-daily-questions.ts` | Regenerates today's daily dive with two-phase expansive validation |
 | `npm run sync-datasets` | `scripts/sync-datasets.ts` | Refreshes offline canonical dictionaries for instant local fuzzy matching |
-
-#### Manual Pack Generation (`prompts/gemini-pack-generator.md`)
-
-If you want to generate daily trivia packs without using automated Gemini API calls (e.g., using a Gemini web/mobile subscription directly):
-1. Copy the prompt template from [`KrillionClone/prompts/gemini-pack-generator.md`](file:///Users/liam/Documents/GitHub/Krillion/KrillionClone/prompts/gemini-pack-generator.md).
-2. Paste it into the Gemini web or mobile app.
-3. Save the resulting JSON payload to `KrillionClone/data/dives.json`.
-4. Run `npm run seed` to load the generated dive packs and tiered answers into the database.
-
----
 
 ### Game Modes & Scoring Mechanics
 

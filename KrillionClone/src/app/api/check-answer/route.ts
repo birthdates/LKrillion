@@ -18,12 +18,13 @@ import {
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
   const t0 = performance.now();
   const ip = getClientIp(req);
 
-  const [playerId, body] = await Promise.all([
+  const [playerId, body, { messages }] = await Promise.all([
     getPlayerId(),
     req.json() as Promise<{
       date?: string;
@@ -33,18 +34,19 @@ export async function POST(req: Request) {
       confirmCorrections?: boolean;
       isTimeout?: boolean;
     }>,
+    resolveServerI18n(),
   ]);
 
   if (!playerId) {
     return NextResponse.json(
-      { error: "Missing player session cookie." },
+      { error: messages.api.missingPlayerCookie },
       { status: 401 }
     );
   }
 
   if (!body.date || !body.runId || !body.promptId) {
     return NextResponse.json(
-      { error: "date, runId, and promptId are required." },
+      { error: messages.api.diveCheckRequiredFields },
       { status: 400 }
     );
   }
@@ -66,7 +68,7 @@ export async function POST(req: Request) {
 
   if (!synced || synced.session.runId !== body.runId) {
     return NextResponse.json(
-      { error: "Active dive session not found." },
+      { error: messages.api.activeDiveSessionNotFound },
       { status: 404 }
     );
   }
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
   const { session, prompts: divePrompts } = synced;
   if (session.status !== "active") {
     return NextResponse.json(
-      { error: "Dive is already completed.", session },
+      { error: messages.api.diveAlreadyCompleted, session },
       { status: 409 }
     );
   }
@@ -83,7 +85,7 @@ export async function POST(req: Request) {
   if (!currentPrompt || currentPrompt.id !== body.promptId) {
     return NextResponse.json(
       {
-        error: "Prompt does not match current authoritative round.",
+        error: messages.api.promptMismatch,
         expectedPromptId: currentPrompt?.id ?? null,
         currentRound: session.currentRound,
       },
@@ -96,7 +98,7 @@ export async function POST(req: Request) {
   // Sub-second bot protection: physically impossible human typist check (under 300ms from round start)
   if (session.roundStartedAt && now - session.roundStartedAt < 300 && body.answer?.trim()) {
     return NextResponse.json(
-      { error: "Submission too fast. Please take a breath." },
+      { error: messages.api.submissionTooFast },
       { status: 429 }
     );
   }

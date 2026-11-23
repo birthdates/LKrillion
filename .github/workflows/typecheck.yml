@@ -1,0 +1,44 @@
+name: Typecheck & Syntax Check
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-check:
+    name: TypeScript & Userscript Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: KrillionClone/package-lock.json
+
+      - name: Install dependencies
+        working-directory: KrillionClone
+        run: npm ci
+
+      - name: Generate Next.js types
+        working-directory: KrillionClone
+        run: npx next typegen
+
+      - name: Run TypeScript typecheck
+        working-directory: KrillionClone
+        run: npm run lint
+
+      - name: Syntax-check KrillionScript userscript
+        run: node --check KrillionScript/krillion-ai-diver.user.js

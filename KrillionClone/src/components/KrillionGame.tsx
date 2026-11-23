@@ -141,7 +141,7 @@ export default function KrillionGame({
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
-        throw new Error(err.error ?? "Failed to load daily dive");
+        throw new Error(err.error ?? messages.api.dailyDiveLoadFailed);
       }
       const data = (await res.json()) as {
         isLoggedIn?: boolean;

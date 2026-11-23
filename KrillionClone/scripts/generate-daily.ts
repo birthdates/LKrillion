@@ -241,25 +241,25 @@ async function main() {
     process.exit(1);
   }
 
-  const clientId = process.GOOGLE_CLIENT_ID?.trim();
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!clientId)
   {
     console.error(
-      "Missing GOOGLE_CLIENT_ID. Add it to .env.local (find it at https://console.cloud.google.com/](https://console.cloud.google.com/)."
+      "Missing GOOGLE_CLIENT_ID. Add it to .env.local (find it at https://console.cloud.google.com/)."
     );
     process.exit(1);
   }
 
-  const clientSecret = process.GOOGLE_CLIENT_SECRET?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientSecret)
   {
     console.error(
-      "Missing GOOGLE_CLIENT_SECRET. Add it to .env.local (find it at https://console.cloud.google.com/](https://console.cloud.google.com/)."
+      "Missing GOOGLE_CLIENT_SECRET. Add it to .env.local (find it at https://console.cloud.google.com/)."
     );
     process.exit(1);
   }
 
-  const cookieSecret = process.PLAYER_COOKIE_SECRET?.trim();
+  const cookieSecret = process.env.PLAYER_COOKIE_SECRET?.trim();
   if (!cookieSecret)
   {
     console.error(

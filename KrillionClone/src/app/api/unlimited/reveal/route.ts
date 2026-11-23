@@ -11,8 +11,10 @@ import { getDatasetRevealExamples } from "@/lib/ai/dataset-matcher";
 import { getOrSet } from "@/lib/cache/cache";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const rl = await checkRateLimit("unlimited_reveal_read", ip, {
     limit: 30,
@@ -26,12 +28,12 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const runId = searchParams.get("runId");
   if (!runId) {
-    return NextResponse.json({ error: "runId is required." }, { status: 400 });
+    return NextResponse.json({ error: messages.api.runIdRequired }, { status: 400 });
   }
 
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
   const playerId = authUser.userId;
 
@@ -50,7 +52,7 @@ export async function GET(req: Request) {
 
   if (!session || session.status !== "completed") {
     return NextResponse.json(
-      { error: "Complete the dive first." },
+      { error: messages.api.completeDiveFirst },
       { status: 403 }
     );
   }

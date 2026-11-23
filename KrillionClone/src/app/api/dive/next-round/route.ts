@@ -5,12 +5,16 @@ import { and, eq } from "drizzle-orm";
 import { getOrCreatePlayerId } from "@/lib/auth/player";
 import { getActiveDive } from "@/lib/game/dive-engine";
 import { GAME_CONFIG } from "@/lib/game/constants";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST() {
-  const { playerId } = await getOrCreatePlayerId();
-  const dive = await getActiveDive();
+  const [{ playerId }, dive, { messages }] = await Promise.all([
+    getOrCreatePlayerId(),
+    getActiveDive(),
+    resolveServerI18n(),
+  ]);
   if (!dive) {
-    return NextResponse.json({ error: "No active dive" }, { status: 404 });
+    return NextResponse.json({ error: messages.api.noActiveDive }, { status: 404 });
   }
 
   const now = Date.now();

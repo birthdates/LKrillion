@@ -51,12 +51,19 @@
 
     const FALLBACK_MODELS = [
         { model: 'gemini-3.1-flash-lite-preview', thinkingLevel: 'low' },
+        { model: 'gemini-3.1-flash-lite', thinkingLevel: 'low' },
+        { model: 'gemini-3-flash-preview', thinkingLevel: 'low' },
         { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low' },
+        { model: 'gemini-3.5-flash', thinkingLevel: 'low' },
         { model: 'gemini-3.6-flash', thinkingLevel: 'low' },
+        { model: 'gemini-3.7-flash', thinkingLevel: 'low' },
         { model: 'gemini-3.8-flash', thinkingLevel: 'low' },
         { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
         { model: 'gemini-4-neon', thinkingLevel: 'low' },
-        { model: 'gemini-2.5-flash-lite', thinkingLevel: 'low' },
+        { model: 'gemini-4-argon', thinkingLevel: 'low' },
+        { model: 'gemini-4-carbon', thinkingLevel: 'low' },
+        { model: 'gemini-flash-lite-latest', thinkingLevel: 'low' },
+        { model: 'gemini-flash-latest', thinkingLevel: 'low' },
     ];
 
     const STORAGE_KEY_SETTINGS = 'krillion_ai_settings_v1';
@@ -185,6 +192,7 @@
         gameHistory: [],
         pendingRound: null,
         preferredModel: null,
+        availableFallbackModels: null,
         isHandling: false,
         roundToken: 0,
     };
@@ -1541,7 +1549,8 @@
 
         const levels = ['low', 'medium', 'high'];
         const primary = runtime.preferredModel || MODEL_MAP[levels[settings.thinkingLevel]] || MODEL_MAP.medium;
-        const candidates = [primary, ...FALLBACK_MODELS.filter(f => f.model !== primary.model)];
+        const fallbackPool = runtime.availableFallbackModels || FALLBACK_MODELS;
+        const candidates = [primary, ...fallbackPool.filter(f => f.model !== primary.model)];
 
         let lastErr;
         for (const candidate of candidates) {
@@ -1841,6 +1850,72 @@
             }
         }, 350);
     }
+
+    /**
+     * Fetches all models available to the API key that support :generateContent
+     */
+    function listGenerateContentModels(apiKey) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+
+      return new Promise((resolve, reject) => {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url,
+          timeout: 7000,
+          onload: (res) => {
+            try {
+              if (res.status < 200 || res.status >= 300) {
+                return reject(new Error(`HTTP ${res.status}: ${res.responseText}`));
+              }
+
+              const data = JSON.parse(res.responseText);
+              const models = (data.models || [])
+                .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+                .map((m) => ({
+                  id: m.name.replace(/^models\//, ''),
+                  name: m.name,
+                  displayName: m.displayName,
+                }));
+
+              resolve(models);
+            } catch (err) {
+              reject(new Error(`Failed to parse models response: ${err.message}`));
+            }
+          },
+          onerror: (err) => reject(new Error(`Network error: ${err?.error || 'Request failed'}`)),
+          ontimeout: () => reject(new Error('Request timed out after 7000ms')),
+        });
+      });
+    }
+
+    const UNUSABLE_MODEL_PATTERN = /(tts|image|nano-banana|lyria|transcribe|robotics|computer-use|antigravity|deep-research|customtools)/i;
+
+    /**
+     * Filters FALLBACK_MODELS against models returned by listGenerateContentModels().
+     */
+    async function refreshAvailableFallbackModels(key) {
+        if (!key) return;
+        try {
+            const list = await listGenerateContentModels(key);
+            const usableIds = new Set(
+                list
+                    .map((m) => m.id)
+                    .filter((id) => !UNUSABLE_MODEL_PATTERN.test(id))
+            );
+            const filtered = FALLBACK_MODELS.filter((f) => usableIds.has(f.model));
+            if (filtered.length > 0) {
+                runtime.availableFallbackModels = filtered;
+                console.info(
+                    `[Krillion AI] Active fallback models (${filtered.length}):`,
+                    filtered.map((f) => f.model).join(', ')
+                );
+            }
+        } catch (err) {
+            console.warn('[Krillion AI] Could not refresh model list:', err.message);
+        }
+    }
+
+    refreshAvailableFallbackModels(loadApiKey());
 
     // Bootstrap
     injectStyles();

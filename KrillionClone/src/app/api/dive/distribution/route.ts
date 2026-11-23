@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { getPlayerDistribution } from "@/lib/game/distribution";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const rl = await checkRateLimit("distribution_read", ip, {
     limit: 120,
@@ -34,7 +36,7 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error("[API Distribution] Failed to get distribution:", err);
     return NextResponse.json(
-      { error: "Failed to calculate distribution" },
+      { error: messages.api.distributionFailed },
       { status: 500 }
     );
   }

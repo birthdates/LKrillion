@@ -5,14 +5,18 @@ import { notifications } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
-  const authUser = await getAuthenticatedUser();
+  const [authUser, { messages }] = await Promise.all([
+    getAuthenticatedUser(),
+    resolveServerI18n(),
+  ]);
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   const rl = await checkRateLimit("notifications_read_post", `${ip}:${authUser.userId}`, {
@@ -63,6 +67,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, updatedCount: targets.length });
   } catch (err: any) {
     console.error("[Notifications/Read] error:", err);
-    return NextResponse.json({ error: "Failed to mark notifications read" }, { status: 500 });
+    return NextResponse.json({ error: messages.api.notificationsReadFailed }, { status: 500 });
   }
 }

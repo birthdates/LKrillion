@@ -5,12 +5,16 @@ import { duels, duelRoundSnapshots, users } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
-  const authUser = await getAuthenticatedUser();
+  const [authUser, { messages }] = await Promise.all([
+    getAuthenticatedUser(),
+    resolveServerI18n(),
+  ]);
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   const rl = await checkRateLimit("account_duels_get", `${ip}:${authUser.userId}`, {
@@ -160,6 +164,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error("[Account/Duels] error:", err);
-    return NextResponse.json({ error: "Failed to fetch account duels" }, { status: 500 });
+    return NextResponse.json({ error: messages.api.accountDuelsFailed }, { status: 500 });
   }
 }

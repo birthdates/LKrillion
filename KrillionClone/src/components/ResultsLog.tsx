@@ -226,7 +226,7 @@ export default function ResultsLog({
       });
       const data = await res.json();
       if (!res.ok) {
-        setDuelError(data.error || "Failed to create duel challenge");
+        setDuelError(data.error || messages.api.duelCreateFailed);
         return;
       }
       setDuelLink(data.shareUrl);

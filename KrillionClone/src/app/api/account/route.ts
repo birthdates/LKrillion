@@ -169,12 +169,15 @@ export async function DELETE(req: Request) {
     return rateLimitResponse(rl);
   }
 
-  const authUser = await getAuthenticatedUser();
-  const guestId = await getGuestCookiePlayerId();
+  const [authUser, guestId, { messages }] = await Promise.all([
+    getAuthenticatedUser(),
+    getGuestCookiePlayerId(),
+    resolveServerI18n(),
+  ]);
 
   if (!authUser && !guestId) {
     return NextResponse.json(
-      { error: "No active account or guest session found." },
+      { error: messages.api.noActiveSession },
       { status: 401 }
     );
   }
