@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import CrewTab from "@/components/CrewTab";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type TabId = "today" | "average" | "streak" | "perfectStreak" | "duels" | "crew";
 type TimeframeId = "7d" | "30d" | "1y";
@@ -92,6 +93,7 @@ function rankSuffix(rank: number): string {
 }
 
 export default function LeaderboardsPage() {
+  const { locale, messages, t, formatter } = useI18n();
   const [data, setData] = useState<LeaderboardsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>("today");
@@ -100,9 +102,12 @@ export default function LeaderboardsPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const p = new URLSearchParams(window.location.search);
-      const t = p.get("tab") as TabId | null;
-      if (t && ["today", "average", "streak", "perfectStreak", "duels", "crew"].includes(t)) {
-        setTab(t);
+      const tParam = p.get("tab") as TabId | null;
+      if (
+        tParam &&
+        ["today", "average", "streak", "perfectStreak", "duels", "crew"].includes(tParam)
+      ) {
+        setTab(tParam);
       }
       const tf = p.get("timeframe") as TimeframeId | null;
       if (tf && ["7d", "30d", "1y"].includes(tf)) {
@@ -121,8 +126,15 @@ export default function LeaderboardsPage() {
       .finally(() => setLoading(false));
   }, [timeframe]);
 
+  const formatRank = (rank: number) =>
+    locale === "en" ? rankSuffix(rank) : `#${formatter.number(rank)}`;
+
   const timeframeLabel =
-    timeframe === "7d" ? "LAST 7 DAYS" : timeframe === "30d" ? "LAST 30 DAYS" : "PAST YEAR (1Y)";
+    timeframe === "7d"
+      ? messages.leaderboards.tfLabel7d
+      : timeframe === "30d"
+        ? messages.leaderboards.tfLabel30d
+        : messages.leaderboards.tfLabel1y;
 
   return (
     <main className="flex-1 flex flex-col items-center min-h-screen bg-abyss px-4 py-8 relative select-none">
@@ -135,43 +147,42 @@ export default function LeaderboardsPage() {
             href="/"
             className="px-3 py-1.5 bg-surface border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
-            ← DAILY DIVE
+            {messages.archive.backDaily}
           </Link>
           <h1
             className="text-3xl sm:text-4xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
-            LEADERBOARDS
+            {messages.leaderboards.title}
           </h1>
           <Link
             href="/account"
             className="px-3 py-1.5 bg-surface border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
-            ACCOUNT
+            {messages.leaderboards.accountLink}
           </Link>
         </header>
 
         {/* Daily-only / Unlimited exclusion banner */}
         <div className="bg-surface/95 border border-lumen-cyan/50 px-4 py-2 text-center text-sm sm:text-base tracking-[0.16em] text-drift-colorblind">
-          DAILY DIVES ONLY — UNLIMITED ∞ GAMES DO NOT COUNT TOWARD LEADERBOARD
-          STATS
+          {messages.leaderboards.dailyOnlyBanner}
         </div>
 
         {/* Not logged in gate */}
         {!loading && data && !data.currentUser.isLoggedIn ? (
           <div className="bg-surface/95 border border-line p-8 text-center flex flex-col items-center gap-4 my-2">
             <p className="text-xl tracking-[0.2em] text-foam">
-              YOU MUST LOGIN TO VIEW LEADERBOARDS
+              {messages.leaderboards.loginTitle}
             </p>
             <p className="text-sm text-drift max-w-md">
-              Sign in with your Google account to view global daily rankings, streaks, and community scores.
+              {messages.leaderboards.loginDesc}
             </p>
             <a
               href="/api/auth/google"
               className="mt-2 px-6 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink hover:bg-line text-lg tracking-[0.2em] text-foam inline-flex items-center gap-2.5 transition-colors"
             >
               <PixelGoogleIcon size={18} color="currentColor" className="text-lumen-cyan" />
-              <span>LOGIN WITH GOOGLE →</span>
+              <span>{messages.leaderboards.loginGoogle}</span>
             </a>
           </div>
         ) : (
@@ -183,8 +194,8 @@ export default function LeaderboardsPage() {
                 className="bg-[#1a1408]/90 border border-krillion/70 hover:border-krillion px-4 py-2.5 text-center text-sm sm:text-base tracking-[0.15em] text-krillion block"
               >
                 {data.currentUser.isLoggedIn
-                  ? "SET A DISPLAY NAME IN MY LKRILLION TO APPEAR ON LEADERBOARDS →"
-                  : "SIGN IN & SET A DISPLAY NAME IN MY LKRILLION TO APPEAR ON LEADERBOARDS →"}
+                  ? messages.leaderboards.setDisplayNameAuth
+                  : messages.leaderboards.setDisplayNameAnon}
               </Link>
             )}
 
@@ -192,27 +203,27 @@ export default function LeaderboardsPage() {
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {(
                 [
-                  { id: "today", label: "TODAY'S DIVE" },
-                  { id: "average", label: "BEST AVERAGE" },
-                  { id: "streak", label: "STREAK" },
-                  { id: "perfectStreak", label: "PERFECT" },
-                  { id: "duels", label: "DUELS ⚔" },
-                  { id: "crew", label: "CREW ⚓" },
+                  { id: "today", label: messages.leaderboards.tabToday },
+                  { id: "average", label: messages.leaderboards.tabAverage },
+                  { id: "streak", label: messages.leaderboards.tabStreak },
+                  { id: "perfectStreak", label: messages.leaderboards.tabPerfect },
+                  { id: "duels", label: messages.leaderboards.tabDuels },
+                  { id: "crew", label: messages.leaderboards.tabCrew },
                 ] as const
-              ).map((t) => {
-                const active = tab === t.id;
+              ).map((tItem) => {
+                const active = tab === tItem.id;
                 return (
                   <button
-                    key={t.id}
+                    key={tItem.id}
                     type="button"
-                    onClick={() => setTab(t.id)}
+                    onClick={() => setTab(tItem.id)}
                     className={`py-2.5 px-2 border text-xs sm:text-sm tracking-[0.14em] cursor-pointer transition-colors ${
                       active
                         ? "bg-shallow border-lumen-cyan text-lumen-cyan shadow-[0_0_14px_rgba(77,227,255,0.2)] font-bold"
                         : "bg-surface border-line text-drift hover:border-lumen-cyan/50 hover:text-foam"
                     }`}
                   >
-                    {t.label}
+                    {tItem.label}
                   </button>
                 );
               })}
@@ -222,7 +233,8 @@ export default function LeaderboardsPage() {
             {tab !== "crew" && (
               <div className="flex items-center justify-between bg-surface border border-line p-2.5 px-4">
                 <span className="text-xs text-drift uppercase tracking-wider font-mono">
-                  Timeframe: <span className="text-lumen-cyan font-bold">{timeframeLabel}</span>
+                  {messages.leaderboards.timeframeLabel}{" "}
+                  <span className="text-lumen-cyan font-bold">{timeframeLabel}</span>
                 </span>
                 <div className="flex gap-1.5">
                   {(["7d", "30d", "1y"] as const).map((tf) => (
@@ -250,22 +262,25 @@ export default function LeaderboardsPage() {
                 {/* Rule note per tab */}
                 <div className="text-xs tracking-[0.18em] text-drift px-1">
                   {tab === "today" &&
-                    `RANKED BY SCORE ON DIVE #${data?.dayNumber ?? "—"} (${data?.diveDate ?? "—"})`}
+                    t("leaderboards.ruleToday", {
+                      day: data?.dayNumber ? formatter.number(data.dayNumber) : "—",
+                      date: data?.diveDate ?? "—",
+                    })}
                   {tab === "average" &&
-                    `HIGHEST AVERAGE DAILY SCORE ACROSS COMPLETED DIVES IN THE ${timeframeLabel}`}
+                    t("leaderboards.ruleAverage", { timeframe: timeframeLabel })}
                   {tab === "streak" &&
-                    `CONSECUTIVE DAILY DIVES COMPLETED (TOTAL SCORE > 0) IN THE ${timeframeLabel}`}
+                    t("leaderboards.ruleStreak", { timeframe: timeframeLabel })}
                   {tab === "perfectStreak" &&
-                    `CONSECUTIVE 7/7 PERFECT DIVES (EACH ROUND > 0 PTS) IN THE ${timeframeLabel}`}
+                    t("leaderboards.rulePerfect", { timeframe: timeframeLabel })}
                   {tab === "duels" &&
-                    `TOP SUBMARINERS BY HEAD-TO-HEAD DUEL VICTORIES IN THE ${timeframeLabel}`}
+                    t("leaderboards.ruleDuels", { timeframe: timeframeLabel })}
                 </div>
 
                 {/* Leaderboard Table */}
                 <section className="bg-surface/92 border border-line p-4 sm:p-5 flex flex-col gap-2.5">
                   {loading ? (
                     <div className="py-14 text-center text-2xl text-drift animate-pulse">
-                      loading rankings...
+                      {messages.leaderboards.loadingRankings}
                     </div>
                   ) : tab === "today" ? (
                     data?.today.length ? (
@@ -284,7 +299,7 @@ export default function LeaderboardsPage() {
                                 className="w-10 text-xl shrink-0"
                                 style={{ color }}
                               >
-                                {rankSuffix(r.rank)}
+                                {formatRank(r.rank)}
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
@@ -298,7 +313,7 @@ export default function LeaderboardsPage() {
                               </div>
                               {r.isCurrentUser && (
                                 <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
-                                  YOU
+                                  {messages.common.you}
                                 </span>
                               )}
                             </div>
@@ -306,14 +321,14 @@ export default function LeaderboardsPage() {
                               className="text-xl shrink-0 tracking-wider"
                               style={{ color }}
                             >
-                              {r.score} pts (–{r.depth.toLocaleString()}m)
+                              {formatter.number(r.score)} {messages.leaderboards.ptsLabel} ({formatter.depth(r.depth, true)})
                             </div>
                           </div>
                         );
                       })
                     ) : (
                       <p className="py-10 text-center text-lg text-drift">
-                        No ranked players have completed today&apos;s dive yet.
+                        {messages.leaderboards.emptyToday}
                       </p>
                     )
                   ) : tab === "average" ? (
@@ -333,7 +348,7 @@ export default function LeaderboardsPage() {
                                 className="w-10 text-xl shrink-0"
                                 style={{ color }}
                               >
-                                {rankSuffix(r.rank)}
+                                {formatRank(r.rank)}
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
@@ -347,17 +362,24 @@ export default function LeaderboardsPage() {
                               </div>
                               {r.isCurrentUser && (
                                 <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
-                                  YOU
+                                  {messages.common.you}
                                 </span>
                               )}
                             </div>
                             <div className="text-right shrink-0">
                               <div className="text-xl" style={{ color }}>
-                                {r.avgScore} avg (–{r.avgDepth.toLocaleString()}m)
+                                {formatter.number(r.avgScore)} {messages.leaderboards.avgLabel} ({formatter.depth(r.avgDepth, true)})
                               </div>
                               <div className="text-xs text-drift">
-                                {r.played} dive{r.played === 1 ? "" : "s"} · best{" "}
-                                {r.bestScore}
+                                {t(
+                                  r.played === 1
+                                    ? "leaderboards.diveSingleCount"
+                                    : "leaderboards.divesCount",
+                                  {
+                                    count: formatter.number(r.played),
+                                    best: formatter.number(r.bestScore),
+                                  }
+                                )}
                               </div>
                             </div>
                           </div>
@@ -365,7 +387,7 @@ export default function LeaderboardsPage() {
                       })
                     ) : (
                       <p className="py-10 text-center text-lg text-drift">
-                        No ranked daily averages recorded in this timeframe yet.
+                        {messages.leaderboards.emptyAverage}
                       </p>
                     )
                   ) : tab === "duels" ? (
@@ -385,7 +407,7 @@ export default function LeaderboardsPage() {
                                 className="w-10 text-xl shrink-0"
                                 style={{ color }}
                               >
-                                {rankSuffix(r.rank)}
+                                {formatRank(r.rank)}
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
@@ -399,20 +421,21 @@ export default function LeaderboardsPage() {
                               </div>
                               {r.isCurrentUser && (
                                 <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
-                                  YOU
+                                  {messages.common.you}
                                 </span>
                               )}
                             </div>
 
                             <div className="flex items-center gap-4 text-right shrink-0">
                               <span className="text-sm text-drift">
-                                {r.wins}W – {r.losses}L {r.ties > 0 && `(${r.ties}T)`}
+                                {formatter.number(r.wins)}{messages.leaderboards.winsShort} – {formatter.number(r.losses)}{messages.leaderboards.lossesShort}{" "}
+                                {r.ties > 0 && `(${formatter.number(r.ties)}${messages.leaderboards.tiesShort})`}
                               </span>
                               <span className="text-lg text-gold font-bold w-14">
-                                {r.winRate}%
+                                {formatter.percent(r.winRate, false)}
                               </span>
                               <span className="text-lg text-lumen-cyan font-bold w-24">
-                                –{r.totalDepth.toLocaleString()}m
+                                {formatter.depth(r.totalDepth, true)}
                               </span>
                             </div>
                           </div>
@@ -420,7 +443,7 @@ export default function LeaderboardsPage() {
                       })
                     ) : (
                       <p className="py-10 text-center text-lg text-drift">
-                        No completed duels recorded in this timeframe yet.
+                        {messages.leaderboards.emptyDuels}
                       </p>
                     )
                   ) : (
@@ -431,8 +454,8 @@ export default function LeaderboardsPage() {
                         return (
                           <p className="py-10 text-center text-lg text-drift">
                             {tab === "perfectStreak"
-                              ? "No perfect 7/7 daily streaks recorded in this timeframe yet."
-                              : "No active daily streaks recorded in this timeframe yet."}
+                              ? messages.leaderboards.emptyPerfect
+                              : messages.leaderboards.emptyStreak}
                           </p>
                         );
                       }
@@ -451,7 +474,7 @@ export default function LeaderboardsPage() {
                                 className="w-10 text-xl shrink-0"
                                 style={{ color }}
                               >
-                                {rankSuffix(r.rank)}
+                                {formatRank(r.rank)}
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
@@ -465,17 +488,28 @@ export default function LeaderboardsPage() {
                               </div>
                               {r.isCurrentUser && (
                                 <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
-                                  YOU
+                                  {messages.common.you}
                                 </span>
                               )}
                             </div>
                             <div className="text-right shrink-0">
                               <div className="text-xl" style={{ color }}>
-                                {r.longestStreak} day{r.longestStreak === 1 ? "" : "s"}
+                                {t(
+                                  r.longestStreak === 1
+                                    ? "leaderboards.daySingleCount"
+                                    : "leaderboards.daysCount",
+                                  { count: formatter.number(r.longestStreak) }
+                                )}
                               </div>
                               <div className="text-xs text-drift">
-                                current: {r.currentStreak} day
-                                {r.currentStreak === 1 ? "" : "s"}
+                                {t("leaderboards.currentStreakLabel", {
+                                  count: t(
+                                    r.currentStreak === 1
+                                      ? "leaderboards.daySingleCount"
+                                      : "leaderboards.daysCount",
+                                    { count: formatter.number(r.currentStreak) }
+                                  ),
+                                })}
                               </div>
                             </div>
                           </div>

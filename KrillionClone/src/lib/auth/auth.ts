@@ -101,23 +101,29 @@ export async function createSingleSessionForEmail(profile: {
 
   if (!user) {
     const id = crypto.randomUUID();
-    await db.insert(users).values({
-      id,
-      email,
-      name: profile.name ?? null,
-      avatarUrl: profile.avatarUrl ?? null,
-      createdAt: now,
-    });
-    const created = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    user = created[0];
+    const [created] = await db
+      .insert(users)
+      .values({
+        id,
+        email,
+        name: profile.name ?? null,
+        avatarUrl: profile.avatarUrl ?? null,
+        createdAt: now,
+      })
+      .returning();
+    user = created;
   } else {
-    await db
+    const [updated] = await db
       .update(users)
       .set({
         name: profile.name ?? user.name,
         avatarUrl: profile.avatarUrl ?? user.avatarUrl,
       })
-      .where(eq(users.id, user.id));
+      .where(eq(users.id, user.id))
+      .returning();
+    if (updated) {
+      user = updated;
+    }
   }
 
   if (!user) throw new Error("Failed to upsert user");

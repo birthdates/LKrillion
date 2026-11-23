@@ -295,13 +295,12 @@ Return ONLY valid JSON matching this shape:
 }
 
 export async function generateDailyBatch(daysAhead = 7): Promise<number> {
-  const [latestRows, allowedWikidataCategories, datasetGuide] = await Promise.all([
-    db.select().from(dailyDives).orderBy(desc(dailyDives.date)).limit(1),
+  const [latest, allowedWikidataCategories, datasetGuide] = await Promise.all([
+    db.query.dailyDives.findFirst({ orderBy: [desc(dailyDives.date)] }),
     getPopulatedWikidataCategories(),
     getAvailableDatasetInstructions(),
   ]);
 
-  const latest = latestRows[0];
   let startDate = new Date();
   let startDayNumber = 1;
 

@@ -7,8 +7,10 @@ import OceanCanvas from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 import { GAME_CONFIG } from "@/lib/game/constants";
 import { decodeResultToken } from "@/lib/game/result-codec";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 function ResultViewInner() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const token = searchParams.get("r") ?? "";
 
@@ -50,16 +52,16 @@ function ResultViewInner() {
     return (
       <main className="flex-1 flex flex-col items-center justify-center min-h-screen bg-abyss px-4 text-center">
         <h1 className="text-3xl text-lumen-pink tracking-[0.2em] mb-3">
-          INVALID RESULT LINK
+          {t("result.invalidTitle")}
         </h1>
         <p className="text-lg text-drift mb-6">
-          This packed dive link is incomplete or corrupted.
+          {t("result.invalidDesc")}
         </p>
         <Link
           href="/"
           className="px-6 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.2em] text-foam hover:bg-line transition-colors"
         >
-          GO TO DAILY DIVE →
+          {t("result.goDaily")}
         </Link>
       </main>
     );
@@ -135,8 +137,8 @@ function ResultViewInner() {
           <footer className="text-center text-sm text-drift/70 tracking-widest mt-6">
             <Link href="/" className="hover:text-lumen-cyan transition-colors">
               {viewer.hasPlayedToday
-                ? "← RETURN TO TODAY'S DAILY DIVE"
-                : "← PLAY TODAY'S DAILY DIVE"}
+                ? t("result.returnToday")
+                : t("result.playToday")}
             </Link>
           </footer>
         </div>
@@ -145,15 +147,18 @@ function ResultViewInner() {
   );
 }
 
+function ResultFallback() {
+  const { t } = useI18n();
+  return (
+    <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
+      {t("result.unpacking")}
+    </main>
+  );
+}
+
 export default function ResultPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
-          unpacking dive...
-        </main>
-      }
-    >
+    <Suspense fallback={<ResultFallback />}>
       <ResultViewInner />
     </Suspense>
   );

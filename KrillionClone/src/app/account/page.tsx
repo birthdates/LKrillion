@@ -6,6 +6,7 @@ import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { ASSETS } from "@/lib/game/constants";
 import { validateDisplayNameLocal } from "@/lib/auth/display-name";
 import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface AccountData {
   googleConfigured: boolean;
@@ -102,6 +103,7 @@ interface CallsignItem {
 }
 
 export default function AccountPage() {
+  const { messages, t, formatter } = useI18n();
   const [data, setData] = useState<AccountData | null>(null);
   const [duelsData, setDuelsData] = useState<{
     summary: DuelSummary;
@@ -193,7 +195,7 @@ export default function AccountPage() {
         return;
       }
       setDisplayNameSuccess(
-        `Display name saved as "${body.displayName}". You now appear on Daily Leaderboards!`
+        t("account.displayNameSaved", { name: body.displayName ?? "" })
       );
       await fetchAccount();
     } finally {
@@ -216,33 +218,33 @@ export default function AccountPage() {
             href="/"
             className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
-            ← DAILY DIVE
+            {messages.archive.backDaily}
           </Link>
           <h1
             className="text-3xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
-            MY LKRILLION
+            {messages.account.title}
           </h1>
           <div className="flex items-center gap-2">
             <Link
               href="/leaderboards"
               className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-lumen-cyan"
             >
-              LEADERBOARDS
+              {messages.nav.leaderboards}
             </Link>
             <Link
               href="/unlimited"
               className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
             >
-              UNLIMITED ∞
+              {messages.nav.unlimited}
             </Link>
           </div>
         </header>
 
         {loading ? (
           <div className="py-20 text-center text-2xl text-drift">
-            loading profile...
+            {messages.account.loading}
           </div>
         ) : (
           <>
@@ -273,7 +275,7 @@ export default function AccountPage() {
                           {data.user.email}
                         </div>
                         <div className="text-xs text-drift mt-1 tracking-wider">
-                          ID: {data.user.id} · Single active session enforced
+                          {t("account.sessionInfo", { id: data.user.id })}
                         </div>
                       </div>
                     </div>
@@ -282,7 +284,7 @@ export default function AccountPage() {
                       onClick={handleLogout}
                       className="px-4 py-2 bg-shallow border border-lumen-pink/60 hover:border-lumen-pink text-sm tracking-[0.2em] text-lumen-pink cursor-pointer"
                     >
-                      SIGN OUT
+                      {messages.account.signOut}
                     </button>
                   </div>
 
@@ -296,27 +298,32 @@ export default function AccountPage() {
                         htmlFor="displayNameInput"
                         className="text-sm tracking-[0.18em] text-krillion"
                       >
-                        LEADERBOARD DISPLAY NAME
+                        {messages.account.displayNameLabel}
                       </label>
                       <span className="text-xs text-drift">
-                        3–16 chars · unique · once every 30 days
+                        {messages.account.displayNameRules}
                       </span>
                     </div>
 
                     {!data.user.displayNameCanChange && (
                       <div className="px-3 py-2 bg-shallow border border-krillion/40 text-xs tracking-wider text-krillion flex items-center justify-between">
                         <span>
-                          NAME LOCKED: next change in{" "}
-                          <strong>
-                            {data.user.displayNameRemainingDays} day
-                            {data.user.displayNameRemainingDays === 1
-                              ? ""
-                              : "s"}
-                          </strong>{" "}
-                          ({data.user.displayNameNextChangeDate})
+                          {t("account.nameLocked", {
+                            days: t(
+                              data.user.displayNameRemainingDays === 1
+                                ? "leaderboards.daySingleCount"
+                                : "leaderboards.daysCount",
+                              {
+                                count: formatter.number(
+                                  data.user.displayNameRemainingDays ?? 0
+                                ),
+                              }
+                            ),
+                            date: data.user.displayNameNextChangeDate ?? "",
+                          })}
                         </span>
                         <span className="text-[10px] text-drift uppercase">
-                          30-day cooldown
+                          {messages.account.cooldownBadge}
                         </span>
                       </div>
                     )}
@@ -342,10 +349,10 @@ export default function AccountPage() {
                         className="px-5 py-2 bg-shallow border border-lumen-cyan hover:bg-line text-base tracking-[0.18em] text-foam cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-shallow"
                       >
                         {savingName
-                          ? "CHECKING..."
+                          ? messages.account.savingName
                           : !data.user.displayNameCanChange
-                          ? "LOCKED"
-                          : "SAVE NAME"}
+                            ? messages.account.lockedButton
+                            : messages.account.saveName}
                       </button>
                     </div>
                     {displayNameError && (
@@ -360,8 +367,7 @@ export default function AccountPage() {
                     )}
                     {!data.user.displayName && !displayNameError && (
                       <p className="text-xs text-drift">
-                        You must set a display name to appear on Daily
-                        Leaderboards. (Once set, it is locked for 30 days).
+                        {messages.account.displayNameHint}
                       </p>
                     )}
                   </form>
@@ -370,18 +376,22 @@ export default function AccountPage() {
                   <div className="border-t border-line pt-4 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm tracking-[0.18em] text-lumen-cyan">
-                        DIVER CALLSIGN &amp; TITLES
+                        {messages.account.callsignTitle}
                       </span>
                       <span className="text-xs text-drift">
-                        Earned via Bounty Board &amp; Flotilla Depth
+                        {messages.account.callsignSubtitle}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between bg-abyss border border-line p-3">
                       <div>
-                        <span className="text-xs text-drift block">EQUIPPED CALLSIGN:</span>
+                        <span className="text-xs text-drift block">
+                          {messages.account.equippedCallsign}
+                        </span>
                         <span className="text-lg font-bold font-mono text-krillion">
-                          {callsignsData?.activeCallsign ? `[${callsignsData.activeCallsign}]` : "NONE (DEFAULT)"}
+                          {callsignsData?.activeCallsign
+                            ? `[${callsignsData.activeCallsign}]`
+                            : messages.account.noneDefault}
                         </span>
                       </div>
                       {callsignsData?.activeCallsign && (
@@ -391,7 +401,7 @@ export default function AccountPage() {
                           onClick={() => handleEquipCallsign(null)}
                           className="px-3 py-1 bg-shallow border border-lumen-pink text-lumen-pink text-xs cursor-pointer hover:bg-line"
                         >
-                          UNEQUIP
+                          {messages.account.unequip}
                         </button>
                       )}
                     </div>
@@ -407,8 +417,8 @@ export default function AccountPage() {
                               isEquipped
                                 ? "bg-[#0b2133] border-lumen-cyan"
                                 : c.unlocked
-                                ? "bg-abyss border-line hover:border-line-muted"
-                                : "bg-abyss/50 border-line/40 opacity-50"
+                                  ? "bg-abyss border-line hover:border-line-muted"
+                                  : "bg-abyss/50 border-line/40 opacity-50"
                             }`}
                           >
                             <div className="min-w-0">
@@ -421,12 +431,14 @@ export default function AccountPage() {
                                 </span>
                                 {isEquipped && (
                                   <span className="text-[10px] bg-lumen-cyan/20 text-lumen-cyan px-1 py-0.2 border border-lumen-cyan/40">
-                                    ACTIVE
+                                    {messages.account.activeBadge}
                                   </span>
                                 )}
                               </div>
                               <p className="text-[11px] text-drift truncate mt-0.5">
-                                {c.unlocked ? c.description : `Locked: ${c.description}`}
+                                {c.unlocked
+                                  ? c.description
+                                  : t("account.lockedPrefix", { desc: c.description })}
                               </p>
                             </div>
 
@@ -437,7 +449,7 @@ export default function AccountPage() {
                                 onClick={() => handleEquipCallsign(c.key)}
                                 className="px-2.5 py-1 bg-shallow border border-lumen-cyan text-lumen-cyan text-xs hover:bg-line cursor-pointer shrink-0"
                               >
-                                EQUIP
+                                {messages.account.equip}
                               </button>
                             )}
                           </div>
@@ -450,17 +462,14 @@ export default function AccountPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <div className="text-2xl text-foam">
-                      GUEST DIVER
+                      {messages.account.guestDiver}
                     </div>
                     <p className="text-base text-drift mt-1">
-                      Sign in with Google to save your Daily &amp; Unlimited
-                      records under a permanent ID. Logging in signs out any
-                      other active session for that email.
+                      {messages.account.guestDesc}
                     </p>
                     {!data?.googleConfigured && (
                       <p className="text-sm text-[#ff9f43] mt-2">
-                        Add GOOGLE_CLIENT_ID &amp; GOOGLE_CLIENT_SECRET to
-                        .env.local to enable Google Sign-In.
+                        {messages.account.googleEnvHint}
                       </p>
                     )}
                   </div>
@@ -469,7 +478,7 @@ export default function AccountPage() {
                     className="shrink-0 px-5 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-lg tracking-[0.18em] text-foam hover:bg-line text-center inline-flex items-center justify-center gap-2.5 transition-colors"
                   >
                     <PixelGoogleIcon size={18} />
-                    <span>LOGIN WITH GOOGLE</span>
+                    <span>{messages.account.loginGoogle}</span>
                   </a>
                 </div>
               )}
@@ -481,32 +490,34 @@ export default function AccountPage() {
               <section className="bg-surface border border-line-muted p-5 flex flex-col gap-4">
                 <div className="flex items-center justify-between border-b border-line pb-2">
                   <h2 className="text-xl tracking-[0.2em] text-lumen-cyan">
-                    DAILY DIVES
+                    {messages.account.dailyDives}
                   </h2>
                   <span className="text-sm text-drift">
-                    {data?.dailyStats.played ?? 0} completed
+                    {t("account.completedCount", {
+                      count: formatter.number(data?.dailyStats.played ?? 0),
+                    })}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">BEST</div>
+                    <div className="text-xs text-drift">{messages.account.best}</div>
                     <div className="text-2xl text-krillion">
-                      {data?.dailyStats.bestScore ?? 0}
+                      {formatter.number(data?.dailyStats.bestScore ?? 0)}
                     </div>
                   </div>
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">MAX DEPTH</div>
+                    <div className="text-xs text-drift">{messages.account.maxDepth}</div>
                     <div className="text-2xl text-lumen-cyan">
                       {data?.dailyStats.bestDepth
-                        ? `-${data.dailyStats.bestDepth.toLocaleString()}m`
-                        : "0m"}
+                        ? formatter.depth(data.dailyStats.bestDepth, true)
+                        : formatter.depth(0)}
                     </div>
                   </div>
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">AVG</div>
+                    <div className="text-xs text-drift">{messages.account.avg}</div>
                     <div className="text-2xl text-foam">
-                      {data?.dailyStats.avgScore ?? 0}
+                      {formatter.number(data?.dailyStats.avgScore ?? 0)}
                     </div>
                   </div>
                 </div>
@@ -520,13 +531,13 @@ export default function AccountPage() {
                       >
                         <span className="text-drift">{r.date}</span>
                         <span className="text-foam">
-                          {r.score} pts (
-                          {r.depth > 0 ? `-${r.depth.toLocaleString()}m` : "0m"})
+                          {formatter.number(r.score)} {messages.leaderboards.ptsLabel} (
+                          {r.depth > 0 ? formatter.depth(r.depth, true) : formatter.depth(0)})
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-drift">No daily dives recorded yet.</p>
+                    <p className="text-drift">{messages.account.noDailyRecorded}</p>
                   )}
                 </div>
               </section>
@@ -535,43 +546,49 @@ export default function AccountPage() {
               <section className="bg-surface border border-line-muted p-5 flex flex-col gap-4">
                 <div className="flex items-center justify-between border-b border-line pb-2">
                   <h2 className="text-xl tracking-[0.2em] text-lumen-pink">
-                    UNLIMITED ∞
+                    {messages.account.unlimitedTitle}
                   </h2>
                   <span className="text-sm text-drift">
-                    {data?.unlimitedStats.played ?? 0} completed
+                    {t("account.completedCount", {
+                      count: formatter.number(data?.unlimitedStats.played ?? 0),
+                    })}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">BEST</div>
+                    <div className="text-xs text-drift">{messages.account.best}</div>
                     <div className="text-2xl text-krillion">
-                      {data?.unlimitedStats.bestScore ?? 0}
+                      {formatter.number(data?.unlimitedStats.bestScore ?? 0)}
                     </div>
                   </div>
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">MAX DEPTH</div>
+                    <div className="text-xs text-drift">{messages.account.maxDepth}</div>
                     <div className="text-2xl text-lumen-cyan">
                       {data?.unlimitedStats.bestDepth
-                        ? `-${data.unlimitedStats.bestDepth.toLocaleString()}m`
-                        : "0m"}
+                        ? formatter.depth(data.unlimitedStats.bestDepth, true)
+                        : formatter.depth(0)}
                     </div>
                   </div>
                   <div className="bg-abyss border border-line p-2">
-                    <div className="text-xs text-drift">AVG</div>
+                    <div className="text-xs text-drift">{messages.account.avg}</div>
                     <div className="text-2xl text-foam">
-                      {data?.unlimitedStats.avgScore ?? 0}
+                      {formatter.number(data?.unlimitedStats.avgScore ?? 0)}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-xs text-drift tracking-wider flex justify-between bg-abyss border border-line px-3 py-1.5">
                   <span>
-                    HISTORY: {data?.unlimitedStats.historyCount ?? 0} /{" "}
-                    {data?.unlimitedStats.maxHistory ?? 1000}
+                    {t("account.historyLabel", {
+                      count: formatter.number(data?.unlimitedStats.historyCount ?? 0),
+                      max: formatter.number(data?.unlimitedStats.maxHistory ?? 1000),
+                    })}
                   </span>
                   <span>
-                    POOL: {data?.unlimitedStats.globalPoolCount ?? 0} / 50,000
+                    {t("account.poolLabel", {
+                      count: formatter.number(data?.unlimitedStats.globalPoolCount ?? 0),
+                    })}
                   </span>
                 </div>
 
@@ -583,17 +600,20 @@ export default function AccountPage() {
                         className="flex justify-between border-b border-[#7d93b825] pb-1"
                       >
                         <span className="text-drift">
-                          Run #{idx + 1} ({r.status})
+                          {t("account.runLabel", {
+                            num: formatter.number(idx + 1),
+                            status: r.status,
+                          })}
                         </span>
                         <span className="text-foam">
-                          {r.score} pts (
-                          {r.depth > 0 ? `-${r.depth.toLocaleString()}m` : "0m"})
+                          {formatter.number(r.score)} {messages.leaderboards.ptsLabel} (
+                          {r.depth > 0 ? formatter.depth(r.depth, true) : formatter.depth(0)})
                         </span>
                       </div>
                     ))
                   ) : (
                     <p className="text-drift">
-                      No unlimited dives recorded yet.
+                      {messages.account.noUnlimitedRecorded}
                     </p>
                   )}
                 </div>
@@ -605,10 +625,12 @@ export default function AccountPage() {
               <section className="bg-surface border border-line-muted p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between border-b border-line pb-2">
                   <h2 className="text-xl tracking-[0.2em] text-krillion">
-                    SAVED ARCHIVE
+                    {messages.account.savedArchiveTitle}
                   </h2>
                   <span className="text-sm text-drift">
-                    {data.savedArchive?.length ?? 0} / 100 saved
+                    {t("account.savedCount", {
+                      count: formatter.number(data.savedArchive?.length ?? 0),
+                    })}
                   </span>
                 </div>
                 {data.savedArchive && data.savedArchive.length > 0 ? (
@@ -625,7 +647,7 @@ export default function AccountPage() {
                             {g.titleLabel}
                           </span>
                           <span className="text-lumen-cyan">
-                            {g.totalScore} pts (–{g.depth.toLocaleString()}m)
+                            {formatter.number(g.totalScore)} {messages.leaderboards.ptsLabel} ({formatter.depth(g.depth, true)})
                           </span>
                         </Link>
                       );
@@ -633,8 +655,7 @@ export default function AccountPage() {
                   </div>
                 ) : (
                   <p className="text-sm text-drift">
-                    No games archived yet. Press ARCHIVE ⟲ on any completed
-                    end screen to save up to 100 dives.
+                    {messages.account.noArchiveSaved}
                   </p>
                 )}
               </section>
@@ -646,32 +667,54 @@ export default function AccountPage() {
                 <div className="flex items-center justify-between border-b border-line pb-2">
                   <h2 className="text-xl tracking-[0.2em] text-lumen-cyan flex items-center gap-2">
                     <span>⚔</span>
-                    <span>DUEL RECORD</span>
+                    <span>{messages.account.duelRecordTitle}</span>
                   </h2>
                   <span className="text-sm text-drift">
-                    {duelsData?.summary.wins ?? 0}W – {duelsData?.summary.losses ?? 0}L
-                    {(duelsData?.summary.ties ?? 0) > 0 && ` – ${duelsData?.summary.ties}T`}
-                    {" "}({duelsData?.summary.winRate ?? 0}% WIN RATE)
+                    {t("account.winRateSummary", {
+                      wins: formatter.number(duelsData?.summary.wins ?? 0),
+                      losses: formatter.number(duelsData?.summary.losses ?? 0),
+                      ties:
+                        (duelsData?.summary.ties ?? 0) > 0
+                          ? ` – ${formatter.number(duelsData?.summary.ties ?? 0)}${messages.leaderboards.tiesShort}`
+                          : "",
+                      rate: formatter.number(duelsData?.summary.winRate ?? 0),
+                    })}
                   </span>
                 </div>
 
                 {/* Summary Grid */}
                 <div className="grid grid-cols-4 gap-2 text-center">
                   <div className="bg-abyss border border-line p-2.5">
-                    <div className="text-[10px] text-drift uppercase tracking-wider">Matches</div>
-                    <div className="text-lg text-foam font-bold mt-0.5">{duelsData?.summary.total ?? 0}</div>
+                    <div className="text-[10px] text-drift uppercase tracking-wider">
+                      {messages.account.matches}
+                    </div>
+                    <div className="text-lg text-foam font-bold mt-0.5">
+                      {formatter.number(duelsData?.summary.total ?? 0)}
+                    </div>
                   </div>
                   <div className="bg-abyss border border-line p-2.5">
-                    <div className="text-[10px] text-drift uppercase tracking-wider">Victories</div>
-                    <div className="text-lg text-lumen-cyan font-bold mt-0.5">{duelsData?.summary.wins ?? 0}</div>
+                    <div className="text-[10px] text-drift uppercase tracking-wider">
+                      {messages.account.victories}
+                    </div>
+                    <div className="text-lg text-lumen-cyan font-bold mt-0.5">
+                      {formatter.number(duelsData?.summary.wins ?? 0)}
+                    </div>
                   </div>
                   <div className="bg-abyss border border-line p-2.5">
-                    <div className="text-[10px] text-drift uppercase tracking-wider">Defeats</div>
-                    <div className="text-lg text-lumen-pink font-bold mt-0.5">{duelsData?.summary.losses ?? 0}</div>
+                    <div className="text-[10px] text-drift uppercase tracking-wider">
+                      {messages.account.defeats}
+                    </div>
+                    <div className="text-lg text-lumen-pink font-bold mt-0.5">
+                      {formatter.number(duelsData?.summary.losses ?? 0)}
+                    </div>
                   </div>
                   <div className="bg-abyss border border-line p-2.5">
-                    <div className="text-[10px] text-drift uppercase tracking-wider">Win Rate</div>
-                    <div className="text-lg text-gold font-bold mt-0.5">{duelsData?.summary.winRate ?? 0}%</div>
+                    <div className="text-[10px] text-drift uppercase tracking-wider">
+                      {messages.account.winRate}
+                    </div>
+                    <div className="text-lg text-gold font-bold mt-0.5">
+                      {formatter.percent(duelsData?.summary.winRate ?? 0, false)}
+                    </div>
                   </div>
                 </div>
 
@@ -690,21 +733,25 @@ export default function AccountPage() {
                               d.outcome === "victory"
                                 ? "bg-lumen-cyan/20 text-lumen-cyan border border-lumen-cyan/40"
                                 : d.outcome === "defeat"
-                                ? "bg-lumen-pink/20 text-lumen-pink border border-lumen-pink/40"
-                                : d.outcome === "tie"
-                                ? "bg-gold/20 text-gold border border-gold/40"
-                                : "bg-drift/20 text-drift border border-drift/40"
+                                  ? "bg-lumen-pink/20 text-lumen-pink border border-lumen-pink/40"
+                                  : d.outcome === "tie"
+                                    ? "bg-gold/20 text-gold border border-gold/40"
+                                    : "bg-drift/20 text-drift border border-drift/40"
                             }`}
                           >
                             {d.outcome}
                           </span>
                           <span className="text-foam truncate">
-                            vs {d.opponent.displayName || "Unknown Diver"}
+                            {t("account.vsLabel", {
+                              name:
+                                d.opponent.displayName || messages.account.unknownDiver,
+                            })}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0 text-xs">
                           <span className="text-drift">
-                            -{d.myDepth.toLocaleString()}m vs -{d.opponentDepth.toLocaleString()}m
+                            {formatter.depth(d.myDepth, true)} vs{" "}
+                            {formatter.depth(d.opponentDepth, true)}
                           </span>
                           <span className="text-lumen-cyan font-bold">→</span>
                         </div>
@@ -713,7 +760,7 @@ export default function AccountPage() {
                   </div>
                 ) : (
                   <p className="text-sm text-drift">
-                    No duels recorded yet. Challenge a friend from today's completed Daily Dive end screen!
+                    {messages.account.noDuelsRecorded}
                   </p>
                 )}
               </section>

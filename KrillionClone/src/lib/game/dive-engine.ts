@@ -25,12 +25,10 @@ export async function getActiveDive(requestedDate?: string) {
 
   return getOrSet(cacheKey, 1800, async () => {
     if (requestedDate) {
-      const exact = await db
-        .select()
-        .from(dailyDives)
-        .where(eq(dailyDives.date, requestedDate))
-        .limit(1);
-      if (exact[0]) return exact[0];
+      const exact = await db.query.dailyDives.findFirst({
+        where: eq(dailyDives.date, requestedDate),
+      });
+      if (exact) return exact;
     }
 
     const now = new Date();
@@ -39,19 +37,16 @@ export async function getActiveDive(requestedDate?: string) {
     );
     const todayStr = shifted.toISOString().slice(0, 10);
 
-    const today = await db
-      .select()
-      .from(dailyDives)
-      .where(eq(dailyDives.date, todayStr))
-      .limit(1);
-    if (today[0]) return today[0];
+    const today = await db.query.dailyDives.findFirst({
+      where: eq(dailyDives.date, todayStr),
+    });
+    if (today) return today;
 
-    const latest = await db
-      .select()
-      .from(dailyDives)
-      .orderBy(desc(dailyDives.date))
-      .limit(1);
-    return latest[0] ?? null;
+    return (
+      (await db.query.dailyDives.findFirst({
+        orderBy: [desc(dailyDives.date)],
+      })) ?? null
+    );
   });
 }
 

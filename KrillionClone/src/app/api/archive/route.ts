@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dailyDives, diveSessions } from "@/lib/db/schema";
 import { GAME_CONFIG } from "@/lib/game/constants";
@@ -29,26 +29,31 @@ export async function GET(req: Request) {
     );
   }
 
-  const dives = await db
-    .select()
+  const rows = await db
+    .select({
+      date: dailyDives.date,
+      dayNumber: dailyDives.dayNumber,
+      status: diveSessions.status,
+      totalScore: diveSessions.totalScore,
+    })
     .from(dailyDives)
+    .leftJoin(
+      diveSessions,
+      and(
+        eq(diveSessions.date, dailyDives.date),
+        eq(diveSessions.playerId, authUser.userId)
+      )
+    )
     .orderBy(desc(dailyDives.date));
 
-  const sessions = await db
-    .select()
-    .from(diveSessions)
-    .where(eq(diveSessions.playerId, authUser.userId));
-
-  const sessionByDate = new Map(sessions.map((s) => [s.date, s]));
-
-  const items = dives.map((d) => {
-    const sess = sessionByDate.get(d.date);
+  const items = rows.map((r) => {
+    const score = r.totalScore ?? 0;
     return {
-      date: d.date,
-      dayNumber: d.dayNumber,
-      status: sess?.status ?? "unplayed",
-      score: sess?.totalScore ?? 0,
-      depth: (sess?.totalScore ?? 0) * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+      date: r.date,
+      dayNumber: r.dayNumber,
+      status: (r.status as "unplayed" | "active" | "completed" | null) ?? "unplayed",
+      score,
+      depth: score * GAME_CONFIG.DEPTH_METERS_PER_POINT,
     };
   });
 

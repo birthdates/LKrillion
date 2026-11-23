@@ -7,6 +7,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import SettingsModal, { LKrillionSettings } from "@/components/SettingsModal";
 import { TierId } from "@/lib/game/constants";
 import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface DuelData {
   id: string;
@@ -109,6 +110,7 @@ export default function DuelGamePage({
   params: Promise<{ duelId: string }>;
 }) {
   const { duelId } = use(params);
+  const { messages, t, formatter } = useI18n();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -357,20 +359,26 @@ export default function DuelGamePage({
           href="/"
           className="px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-xs tracking-[0.2em] text-drift hover:text-foam transition-colors"
         >
-          ← DAILY DIVE
+          {messages.archive.backDaily}
         </Link>
 
         {/* Live Head-to-Head Split Lead Tracker */}
         {gameStarted && duel && duel.status !== "completed" && (
           <div className="bg-surface/95 border-2 border-line px-4 py-1.5 text-center flex items-center gap-3 shadow-[0_0_16px_rgba(0,0,0,0.8)]">
             <div className="text-xs">
-              <span className="text-drift">YOU: </span>
-              <span className="text-lumen-cyan font-bold">-{myDepth.toLocaleString()}m</span>
+              <span className="text-drift">{messages.common.you}: </span>
+              <span className="text-lumen-cyan font-bold">
+                {formatter.depth(myDepth, true)}
+              </span>
             </div>
             <span className="text-dusk">⚔</span>
             <div className="text-xs">
-              <span className="text-drift">{duel.challenger.displayName.toUpperCase()}: </span>
-              <span className="text-drift">-{challengerRunningDepth.toLocaleString()}m</span>
+              <span className="text-drift">
+                {duel.challenger.displayName.toUpperCase()}:{" "}
+              </span>
+              <span className="text-drift">
+                {formatter.depth(challengerRunningDepth, true)}
+              </span>
             </div>
             <div
               className={`text-xs px-2 py-0.5 rounded font-bold ${
@@ -379,7 +387,9 @@ export default function DuelGamePage({
                   : "bg-lumen-pink/20 text-lumen-pink border border-lumen-pink/40"
               }`}
             >
-              {leadMeters >= 0 ? `+${leadMeters}m LEAD` : `${leadMeters}m TRAILING`}
+              {leadMeters >= 0
+                ? t("duel.leadBadge", { meters: formatter.number(leadMeters) })
+                : t("duel.trailingBadge", { meters: formatter.number(leadMeters) })}
             </div>
           </div>
         )}
@@ -389,6 +399,7 @@ export default function DuelGamePage({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
+            aria-label={messages.game.openSettingsAria}
             className="w-9 h-9 bg-surface/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
           >
             ⚙
@@ -401,18 +412,20 @@ export default function DuelGamePage({
         {loading ? (
           <div className="bg-surface/95 border-2 border-line p-8 text-center">
             <div className="text-xl tracking-[0.25em] text-lumen-cyan animate-pulse">
-              CONNECTING TO DUEL TRENCH...
+              {messages.duel.connecting}
             </div>
           </div>
         ) : error ? (
           <div className="bg-surface/95 border-2 border-lumen-pink p-8 text-center shadow-[0_0_24px_rgba(255,93,143,0.3)]">
-            <h2 className="text-2xl text-lumen-pink tracking-widest mb-3">TRANSMISSION ERROR</h2>
+            <h2 className="text-2xl text-lumen-pink tracking-widest mb-3">
+              {messages.duel.transmissionError}
+            </h2>
             <p className="text-drift mb-6">{error}</p>
             <Link
               href="/"
               className="inline-block px-6 py-2.5 bg-shallow border border-lumen-cyan hover:bg-line text-lumen-cyan text-sm tracking-widest"
             >
-              RETURN TO SURFACE
+              {messages.common.returnToSurface}
             </Link>
           </div>
         ) : !isLoggedIn ? (
@@ -420,24 +433,24 @@ export default function DuelGamePage({
           <div className="bg-surface/95 border-2 border-lumen-cyan p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
             <div className="text-3xl mb-3">⚔</div>
             <h1 className="text-2xl text-foam tracking-[0.2em] mb-2">
-              HEAD-TO-HEAD DUEL CHALLENGE
+              {messages.duel.loginTitle}
             </h1>
             <p className="text-base text-drift mb-4">
-              <strong className="text-lumen-cyan">{duel?.challenger.displayName}</strong> has
-              challenged you to a 7-round trench duel based on today's Daily Dive!
+              {t("duel.loginDesc", { name: duel?.challenger.displayName ?? "" })}
             </p>
             <div className="bg-abyss border border-line p-3 mb-6 text-xs text-drift text-left leading-relaxed">
-              • 7 Rounds against {duel?.challenger.displayName}'s holographic ghost submarine
+              {t("duel.loginBullet1", { name: duel?.challenger.displayName ?? "" })}
               <br />
-              • Independent run: does NOT affect your daily streak
-              <br />• 12-hour link expiration
+              {messages.duel.loginBullet2}
+              <br />
+              {messages.duel.loginBullet3}
             </div>
             <a
               href={`/api/auth/google?returnTo=${encodeURIComponent(`/duel/${duelId}`)}`}
               className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.2em] text-foam hover:bg-line inline-flex items-center justify-center gap-3 transition-colors shadow-[0_0_24px_rgba(77,227,255,0.22)]"
             >
               <PixelGoogleIcon size={22} />
-              <span>LOGIN WITH GOOGLE TO ACCEPT ⚔</span>
+              <span>{messages.duel.acceptLoginBtn}</span>
             </a>
           </div>
         ) : duel?.status === "completed" ? (
@@ -445,22 +458,24 @@ export default function DuelGamePage({
           <div className="bg-surface/95 border-2 border-lumen-cyan p-6 shadow-[0_0_36px_rgba(77,227,255,0.35)] animate-in fade-in zoom-in-95">
             <div className="text-center border-b border-line pb-4 mb-4">
               <div className="text-xs text-drift tracking-[0.3em] uppercase mb-1">
-                DUEL SHOWDOWN FINAL RESULTS
+                {messages.duel.showdownTitle}
               </div>
               <h1
                 className={`text-3xl tracking-[0.25em] font-bold ${
-                  duel.winnerId === (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
+                  duel.winnerId ===
+                  (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
                     ? "text-lumen-cyan shadow-[0_0_12px_#4de3ff]"
                     : !duel.winnerId
-                    ? "text-gold"
-                    : "text-lumen-pink"
+                      ? "text-gold"
+                      : "text-lumen-pink"
                 }`}
               >
-                {duel.winnerId === (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
-                  ? "🏆 VICTORY!"
+                {duel.winnerId ===
+                (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
+                  ? messages.duel.victory
                   : !duel.winnerId
-                  ? "⚓ STALEMATE TIE"
-                  : "💀 CRUSHED IN THE ABYSS"}
+                    ? messages.duel.stalemate
+                    : messages.duel.defeated}
               </h1>
             </div>
 
@@ -469,31 +484,42 @@ export default function DuelGamePage({
               <div className="bg-[#0b1626] border border-line p-3">
                 <div className="text-xs text-drift">
                   {duel.challenger.displayName.toUpperCase()}
-                  {duel.isChallenger && " (YOU)"}
+                  {duel.isChallenger && ` (${messages.common.you})`}
                 </div>
                 <div className="text-2xl text-lumen-cyan font-bold mt-1">
-                  -{duel.challenger.depth.toLocaleString()}m
+                  {formatter.depth(duel.challenger.depth, true)}
                 </div>
-                <div className="text-xs text-drift">{duel.challenger.score} pts</div>
+                <div className="text-xs text-drift">
+                  {formatter.number(duel.challenger.score)}{" "}
+                  {messages.leaderboards.ptsLabel}
+                </div>
               </div>
 
               <div className="bg-[#0b1626] border border-line p-3">
                 <div className="text-xs text-drift">
-                  {duel.opponent?.displayName?.toUpperCase() || "OPPONENT"}
-                  {duel.isOpponent && " (YOU)"}
+                  {duel.opponent?.displayName?.toUpperCase() ||
+                    messages.duel.opponentDefault}
+                  {duel.isOpponent && ` (${messages.common.you})`}
                 </div>
                 <div className="text-2xl text-lumen-pink font-bold mt-1">
-                  -{(duel.opponent?.depth ?? 0).toLocaleString()}m
+                  {formatter.depth(duel.opponent?.depth ?? 0, true)}
                 </div>
-                <div className="text-xs text-drift">{duel.opponent?.score ?? 0} pts</div>
+                <div className="text-xs text-drift">
+                  {formatter.number(duel.opponent?.score ?? 0)}{" "}
+                  {messages.leaderboards.ptsLabel}
+                </div>
               </div>
             </div>
 
             {/* Side-by-Side Round Breakdown */}
             <div className="max-h-60 overflow-y-auto divide-y divide-line border border-line bg-abyss mb-5">
               {duel.prompts.map((p, idx) => {
-                const cSnap = duel.challengerSnapshots.find((s) => s.roundIndex === idx);
-                const oSnap = duel.opponentSnapshots.find((s) => s.roundIndex === idx);
+                const cSnap = duel.challengerSnapshots.find(
+                  (s) => s.roundIndex === idx
+                );
+                const oSnap = duel.opponentSnapshots.find(
+                  (s) => s.roundIndex === idx
+                );
 
                 return (
                   <div key={p.id} className="p-2 text-xs flex flex-col gap-1">
@@ -504,7 +530,11 @@ export default function DuelGamePage({
                           {cSnap?.submittedAnswer || "—"}
                         </span>{" "}
                         <span className="text-[10px] text-drift">
-                          ({cSnap?.tier?.toUpperCase() || "MISS"})
+                          (
+                          {cSnap?.tier
+                            ? messages.tiers[cSnap.tier].name.toUpperCase()
+                            : messages.tiers.miss.name.toUpperCase()}
+                          )
                         </span>
                       </div>
                       <div className="truncate text-right">
@@ -512,7 +542,11 @@ export default function DuelGamePage({
                           {oSnap?.submittedAnswer || "—"}
                         </span>{" "}
                         <span className="text-[10px] text-drift">
-                          ({oSnap?.tier?.toUpperCase() || "MISS"})
+                          (
+                          {oSnap?.tier
+                            ? messages.tiers[oSnap.tier].name.toUpperCase()
+                            : messages.tiers.miss.name.toUpperCase()}
+                          )
                         </span>
                       </div>
                     </div>
@@ -526,13 +560,13 @@ export default function DuelGamePage({
                 href="/account"
                 className="flex-1 py-3 bg-shallow border border-lumen-cyan hover:bg-line text-lumen-cyan text-center text-sm tracking-widest transition-colors"
               >
-                VIEW DUEL HISTORY
+                {messages.duel.viewDuelHistory}
               </Link>
               <Link
                 href="/"
                 className="flex-1 py-3 bg-lumen-cyan border border-lumen-cyan text-abyss font-bold text-center text-sm tracking-widest hover:bg-lumen-pink hover:border-lumen-pink transition-colors"
               >
-                RETURN HOME
+                {messages.duel.returnHome}
               </Link>
             </div>
           </div>
@@ -541,34 +575,34 @@ export default function DuelGamePage({
           <div className="bg-surface/95 border-2 border-lumen-cyan p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
             <div className="text-3xl mb-2">⚔</div>
             <h1 className="text-2xl text-foam tracking-[0.2em] mb-2">
-              DUEL TRENCH READY
+              {messages.duel.trenchReady}
             </h1>
 
             {duel?.isChallenger ? (
               <div>
                 <p className="text-sm text-drift mb-4">
-                  You created this duel! Share the link with your opponent.
+                  {messages.duel.duelCreatedDesc}
                 </p>
                 <div className="bg-abyss border border-line p-3 text-xs text-lumen-cyan mb-6 select-all font-sans">
                   {typeof window !== "undefined" ? window.location.href : ""}
                 </div>
                 <div className="text-xs text-dusk">
-                  Status: Waiting for opponent to enter the trench...
+                  {messages.duel.waitingOpponent}
                 </div>
               </div>
             ) : (
               <div>
                 <p className="text-base text-drift mb-6">
-                  Ready to race against{" "}
-                  <strong className="text-lumen-cyan">{duel?.challenger.displayName}</strong>
-                  's ghost submarine?
+                  {t("duel.readyToRace", {
+                    name: duel?.challenger.displayName ?? "",
+                  })}
                 </p>
                 <button
                   type="button"
                   onClick={handleStartDuel}
                   className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-2xl tracking-[0.25em] text-foam hover:bg-line shadow-[0_0_24px_rgba(77,227,255,0.25)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] transition-all cursor-pointer"
                 >
-                  ▼ ACCEPT CHALLENGE & DIVE ▼
+                  {messages.duel.acceptAndDive}
                 </button>
               </div>
             )}
@@ -578,10 +612,15 @@ export default function DuelGamePage({
           <div className="bg-surface/95 border-2 border-lumen-cyan p-6 shadow-[0_0_32px_rgba(77,227,255,0.22)]">
             <div className="flex items-center justify-between text-xs text-drift mb-3">
               <span className="tracking-widest">
-                ROUND {currentRound + 1} OF {duel?.prompts.length || 7}
+                {t("duel.roundProgress", {
+                  current: formatter.number(currentRound + 1),
+                  total: formatter.number(duel?.prompts.length || 7),
+                })}
               </span>
               <span className="text-lumen-cyan">
-                SCORE: {myScore} pts &nbsp;|&nbsp; DEPTH: -{myDepth.toLocaleString()}m
+                {t("duel.scoreLabel", { score: formatter.number(myScore) })}{" "}
+                &nbsp;|&nbsp;{" "}
+                {t("duel.depthLabel", { depth: formatter.depth(myDepth, true) })}
               </span>
             </div>
 
@@ -605,7 +644,7 @@ export default function DuelGamePage({
                   }
                 }}
                 onChange={(e) => setInputAnswer(e.target.value)}
-                placeholder="TYPE YOUR ANSWER..."
+                placeholder={messages.duel.typePlaceholder}
                 className="flex-1 bg-abyss border-2 border-line focus:border-lumen-cyan px-4 py-3 text-lg text-foam uppercase tracking-wider outline-none placeholder:text-dusk disabled:opacity-50"
               />
               <button
@@ -613,7 +652,7 @@ export default function DuelGamePage({
                 disabled={submitting || !inputAnswer.trim()}
                 className="px-6 py-3 bg-lumen-cyan hover:bg-lumen-pink text-abyss text-lg font-bold tracking-widest disabled:opacity-40 transition-colors cursor-pointer"
               >
-                {submitting ? "..." : "DIVE ↵"}
+                {submitting ? "..." : messages.duel.diveBtn}
               </button>
             </form>
           </div>

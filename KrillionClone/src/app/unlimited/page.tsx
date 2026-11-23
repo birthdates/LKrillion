@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ASSETS, GAME_CONFIG, TIERS, TierId, getRevealFeedback } from "@/lib/game/constants";
+import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
 import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
 import OceanCanvas, { DescendingAnswerVisual } from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import BountyBoard from "@/components/BountyBoard";
 import { UserBountyItem } from "@/lib/game/bounties";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { getLocalizedRevealFeedback } from "@/lib/i18n";
 
 interface PromptItem {
   id: string;
@@ -36,6 +38,7 @@ interface UnlimitedSession {
 }
 
 export default function UnlimitedPage() {
+  const { messages } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
@@ -750,7 +753,8 @@ export default function UnlimitedPage() {
               const isMiss = r.tier === "miss";
               const info = r.tier === "miss" ? null : TIERS[r.tier];
               const tierColor = info ? info.cssVar : "#7d93b8";
-              const feedback = getRevealFeedback(
+              const feedback = getLocalizedRevealFeedback(
+                messages,
                 r.tier,
                 r.matchedCanonical ?? r.submittedAnswer
               );

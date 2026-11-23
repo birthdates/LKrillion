@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import KrillionGame from "@/components/KrillionGame";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface ArchiveDiveItem {
   date: string;
@@ -15,6 +16,7 @@ interface ArchiveDiveItem {
 }
 
 function ArchiveContent() {
+  const { t, formatter } = useI18n();
   const searchParams = useSearchParams();
   const selectedDate = searchParams.get("date");
 
@@ -50,7 +52,7 @@ function ArchiveContent() {
           href="/archive"
           className="fixed top-4 left-16 z-50 px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-xs tracking-[0.2em] text-drift-light hover:text-foam"
         >
-          ← ARCHIVE
+          {t("archive.backArchive")}
         </Link>
         <KrillionGame initialDate={selectedDate} />
       </div>
@@ -67,46 +69,45 @@ function ArchiveContent() {
             href="/"
             className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
-            ← DAILY DIVE
+            {t("archive.backDaily")}
           </Link>
           <h1
             className="text-3xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
-            ARCHIVE ⟲
+            {t("archive.title")}
           </h1>
           <Link
             href="/unlimited"
             className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
-            UNLIMITED ∞
+            {t("nav.unlimited")}
           </Link>
         </header>
 
         {loading ? (
           <div className="py-20 text-center text-2xl text-drift">
-            loading archive...
+            {t("archive.loading")}
           </div>
         ) : needsAuth ? (
           <div className="bg-surface border border-lumen-pink p-8 text-center flex flex-col items-center gap-4">
             <div className="text-xl tracking-[0.18em] text-lumen-pink">
-              ACCOUNT REQUIRED
+              {t("archive.accountRequired")}
             </div>
             <p className="text-sm text-drift max-w-md">
-              Past daily dives are stored in the historical deep-sea archive vault.
-              Sign in with your Google account to access, play, and resume archived dives.
+              {t("archive.accountRequiredDesc")}
             </p>
             <a
               href="/api/auth/google?returnTo=/archive"
               className="mt-2 px-6 py-3 bg-shallow border-2 border-lumen-pink text-foam font-bold text-base tracking-[0.2em] hover:bg-line inline-flex items-center justify-center gap-2.5 transition-colors"
             >
               <PixelGoogleIcon size={18} />
-              <span>LOGIN WITH GOOGLE TO PLAY ARCHIVE ⟲</span>
+              <span>{t("archive.loginGoogle")}</span>
             </a>
           </div>
         ) : dives.length === 0 ? (
           <div className="bg-surface border border-line-muted p-8 text-center text-lg text-drift">
-            No dives in the archive yet.
+            {t("archive.empty")}
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -118,7 +119,7 @@ function ArchiveContent() {
               >
                 <div>
                   <div className="text-xl tracking-[0.18em] text-foam">
-                    DIVE #{d.dayNumber}
+                    {t("archive.diveNumber", { day: d.dayNumber })}
                   </div>
                   <div className="text-sm text-drift tracking-widest">
                     {d.date}
@@ -128,20 +129,20 @@ function ArchiveContent() {
                 {d.status === "completed" ? (
                   <div className="text-right">
                     <div className="text-lg text-lumen-cyan">
-                      {d.score} PTS ·{" "}
-                      {d.depth > 0 ? `-${d.depth.toLocaleString()}m` : "0m"}
+                      {formatter.number(d.score)} {t("game.pointsSuffix")} ·{" "}
+                      {formatter.depth(d.depth, d.depth > 0)}
                     </div>
                     <div className="text-xs tracking-[0.2em] text-drift">
-                      VIEW RESULTS →
+                      {t("archive.viewResults")}
                     </div>
                   </div>
                 ) : d.status === "active" ? (
                   <div className="px-3.5 py-1.5 bg-shallow border border-lumen-pink text-sm tracking-[0.18em] text-lumen-pink">
-                    RESUME DIVE →
+                    {t("archive.resumeDive")}
                   </div>
                 ) : (
                   <div className="px-3.5 py-1.5 bg-shallow border border-lumen-cyan text-sm tracking-[0.18em] text-lumen-cyan">
-                    PLAY DIVE →
+                    {t("archive.playDive")}
                   </div>
                 )}
               </Link>
@@ -153,15 +154,18 @@ function ArchiveContent() {
   );
 }
 
+function ArchiveFallback() {
+  const { t } = useI18n();
+  return (
+    <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
+      {t("archive.loading")}
+    </main>
+  );
+}
+
 export default function ArchivePage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
-          loading archive...
-        </main>
-      }
-    >
+    <Suspense fallback={<ArchiveFallback />}>
       <ArchiveContent />
     </Suspense>
   );
