@@ -758,21 +758,37 @@ export default function ResultsLog({
 
           {/* Challenge a Friend Button (Daily Dives only) */}
           {mode !== "unlimited" && isOwn && (
-            <button
-              type="button"
-              onClick={handleCreateDuel}
-              disabled={isCreatingDuel}
-              className="w-full py-3 bg-[#0c182c] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-[#4de3ff] hover:text-[#ff5d8f] text-lg tracking-[0.22em] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(77,227,255,0.18)] hover:shadow-[0_0_20px_rgba(255,93,143,0.35)] disabled:opacity-50 active:scale-[0.99]"
-            >
-              <span>⚔</span>
-              <span>
-                {isCreatingDuel
-                  ? "GENERATING CHALLENGE..."
-                  : duelLink
-                  ? "CHALLENGE LINK ACTIVE ⚔"
-                  : "CHALLENGE A FRIEND ⚔"}
-              </span>
-            </button>
+            <div className="w-full flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleCreateDuel}
+                disabled={isCreatingDuel || !isLoggedIn}
+                title={
+                  !isLoggedIn
+                    ? "You must login first in settings to create duel challenges"
+                    : "Challenge a friend to a head-to-head duel on this dive"
+                }
+                className={
+                  !isLoggedIn
+                    ? "w-full py-3 bg-[#060c16]/80 border-2 border-[#1b2c47] text-[#4d5f7a] text-lg tracking-[0.22em] flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
+                    : "w-full py-3 bg-[#0c182c] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-[#4de3ff] hover:text-[#ff5d8f] text-lg tracking-[0.22em] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(77,227,255,0.18)] hover:shadow-[0_0_20px_rgba(255,93,143,0.35)] disabled:opacity-50 active:scale-[0.99]"
+                }
+              >
+                <span>⚔</span>
+                <span>
+                  {isCreatingDuel
+                    ? "GENERATING CHALLENGE..."
+                    : duelLink
+                    ? "CHALLENGE LINK ACTIVE ⚔"
+                    : "CHALLENGE A FRIEND ⚔"}
+                </span>
+              </button>
+              {!isLoggedIn && (
+                <span className="text-xs tracking-[0.16em] text-[#7d93b8]">
+                  YOU MUST LOGIN FIRST IN SETTINGS ⚙
+                </span>
+              )}
+            </div>
           )}
 
           {/* Bottom Action Row: Archive & Leaderboards (ONLY if isOwnGame && isLoggedIn) + Play Today's Dive (if !hasPlayedToday) */}
