@@ -11,6 +11,7 @@ import OceanCanvas, { DescendingAnswerVisual } from "./OceanCanvas";
 import ResultsLog, { RevealLogItem } from "./ResultsLog";
 import SettingsModal, { LKrillionSettings } from "./SettingsModal";
 import { NotificationBell } from "./NotificationBell";
+import TierRevealVfx from "./TierRevealVfx";
 import VolumeControl from "./VolumeControl";
 
 interface PromptItem {
@@ -938,6 +939,8 @@ export default function KrillionGame({
                             <span className="absolute top-3 right-8 w-1.5 h-1.5 rounded-full border border-white/50 animate-bounce" style={{ animationDuration: "1.8s" }} />
                             <span className="absolute top-8 left-8 w-2.5 h-2.5 rounded-full border border-white/70 animate-bounce" style={{ animationDuration: "2.8s" }} />
                           </div>
+
+                          <TierRevealVfx tier={r.tier} lowPower={settings.lowPower} />
 
                           {tierSprite ? (
                             <img

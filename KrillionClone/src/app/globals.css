@@ -120,3 +120,54 @@ body::-webkit-scrollbar {
 .animate-float-bob {
   animation: floatBob 3.2s ease-in-out infinite;
 }
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 14s linear infinite;
+}
+
+.animate-spin-reverse-slow {
+  animation: spinSlow 18s linear infinite reverse;
+}
+
+@keyframes impactPop {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 0.75;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+.animate-impact-pop {
+  animation: impactPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes glintTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.animate-glint-twinkle {
+  animation: glintTwinkle 1.9s ease-in-out infinite;
+}

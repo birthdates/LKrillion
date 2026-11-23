@@ -8,6 +8,7 @@ import OceanCanvas, { DescendingAnswerVisual } from "@/components/OceanCanvas";
 import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import BountyBoard from "@/components/BountyBoard";
+import TierRevealVfx from "@/components/TierRevealVfx";
 import { UserBountyItem } from "@/lib/game/bounties";
 import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -789,6 +790,8 @@ export default function UnlimitedPage() {
                         <span className="absolute top-3 right-8 w-1.5 h-1.5 rounded-full border border-white/50 animate-bounce" style={{ animationDuration: "1.8s" }} />
                         <span className="absolute top-8 left-8 w-2.5 h-2.5 rounded-full border border-white/70 animate-bounce" style={{ animationDuration: "2.8s" }} />
                       </div>
+
+                      <TierRevealVfx tier={r.tier} lowPower={lowPower} />
 
                       {tierSprite ? (
                         <img
