@@ -66,19 +66,31 @@ export async function getDivePrompts(date: string) {
   });
 }
 
-export async function syncSessionState(playerId: string, date: string) {
-  const sessionRows = await db
-    .select()
-    .from(diveSessions)
-    .where(
-      and(eq(diveSessions.playerId, playerId), eq(diveSessions.date, date))
-    )
-    .limit(1);
+export async function syncSessionState(
+  playerId: string,
+  date: string,
+  options?: {
+    includeResults?: boolean;
+    preloadedPrompts?: Awaited<ReturnType<typeof getDivePrompts>>;
+  }
+) {
+  const includeResults = options?.includeResults ?? true;
+  const [sessionRows, divePrompts] = await Promise.all([
+    db
+      .select()
+      .from(diveSessions)
+      .where(
+        and(eq(diveSessions.playerId, playerId), eq(diveSessions.date, date))
+      )
+      .limit(1),
+    options?.preloadedPrompts
+      ? Promise.resolve(options.preloadedPrompts)
+      : getDivePrompts(date),
+  ]);
 
   let session = sessionRows[0] ?? null;
   if (!session) return null;
 
-  const divePrompts = await getDivePrompts(date);
   const totalRounds = divePrompts.length;
   const now = Date.now();
 
@@ -89,48 +101,48 @@ export async function syncSessionState(playerId: string, date: string) {
   ) {
     const expiredRound = session.currentRound;
     const prompt = divePrompts[expiredRound];
-
-    if (prompt) {
-      await db
-        .insert(diveResults)
-        .values({
-          runId: session.runId,
-          promptId: prompt.id,
-          roundIndex: expiredRound,
-          submittedAnswer: "",
-          matchedCanonical: null,
-          tier: "miss",
-          score: 0,
-          submittedAt: session.roundExpiresAt,
-        })
-        .onConflictDoNothing();
-    }
-
     const nextRound = expiredRound + 1;
     const isComplete = nextRound >= totalRounds;
 
-    await db
-      .update(diveSessions)
-      .set({
-        currentRound: isComplete ? totalRounds : nextRound,
-        status: isComplete ? "completed" : "active",
-        roundStartedAt: isComplete ? null : now,
-        roundExpiresAt: isComplete
-          ? null
-          : now + GAME_CONFIG.PROMPT_DURATION_MS,
-        completedAt: isComplete ? now : null,
-      })
-      .where(eq(diveSessions.runId, session.runId));
+    const [, updatedRows] = await Promise.all([
+      prompt
+        ? db
+            .insert(diveResults)
+            .values({
+              runId: session.runId,
+              promptId: prompt.id,
+              roundIndex: expiredRound,
+              submittedAnswer: "",
+              matchedCanonical: null,
+              tier: "miss",
+              score: 0,
+              submittedAt: session.roundExpiresAt,
+            })
+            .onConflictDoNothing()
+        : Promise.resolve(),
+      db
+        .update(diveSessions)
+        .set({
+          currentRound: isComplete ? totalRounds : nextRound,
+          status: isComplete ? "completed" : "active",
+          roundStartedAt: isComplete ? null : now,
+          roundExpiresAt: isComplete
+            ? null
+            : now + GAME_CONFIG.PROMPT_DURATION_MS,
+          completedAt: isComplete ? now : null,
+        })
+        .where(eq(diveSessions.runId, session.runId))
+        .returning(),
+    ]);
 
-    const refreshed = await db
-      .select()
-      .from(diveSessions)
-      .where(eq(diveSessions.runId, session.runId))
-      .limit(1);
-    session = refreshed[0] ?? null;
+    session = updatedRows[0] ?? null;
   }
 
   if (!session) return null;
+
+  if (!includeResults) {
+    return { session, results: [], prompts: divePrompts };
+  }
 
   const results = await db
     .select()
@@ -138,7 +150,7 @@ export async function syncSessionState(playerId: string, date: string) {
     .where(eq(diveResults.runId, session.runId))
     .orderBy(asc(diveResults.roundIndex));
 
-  return { session, results };
+  return { session, results, prompts: divePrompts };
 }
 
 export type AnswerBankRow = typeof promptAnswers.$inferSelect & {

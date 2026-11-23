@@ -159,28 +159,29 @@ export async function POST(req: Request) {
     : now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
   const newTotalScore = session.totalScore + evalResult.score;
 
-  await db.insert(unlimitedResults).values({
-    runId: session.runId,
-    promptId: currentPrompt.id,
-    roundIndex: session.currentRound,
-    submittedAnswer: rawAnswer,
-    matchedCanonical: formattedCanonical,
-    tier: evalResult.tier,
-    score: evalResult.score,
-    submittedAt: now,
-  });
-
-  await db
-    .update(unlimitedSessions)
-    .set({
-      currentRound: isComplete ? gamePrompts.length : nextRound,
-      status: isComplete ? "completed" : "active",
-      roundStartedAt: isComplete ? null : now,
-      roundExpiresAt: nextRoundExpiresAt,
-      totalScore: newTotalScore,
-      completedAt: isComplete ? now : null,
-    })
-    .where(eq(unlimitedSessions.runId, session.runId));
+  await Promise.all([
+    db.insert(unlimitedResults).values({
+      runId: session.runId,
+      promptId: currentPrompt.id,
+      roundIndex: session.currentRound,
+      submittedAnswer: rawAnswer,
+      matchedCanonical: formattedCanonical,
+      tier: evalResult.tier,
+      score: evalResult.score,
+      submittedAt: now,
+    }),
+    db
+      .update(unlimitedSessions)
+      .set({
+        currentRound: isComplete ? gamePrompts.length : nextRound,
+        status: isComplete ? "completed" : "active",
+        roundStartedAt: isComplete ? null : now,
+        roundExpiresAt: nextRoundExpiresAt,
+        totalScore: newTotalScore,
+        completedAt: isComplete ? now : null,
+      })
+      .where(eq(unlimitedSessions.runId, session.runId)),
+  ]);
 
   // --- BOUNTY EVALUATION HOOK ---
   let bountyCompleted: { title: string; targetValue: number } | null = null;

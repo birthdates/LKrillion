@@ -10,6 +10,7 @@ import {
 import {
   getActiveDive,
   getDivePrompts,
+  prewarmPromptAnswers,
   syncSessionState,
 } from "@/lib/game/dive-engine";
 import { getClientIp } from "@/lib/security/ip";
@@ -49,6 +50,9 @@ export async function POST(req: Request) {
 
   const existing = await syncSessionState(playerId, dive.date);
   if (existing) {
+    if (existing.prompts.length > 0) {
+      void prewarmPromptAnswers(existing.prompts.map((p) => p.id));
+    }
     const res = NextResponse.json({
       runId: existing.session.runId,
       date: dive.date,
@@ -70,6 +74,7 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+  void prewarmPromptAnswers(divePrompts.map((p) => p.id));
 
   const now = Date.now();
   const runId = crypto.randomUUID();

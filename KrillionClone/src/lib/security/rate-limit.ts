@@ -29,6 +29,9 @@ const PERMANENT_BAN_RETRY_AFTER_SEC = 86_400;
 
 const memoryWindows = new Map<string, number[]>();
 const memoryJails = new Map<string, number>();
+const memoryCleanBans = new Map<string, number>();
+const CLEAN_BAN_CACHE_TTL_MS = 60_000;
+const MAX_CLEAN_BAN_CACHE_ENTRIES = 5_000;
 
 /**
  * Checks whether an IP or userId is currently in the 15-minute auto-jail or permanently banned.
@@ -48,6 +51,12 @@ export async function isEntityBanned(identifier: string): Promise<{
       reason: "Automated rate-limit lockdown (15-minute jail).",
       retryAfterSec: Math.ceil((memJailUntil - now) / 1000),
     };
+  }
+
+  // 1b. Short-TTL negative cache for recently verified non-banned entities (avoids DB hit per request)
+  const cleanUntil = memoryCleanBans.get(identifier);
+  if (cleanUntil && cleanUntil > now) {
+    return { banned: false };
   }
 
   // 2. Redis jail check
@@ -83,12 +92,18 @@ export async function isEntityBanned(identifier: string): Promise<{
       const retryAfter = match.expiresAt
         ? Math.ceil((match.expiresAt - now) / 1000)
         : PERMANENT_BAN_RETRY_AFTER_SEC;
+      memoryJails.set(identifier, now + retryAfter * 1000);
       return {
         banned: true,
         reason: match.reason,
         retryAfterSec: retryAfter,
       };
     }
+
+    if (memoryCleanBans.size >= MAX_CLEAN_BAN_CACHE_ENTRIES) {
+      memoryCleanBans.clear();
+    }
+    memoryCleanBans.set(identifier, now + CLEAN_BAN_CACHE_TTL_MS);
   } catch {
     // If DB check fails, don't crash
   }
@@ -109,6 +124,7 @@ export async function jailEntity(
   const expiresAt = now + durationSec * 1000;
 
   // L1 Memory
+  memoryCleanBans.delete(identifier);
   memoryJails.set(identifier, expiresAt);
 
   // L2 Redis

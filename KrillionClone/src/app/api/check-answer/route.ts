@@ -7,8 +7,8 @@ import { getPlayerId } from "@/lib/auth/player";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { recordDailyDiveToCrew } from "@/lib/game/crews";
 import {
-  getDivePrompts,
   matchPromptAnswer,
+  prewarmPromptAnswers,
   syncSessionState,
 } from "@/lib/game/dive-engine";
 import {
@@ -20,33 +20,27 @@ import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
 
 export async function POST(req: Request) {
+  const t0 = performance.now();
   const ip = getClientIp(req);
-  const playerId = await getPlayerId();
+
+  const [playerId, body] = await Promise.all([
+    getPlayerId(),
+    req.json() as Promise<{
+      date?: string;
+      runId?: string;
+      promptId?: string;
+      answer?: string;
+      confirmCorrections?: boolean;
+      isTimeout?: boolean;
+    }>,
+  ]);
+
   if (!playerId) {
     return NextResponse.json(
       { error: "Missing player session cookie." },
       { status: 401 }
     );
   }
-
-  // Rate limit: 15 answer checks per minute per IP + playerId (3x = 45 triggers 15-minute auto-jail)
-  const rl = await checkRateLimit("check_answer", `${ip}:${playerId}`, {
-    limit: 15,
-    windowSec: 60,
-    jailMultiplier: 3,
-  });
-  if (!rl.success) {
-    return rateLimitResponse(rl);
-  }
-
-  const body = (await req.json()) as {
-    date?: string;
-    runId?: string;
-    promptId?: string;
-    answer?: string;
-    confirmCorrections?: boolean;
-    isTimeout?: boolean;
-  };
 
   if (!body.date || !body.runId || !body.promptId) {
     return NextResponse.json(
@@ -55,7 +49,21 @@ export async function POST(req: Request) {
     );
   }
 
-  const synced = await syncSessionState(playerId, body.date);
+  // Run rate-limit check and session+prompts sync concurrently
+  const [rl, synced] = await Promise.all([
+    checkRateLimit("check_answer", `${ip}:${playerId}`, {
+      limit: 15,
+      windowSec: 60,
+      jailMultiplier: 3,
+    }),
+    syncSessionState(playerId, body.date, { includeResults: false }),
+  ]);
+
+  if (!rl.success) {
+    return rateLimitResponse(rl);
+  }
+  const tSync = performance.now();
+
   if (!synced || synced.session.runId !== body.runId) {
     return NextResponse.json(
       { error: "Active dive session not found." },
@@ -63,7 +71,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { session } = synced;
+  const { session, prompts: divePrompts } = synced;
   if (session.status !== "active") {
     return NextResponse.json(
       { error: "Dive is already completed.", session },
@@ -71,7 +79,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const divePrompts = await getDivePrompts(body.date);
   const currentPrompt = divePrompts[session.currentRound];
   if (!currentPrompt || currentPrompt.id !== body.promptId) {
     return NextResponse.json(
@@ -97,6 +104,12 @@ export async function POST(req: Request) {
   const withinDeadline =
     session.roundExpiresAt === null || now <= session.roundExpiresAt + 1500;
 
+  // Prewarm next round's prompt bank in background while evaluating this answer
+  const nextPrompt = divePrompts[session.currentRound + 1];
+  if (nextPrompt) {
+    void prewarmPromptAnswers([nextPrompt.id]);
+  }
+
   const rawAnswer = (body.answer ?? "").trim();
   const evalResult =
     withinDeadline && rawAnswer.length > 0
@@ -113,11 +126,15 @@ export async function POST(req: Request) {
           matchedCanonical: null,
           wasFuzzy: false,
         };
+  const tMatch = performance.now();
 
   const isTimeout = Boolean(body.isTimeout);
   const formattedCanonical = evalResult.matchedCanonical
     ? formatCanonicalAnswer(evalResult.matchedCanonical)
     : null;
+
+  const timingHeader = (tEnd: number) =>
+    `sync;dur=${(tSync - t0).toFixed(1)}, match;dur=${(tMatch - tSync).toFixed(1)}, write;dur=${(tEnd - tMatch).toFixed(1)}, total;dur=${(tEnd - t0).toFixed(1)}`;
 
   if (
     !isTimeout &&
@@ -127,18 +144,24 @@ export async function POST(req: Request) {
     withinDeadline &&
     shouldConfirmCorrection(rawAnswer, formattedCanonical, evalResult.wasFuzzy)
   ) {
-    return NextResponse.json({
-      needsConfirmation: true,
-      suggestedCanonical: formattedCanonical,
-      submittedAnswer: rawAnswer,
-    });
+    return NextResponse.json(
+      {
+        needsConfirmation: true,
+        suggestedCanonical: formattedCanonical,
+        submittedAnswer: rawAnswer,
+      },
+      { headers: { "Server-Timing": timingHeader(performance.now()) } }
+    );
   }
 
   if (!isTimeout && withinDeadline && rawAnswer.length > 0 && evalResult.tier === "miss") {
-    return NextResponse.json({
-      rejected: true,
-      submittedAnswer: rawAnswer,
-    });
+    return NextResponse.json(
+      {
+        rejected: true,
+        submittedAnswer: rawAnswer,
+      },
+      { headers: { "Server-Timing": timingHeader(performance.now()) } }
+    );
   }
 
   const nextRound = session.currentRound + 1;
@@ -148,61 +171,67 @@ export async function POST(req: Request) {
     : now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
   const newTotalScore = session.totalScore + evalResult.score;
 
-  await db.insert(diveResults).values({
-    runId: session.runId,
-    promptId: currentPrompt.id,
-    roundIndex: session.currentRound,
-    submittedAnswer: rawAnswer,
-    matchedCanonical: formattedCanonical,
-    tier: evalResult.tier,
-    score: evalResult.score,
-    submittedAt: now,
-  });
-
-  await db
-    .update(diveSessions)
-    .set({
-      currentRound: isComplete ? divePrompts.length : nextRound,
-      status: isComplete ? "completed" : "active",
-      roundStartedAt: isComplete ? null : now,
-      roundExpiresAt: nextRoundExpiresAt,
-      totalScore: newTotalScore,
-      completedAt: isComplete ? now : null,
-    })
-    .where(
-      and(
-        eq(diveSessions.runId, session.runId),
-        eq(diveSessions.playerId, playerId)
-      )
-    );
+  await Promise.all([
+    db.insert(diveResults).values({
+      runId: session.runId,
+      promptId: currentPrompt.id,
+      roundIndex: session.currentRound,
+      submittedAnswer: rawAnswer,
+      matchedCanonical: formattedCanonical,
+      tier: evalResult.tier,
+      score: evalResult.score,
+      submittedAt: now,
+    }),
+    db
+      .update(diveSessions)
+      .set({
+        currentRound: isComplete ? divePrompts.length : nextRound,
+        status: isComplete ? "completed" : "active",
+        roundStartedAt: isComplete ? null : now,
+        roundExpiresAt: nextRoundExpiresAt,
+        totalScore: newTotalScore,
+        completedAt: isComplete ? now : null,
+      })
+      .where(
+        and(
+          eq(diveSessions.runId, session.runId),
+          eq(diveSessions.playerId, playerId)
+        )
+      ),
+  ]);
 
   if (isComplete) {
-    await cacheDel("leaderboards:daily:v1");
-    // Asynchronously record dive depth to crew weekly meter
-    try {
-      const authUser = await getAuthenticatedUser();
-      if (authUser) {
-        const finalDepthMeters = newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
-        void recordDailyDiveToCrew(authUser.userId, finalDepthMeters);
+    // Non-blocking post-completion cache invalidation & crew depth update
+    const finalDepthMeters = newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT;
+    void (async () => {
+      try {
+        await cacheDel("leaderboards:daily:v1");
+        const authUser = await getAuthenticatedUser();
+        if (authUser) {
+          await recordDailyDiveToCrew(authUser.userId, finalDepthMeters);
+        }
+      } catch (crewErr) {
+        console.error("Failed to record daily dive to crew:", crewErr);
       }
-    } catch (crewErr) {
-      console.error("Failed to record daily dive to crew:", crewErr);
-    }
+    })();
   }
 
-  return NextResponse.json({
-    needsConfirmation: false,
-    roundIndex: session.currentRound,
-    promptId: currentPrompt.id,
-    submittedAnswer: rawAnswer,
-    matchedCanonical: formattedCanonical,
-    tier: evalResult.tier,
-    score: evalResult.score,
-    depthMeters: evalResult.score * GAME_CONFIG.DEPTH_METERS_PER_POINT,
-    totalScore: newTotalScore,
-    totalDepthMeters: newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
-    currentRound: isComplete ? divePrompts.length : nextRound,
-    roundExpiresAt: nextRoundExpiresAt,
-    completed: isComplete,
-  });
+  return NextResponse.json(
+    {
+      needsConfirmation: false,
+      roundIndex: session.currentRound,
+      promptId: currentPrompt.id,
+      submittedAnswer: rawAnswer,
+      matchedCanonical: formattedCanonical,
+      tier: evalResult.tier,
+      score: evalResult.score,
+      depthMeters: evalResult.score * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+      totalScore: newTotalScore,
+      totalDepthMeters: newTotalScore * GAME_CONFIG.DEPTH_METERS_PER_POINT,
+      currentRound: isComplete ? divePrompts.length : nextRound,
+      roundExpiresAt: nextRoundExpiresAt,
+      completed: isComplete,
+    },
+    { headers: { "Server-Timing": timingHeader(performance.now()) } }
+  );
 }

@@ -139,39 +139,86 @@ export function tierFromPercentile(
   return "krillion";
 }
 
-function findBestCandidate<
-  T extends { normalized: string; canonical: string; aliasesJson?: string }
->(
-  norm: string,
-  rows: T[]
-): { row: T; index: number; wasFuzzy: boolean } | null {
-  const parsedRows = rows.map((r) => {
+interface IndexedDatasetRow {
+  row: { canonical: string; normalized: string; aliasesJson?: string };
+  index: number;
+  aliases: string[];
+  normAliases: string[];
+}
+
+interface IndexedDatasetBank {
+  expiresAt: number;
+  totalCount: number;
+  exactMap: Map<string, IndexedDatasetRow>;
+  aliasMap: Map<string, IndexedDatasetRow>;
+  romanMap: Map<string, IndexedDatasetRow>;
+  parsedRows: IndexedDatasetRow[];
+}
+
+const datasetBankCache = new Map<string, IndexedDatasetBank>();
+const DATASET_BANK_TTL_MS = 300_000;
+
+function buildIndexedDatasetBank(
+  rows: { canonical: string; normalized: string; aliasesJson?: string }[]
+): IndexedDatasetBank {
+  const exactMap = new Map<string, IndexedDatasetRow>();
+  const aliasMap = new Map<string, IndexedDatasetRow>();
+  const romanMap = new Map<string, IndexedDatasetRow>();
+  const parsedRows: IndexedDatasetRow[] = new Array(rows.length);
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
     const aliases = parseAliasesJson(r.aliasesJson);
     const normAliases = aliases
       .map((a) => normalizeAnswer(a))
       .filter((na) => na.length > 0);
-    return { row: r, aliases, normAliases };
-  });
+    const entry: IndexedDatasetRow = { row: r, index: i, aliases, normAliases };
+    parsedRows[i] = entry;
 
-  for (let i = 0; i < parsedRows.length; i++) {
-    const { row: r, normAliases } = parsedRows[i];
-    if (r.normalized === norm) {
-      return { row: r, index: i, wasFuzzy: false };
+    if (r.normalized && !exactMap.has(r.normalized)) {
+      exactMap.set(r.normalized, entry);
+    }
+    const rRoman = normalizeRoman(r.normalized);
+    if (rRoman && !romanMap.has(rRoman)) {
+      romanMap.set(rRoman, entry);
     }
     for (const na of normAliases) {
-      if (na === norm) {
-        return { row: r, index: i, wasFuzzy: false };
+      if (!aliasMap.has(na) && !exactMap.has(na)) {
+        aliasMap.set(na, entry);
       }
     }
   }
 
-  // Subtitle / Segment match & Roman numeral equivalence for dataset entries
+  return {
+    expiresAt: Date.now() + DATASET_BANK_TTL_MS,
+    totalCount: rows.length,
+    exactMap,
+    aliasMap,
+    romanMap,
+    parsedRows,
+  };
+}
+
+function findBestCandidateFromBank(
+  norm: string,
+  bank: IndexedDatasetBank
+): { row: { canonical: string; normalized: string; aliasesJson?: string }; index: number; wasFuzzy: boolean } | null {
+  // 1. O(1) exact and alias lookups
+  const exact = bank.exactMap.get(norm);
+  if (exact) return { row: exact.row, index: exact.index, wasFuzzy: false };
+
+  const alias = bank.aliasMap.get(norm);
+  if (alias) return { row: alias.row, index: alias.index, wasFuzzy: false };
+
+  // 2. O(1) Roman numeral equivalence lookup
   const normRoman = normalizeRoman(norm);
+  const romanHit = bank.romanMap.get(normRoman);
+  if (romanHit) return { row: romanHit.row, index: romanHit.index, wasFuzzy: true };
+
+  // 3. Subtitle / Segment match
+  const parsedRows = bank.parsedRows;
   for (let i = 0; i < parsedRows.length; i++) {
     const { row: r } = parsedRows[i];
-    if (normalizeRoman(r.normalized) === normRoman) {
-      return { row: r, index: i, wasFuzzy: true };
-    }
     const segments = getCandidateSegments(r.canonical);
     for (const seg of segments) {
       const segNorm = normalizeAnswer(seg);
@@ -191,7 +238,7 @@ function findBestCandidate<
     }
   }
 
-  // Acronym match for dataset entries (e.g. "car" -> "Central African Republic", "lotr" -> "The Lord of the Rings")
+  // 4. Acronym match
   const normCompact = norm.replace(/\s+/g, "");
   if (normCompact.length >= 2 && normCompact.length <= 7) {
     for (let i = 0; i < parsedRows.length; i++) {
@@ -212,9 +259,10 @@ function findBestCandidate<
     }
   }
 
+  // 5. Damerau-Levenshtein fuzzy match
   if (norm.length < 3) return null;
   const maxDist = norm.length >= 8 ? 2 : 1;
-  let best: { row: T; index: number; dist: number } | null = null;
+  let best: { row: { canonical: string; normalized: string; aliasesJson?: string }; index: number; dist: number } | null = null;
 
   for (let i = 0; i < parsedRows.length; i++) {
     const { row: r, normAliases } = parsedRows[i];
@@ -340,15 +388,20 @@ export async function matchDatasetPrompt(
   if (!norm) return null;
 
   const cacheKey = `dataset:rows:${templateKey}:${paramsJson ?? ""}`;
-  const rows = await getOrSet(cacheKey, 300, () =>
-    queryDatasetLabels(templateKey, paramsJson)
-  );
-  if (rows.length === 0) return null;
+  let bank = datasetBankCache.get(cacheKey);
+  if (!bank || bank.expiresAt <= Date.now()) {
+    const rows = await getOrSet(cacheKey, 300, () =>
+      queryDatasetLabels(templateKey, paramsJson)
+    );
+    bank = buildIndexedDatasetBank(rows);
+    datasetBankCache.set(cacheKey, bank);
+  }
+  if (bank.totalCount === 0) return null;
 
-  const hit = findBestCandidate(norm, rows);
+  const hit = findBestCandidateFromBank(norm, bank);
   if (!hit) return null;
 
-  const tier = tierFromPercentile(hit.index, rows.length);
+  const tier = tierFromPercentile(hit.index, bank.totalCount);
   return {
     tier,
     score: TIERS[tier].score,
