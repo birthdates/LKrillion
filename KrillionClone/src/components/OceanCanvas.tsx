@@ -520,9 +520,28 @@ export default function OceanCanvas({
     let krillX = width * 0.14;
     let krillY = height * 0.72;
     let krillClickSwimStartTime = 0;
-    let krillClickSwimDuration = 3.6;
+    let krillClickSwimDuration = 3.8;
     let prevKrillX = krillX;
     let prevKrillY = krillY;
+    let isKrillHovered = false;
+
+    const handleWindowMouseMove = (e: MouseEvent) => {
+      if (isLandingRef.current) {
+        if (isKrillHovered) {
+          document.body.style.cursor = "";
+          isKrillHovered = false;
+        }
+        return;
+      }
+      const dx = e.clientX - krillX;
+      const dy = e.clientY - krillY;
+      const hovering = Math.hypot(dx, dy) <= 60;
+      if (hovering !== isKrillHovered) {
+        isKrillHovered = hovering;
+        document.body.style.cursor = hovering ? "pointer" : "";
+      }
+    };
+    window.addEventListener("mousemove", handleWindowMouseMove, { passive: true });
 
     const handleWindowClick = (e: MouseEvent | TouchEvent) => {
       if (isLandingRef.current) return;
@@ -1905,16 +1924,35 @@ export default function OceanCanvas({
         let targetKrillY: number;
 
         if (isClickSwimming) {
-          // Playful figure-eight / loop-de-loop around the center prompt / reveal card
+          // Playful squircle orbit strictly encircling the center UI (prompt box / reveal card)
           const swimP = clickSwimElapsed / krillClickSwimDuration;
           const loopAngle = swimP * Math.PI * 2;
           const centerX = width * 0.5;
-          const centerY = height * 0.48;
-          // Smooth wide orbital swim path around the answer container
-          const orbitRadiusX = Math.min(width * 0.38, 320);
-          const orbitRadiusY = Math.min(height * 0.24, 160);
-          targetKrillX = centerX + Math.cos(loopAngle) * orbitRadiusX;
-          targetKrillY = centerY + Math.sin(loopAngle * 2) * 0.5 * orbitRadiusY + Math.sin(loopAngle) * (orbitRadiusY * 0.8);
+
+          // State 2: Tier Reveal Screen (pendingReveal / showLandingLine active)
+          // State 1: Active Prompt & Answer Input Card
+          const isRevealScreen = Boolean(showLandingLineRef.current);
+          const centerY = height * (isRevealScreen ? 0.48 : 0.44);
+
+          // Clearances designed so krill swims generously around the boxes without clipping
+          const boxHalfWidth = Math.min(width * 0.46, 320);
+          const boxHalfHeight = isRevealScreen
+            ? Math.min(height * 0.42, 290)
+            : Math.min(height * 0.28, 200);
+
+          // Squircle / superellipse curve with gentle boundary clearance
+          const rx = boxHalfWidth + 45;
+          const ry = boxHalfHeight + 35;
+          const cosA = Math.cos(loopAngle);
+          const sinA = Math.sin(loopAngle);
+          const squircleX = Math.sign(cosA) * Math.pow(Math.abs(cosA), 0.65) * rx;
+          const squircleY = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.65) * ry;
+
+          // Gentle undulating swim ripple
+          const ripple = Math.sin(swimP * Math.PI * 6) * 6;
+
+          targetKrillX = Math.max(30, Math.min(width - 60, centerX + squircleX));
+          targetKrillY = Math.max(45, Math.min(height - 45, centerY + squircleY + ripple));
         } else {
           targetKrillX = desc
             ? width * 0.56
@@ -2153,15 +2191,37 @@ export default function OceanCanvas({
             const isTargetLanded = showLandingLineRef.current && activeTier === tm.id;
             const isPassed = currDepth >= markerDepth;
 
-            // Only draw full line across screen if this is the landed target tier line
+            // Tier creature sprite + label right next to YOU text (Image 1 & 3)
+            // Layout calculated strictly right-to-left:
+            // [Ruler Indicator] -> [YOU text] -> [Tier Label] -> [Creature Icon] -> [Dotted Line Segment]
+            ctx.save();
+            ctx.font = '16px "VT323", monospace';
+            const youWidth = ctx.measureText("YOU").width; // ~24px
+            // Right-align tier label leaving a clean 16px safety gutter from YOU
+            const tierLabelRightX = rulerX - 28 - youWidth - 16;
+            const textWidth = ctx.measureText(tm.label).width;
+            const tierLabelLeftX = tierLabelRightX - textWidth;
+
+            // 24x24 creature sprite placed to the left of the label
+            const iconSize = 24;
+            const iconGap = 8;
+            const iconLeftX = tierLabelLeftX - iconGap - iconSize;
+            const iconY = ty - iconSize + 4;
+
+            // Dotted line ends cleanly before the icon so it NEVER collides with or cuts behind icon or text
+            const lineEndX = iconLeftX - 10;
+            // Get rid of excess line on left: start line closer to the right (short clean segment)
+            const lineStartX = Math.max(width * 0.38, lineEndX - 220);
+
+            // Draw dotted line segment
             if (isTargetLanded) {
               ctx.save();
               ctx.strokeStyle = tm.color;
               ctx.lineWidth = 1.8;
               ctx.setLineDash([4, 5]);
               ctx.beginPath();
-              ctx.moveTo(0, ty);
-              ctx.lineTo(rulerX - 30, ty);
+              ctx.moveTo(lineStartX, ty);
+              ctx.lineTo(lineEndX, ty);
               ctx.stroke();
               ctx.restore();
             } else if (descendingAnswerRef.current) {
@@ -2171,49 +2231,45 @@ export default function OceanCanvas({
               ctx.lineWidth = 1;
               ctx.setLineDash([3, 4]);
               ctx.beginPath();
-              ctx.moveTo(rulerX - 140, ty);
-              ctx.lineTo(rulerX - 30, ty);
+              ctx.moveTo(Math.max(lineStartX, lineEndX - 80), ty);
+              ctx.lineTo(lineEndX, ty);
               ctx.stroke();
               ctx.restore();
             }
 
-            // Tier creature sprite + label right next to YOU text (Image 1 & 3)
-            // Note: Labels vary in width (e.g. "RARE" is short, "DEEP CUT" / "LKRILLION" are long).
-            // Drawing right-aligned against rulerX - 60 guarantees zero overlap with the "YOU" marker.
-            ctx.save();
-            ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.85 : 0.65;
-            ctx.font = '16px "VT323", monospace';
-            ctx.textAlign = "right";
-            ctx.textBaseline = "bottom";
-            ctx.fillStyle = isTargetLanded || isPassed ? tm.color : "rgba(180, 205, 240, 0.7)";
-            ctx.fillText(tm.label, rulerX - 60, ty - 2);
-
-            const textWidth = ctx.measureText(tm.label).width;
-            // High-clarity, crisp 24x24 creature sprite with bioluminescent glow
+            // Draw creature sprite
             if (tm.img.complete) {
-              const iconSize = 24;
-              const iconX = rulerX - 60 - textWidth - iconSize - 6;
-              const iconY = ty - iconSize + 3;
+              ctx.save();
               if (isTargetLanded) {
                 ctx.shadowColor = tm.color;
                 ctx.shadowBlur = 8;
               }
-              ctx.drawImage(tm.img, iconX, iconY, iconSize, iconSize);
+              ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.85 : 0.65;
+              ctx.drawImage(tm.img, iconLeftX, iconY, iconSize, iconSize);
+              ctx.restore();
             }
+
+            // Draw tier label
+            ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.85 : 0.65;
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = isTargetLanded || isPassed ? tm.color : "rgba(180, 205, 240, 0.7)";
+            ctx.fillText(tm.label, tierLabelRightX, ty);
             ctx.restore();
           }
         }
 
-        // Dotted line from landed answer out to the YOU depth meter (Image 5)
+        // Dotted line for target landed answer is handled above with exact right-to-left bounds.
+        // For miss or non-tier landed lines, only draw if not already handled by a tier marker:
         const lineColor = tierHexColor(lastTierRef.current);
-        if (!isLandingRef.current && showLandingLineRef.current) {
+        if (!isLandingRef.current && showLandingLineRef.current && lastTierRef.current === "miss") {
           ctx.save();
           ctx.strokeStyle = lineColor;
           ctx.lineWidth = 1.8;
           ctx.setLineDash([4, 5]);
           ctx.beginPath();
-          ctx.moveTo(0, youY);
-          ctx.lineTo(rulerX - 30, youY);
+          ctx.moveTo(Math.max(width * 0.38, rulerX - 260), youY);
+          ctx.lineTo(rulerX - 60, youY);
           ctx.stroke();
           ctx.restore();
         }
@@ -2386,8 +2442,10 @@ export default function OceanCanvas({
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", handleWindowMouseMove);
       window.removeEventListener("click", handleWindowClick);
       window.removeEventListener("touchstart", handleWindowClick);
+      document.body.style.cursor = "";
     };
   }, []);
 
