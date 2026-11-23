@@ -3,20 +3,25 @@ import { db } from "@/lib/db";
 import { dailyDives, schedulerState } from "@/lib/db/schema";
 import { generateDailyBatch } from "@/lib/ai/gemini-generator";
 import { cacheDel } from "@/lib/cache/cache";
-import { formatDurationHms } from "@/lib/time";
+import {
+  formatDurationHms,
+  formatIsoDate,
+  getMsUntilNextDailyReset,
+  MS_PER_HOUR,
+} from "@/lib/time";
 
 const globalForScheduler = globalThis as unknown as {
   __lkrillionSchedulerStarted?: boolean;
   __lkrillionSchedulerRunning?: boolean;
 };
 
-const CHECK_INTERVAL_MS = 60 * 60 * 1000; // Check every hour
+const CHECK_INTERVAL_MS = MS_PER_HOUR; // Check every hour
 
 function getEstParts(now = new Date()) {
-  const estMs = now.getTime() - 5 * 60 * 60 * 1000;
+  const estMs = now.getTime() - 5 * MS_PER_HOUR;
   const est = new Date(estMs);
   return {
-    dateStr: est.toISOString().slice(0, 10),
+    dateStr: formatIsoDate(est),
     dayOfWeek: est.getUTCDay(), // 0 = Sun, 5 = Fri
     hour: est.getUTCHours(),
   };
@@ -25,7 +30,7 @@ function getEstParts(now = new Date()) {
 function addDays(dateStr: string, days: number): string {
   const d = new Date(`${dateStr}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  return formatIsoDate(d);
 }
 
 function getMostRecentFridayEstDate(now = new Date()): string {
@@ -105,19 +110,6 @@ export async function runScheduledCheck() {
   }
 }
 
-function getMsUntilNextMidnightEst(): number {
-  const now = new Date();
-  const next = new Date(now);
-  // 12:00 AM EST = 05:00:00.000Z UTC
-  if (now.getUTCHours() < 5) {
-    next.setUTCHours(5, 0, 0, 0);
-  } else {
-    next.setUTCDate(next.getUTCDate() + 1);
-    next.setUTCHours(5, 0, 0, 0);
-  }
-  return Math.max(1000, next.getTime() - now.getTime());
-}
-
 export function startDailyScheduler() {
   if (globalForScheduler.__lkrillionSchedulerStarted) return;
   globalForScheduler.__lkrillionSchedulerStarted = true;
@@ -129,7 +121,7 @@ export function startDailyScheduler() {
 
   // Exact 12:00 AM EST (05:00 UTC) daily trigger
   const scheduleMidnightTrigger = () => {
-    const delay = getMsUntilNextMidnightEst();
+    const delay = getMsUntilNextDailyReset();
     console.info(
       `[LKrillion Scheduler] Next 12:00 AM EST dive reset scheduled in ${formatDurationHms(delay)}.`
     );

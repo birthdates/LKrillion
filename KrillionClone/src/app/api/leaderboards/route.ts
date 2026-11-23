@@ -8,6 +8,7 @@ import { GAME_CONFIG } from "@/lib/game/constants";
 import { getOrSet } from "@/lib/cache/cache";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { getDaysAgoIsoDate } from "@/lib/time";
 
 function longestConsecutiveRun(
   qualifyingDates: Set<string>,
@@ -95,8 +96,7 @@ interface CachedLeaderboardData {
 }
 
 function computeCutoffDateStr(days: number): string {
-  const d = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  return d.toISOString().slice(0, 10);
+  return getDaysAgoIsoDate(days);
 }
 
 async function computeLeaderboards(timeframe: string = "30d"): Promise<CachedLeaderboardData> {

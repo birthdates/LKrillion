@@ -17,6 +17,7 @@ import { getGuestCookiePlayerId } from "@/lib/auth/player";
 import { GAME_CONFIG } from "@/lib/game/constants";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { formatShortDate, MS_PER_DAY } from "@/lib/time";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -92,18 +93,14 @@ export async function GET(req: Request) {
     : 0;
 
   const now = Date.now();
-  const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+  const COOLDOWN_MS = 30 * MS_PER_DAY;
   const lastUpdated = authUser?.displayNameUpdatedAt ?? null;
   const isCooldown = Boolean(lastUpdated && now - lastUpdated < COOLDOWN_MS);
   const remainingDays = isCooldown && lastUpdated
-    ? Math.ceil((COOLDOWN_MS - (now - lastUpdated)) / (24 * 60 * 60 * 1000))
+    ? Math.ceil((COOLDOWN_MS - (now - lastUpdated)) / MS_PER_DAY)
     : 0;
   const nextAllowedDate = isCooldown && lastUpdated
-    ? new Date(lastUpdated + COOLDOWN_MS).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
+    ? formatShortDate(lastUpdated + COOLDOWN_MS)
     : null;
 
   const savedArchiveRows = authUser

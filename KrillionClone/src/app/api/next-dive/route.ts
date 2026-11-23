@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getActiveDive } from "@/lib/game/dive-engine";
-import { GAME_CONFIG } from "@/lib/game/constants";
-import { formatDurationHms } from "@/lib/time";
+import {
+  formatDurationHms,
+  formatIsoDate,
+  getNextDailyResetMs,
+  MS_PER_SECOND,
+} from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -10,26 +14,16 @@ export async function GET() {
   const dive = await getActiveDive();
 
   // 12:00 AM EST corresponds to 05:00:00.000Z UTC
-  let nextResetMs: number;
-  if (dive?.resetsAt) {
-    nextResetMs = new Date(dive.resetsAt).getTime();
-  } else {
-    const next = new Date(now);
-    if (now.getUTCHours() < GAME_CONFIG.DAILY_RESET_UTC_HOUR) {
-      next.setUTCHours(GAME_CONFIG.DAILY_RESET_UTC_HOUR, 0, 0, 0);
-    } else {
-      next.setUTCDate(next.getUTCDate() + 1);
-      next.setUTCHours(GAME_CONFIG.DAILY_RESET_UTC_HOUR, 0, 0, 0);
-    }
-    nextResetMs = next.getTime();
-  }
+  const nextResetMs = dive?.resetsAt
+    ? new Date(dive.resetsAt).getTime()
+    : getNextDailyResetMs(now);
 
   const msRemaining = Math.max(0, nextResetMs - now.getTime());
-  const secondsRemaining = Math.floor(msRemaining / 1000);
+  const secondsRemaining = Math.floor(msRemaining / MS_PER_SECOND);
   const formatted = formatDurationHms(msRemaining);
 
   return NextResponse.json({
-    currentDate: dive?.date ?? now.toISOString().slice(0, 10),
+    currentDate: dive?.date ?? formatIsoDate(now),
     dayNumber: dive?.dayNumber ?? 128,
     resetsAt: new Date(nextResetMs).toISOString(),
     secondsRemaining,

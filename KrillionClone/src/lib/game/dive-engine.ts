@@ -17,6 +17,7 @@ import {
   isNegativeCached,
   recordNegativeMiss,
 } from "@/lib/cache/negative-cache";
+import { getTodayDiveDateStr } from "@/lib/time";
 
 const DEADLINE_GRACE_MS = 1500;
 
@@ -31,11 +32,7 @@ export async function getActiveDive(requestedDate?: string) {
       if (exact) return exact;
     }
 
-    const now = new Date();
-    const shifted = new Date(
-      now.getTime() - GAME_CONFIG.DAILY_RESET_UTC_HOUR * 60 * 60 * 1000
-    );
-    const todayStr = shifted.toISOString().slice(0, 10);
+    const todayStr = getTodayDiveDateStr();
 
     const today = await db.query.dailyDives.findFirst({
       where: eq(dailyDives.date, todayStr),
