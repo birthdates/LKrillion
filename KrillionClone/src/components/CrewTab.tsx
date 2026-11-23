@@ -269,7 +269,7 @@ export default function CrewTab() {
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
               placeholder={messages.crew.joinPlaceholder}
-              className="flex-1 bg-abyss border-2 border-line focus:border-lumen-cyan px-4 py-2 text-xl font-mono text-foam uppercase tracking-widest focus:outline-none"
+              className="flex-1 bg-abyss border-2 border-line focus:border-lumen-cyan px-4 py-2 text-2xl text-foam uppercase tracking-widest focus:outline-none"
             />
             <button
               type="submit"
