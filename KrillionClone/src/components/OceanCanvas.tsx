@@ -512,11 +512,28 @@ export default function OceanCanvas({
 
     let krillX = width * 0.14;
     let krillY = height * 0.72;
-    let krillClickSwimStartTime = 0;
-    let krillClickSwimDuration = 3.8;
+    let krillClickSwimStartTime = -Infinity;
+    let krillClickStartAngle = Math.PI;
+    const krillClickSwimDuration = 3.8;
     let prevKrillX = krillX;
     let prevKrillY = krillY;
     let isKrillHovered = false;
+
+    const getKrillOrbitGeometry = () => {
+      const isRevealScreen = Boolean(showLandingLineRef.current);
+      const centerX = width * 0.5;
+      const centerY = height * (isRevealScreen ? 0.48 : 0.44);
+      const boxHalfWidth = Math.min(width * 0.46, 320);
+      const boxHalfHeight = isRevealScreen
+        ? Math.min(height * 0.42, 290)
+        : Math.min(height * 0.28, 200);
+      return {
+        centerX,
+        centerY,
+        rx: boxHalfWidth + 45,
+        ry: boxHalfHeight + 35,
+      };
+    };
 
     const handleWindowMouseMove = (e: MouseEvent) => {
       // Don't show cursor or track on landing or vertical phone displays (width < 640 && height > width)
@@ -547,6 +564,12 @@ export default function OceanCanvas({
       const dy = clientY - krillY;
       // Hitbox around the krill (approx 65px radius)
       if (Math.hypot(dx, dy) <= 65) {
+        const { centerX, centerY, rx, ry } = getKrillOrbitGeometry();
+        const nx = Math.max(-1, Math.min(1, (krillX - centerX) / rx));
+        const ny = Math.max(-1, Math.min(1, (krillY - centerY) / ry));
+        const sx = Math.sign(nx) * Math.pow(Math.abs(nx), 1 / 0.65);
+        const sy = Math.sign(ny) * Math.pow(Math.abs(ny), 1 / 0.65);
+        krillClickStartAngle = Math.atan2(sy, sx);
         krillClickSwimStartTime = performance.now();
         playSfx("sink");
       }
@@ -1881,25 +1904,12 @@ export default function OceanCanvas({
         let targetKrillY: number;
 
         if (isClickSwimming) {
-          // Playful squircle orbit strictly encircling the center UI (prompt box / reveal card)
+          // Playful squircle orbit starting from the krill's clicked position and completing a full 360° loop
           const swimP = clickSwimElapsed / krillClickSwimDuration;
-          const loopAngle = swimP * Math.PI * 2;
-          const centerX = width * 0.5;
-
-          // State 2: Tier Reveal Screen (pendingReveal / showLandingLine active)
-          // State 1: Active Prompt & Answer Input Card
-          const isRevealScreen = Boolean(showLandingLineRef.current);
-          const centerY = height * (isRevealScreen ? 0.48 : 0.44);
-
-          // Clearances designed so krill swims generously around the boxes without clipping
-          const boxHalfWidth = Math.min(width * 0.46, 320);
-          const boxHalfHeight = isRevealScreen
-            ? Math.min(height * 0.42, 290)
-            : Math.min(height * 0.28, 200);
+          const loopAngle = krillClickStartAngle + swimP * Math.PI * 2;
+          const { centerX, centerY, rx, ry } = getKrillOrbitGeometry();
 
           // Squircle / superellipse curve with gentle boundary clearance
-          const rx = boxHalfWidth + 45;
-          const ry = boxHalfHeight + 35;
           const cosA = Math.cos(loopAngle);
           const sinA = Math.sin(loopAngle);
           const squircleX = Math.sign(cosA) * Math.pow(Math.abs(cosA), 0.65) * rx;
@@ -1928,7 +1938,7 @@ export default function OceanCanvas({
                 : height * 0.28 + Math.sin(t * 1.3) * 12;
         }
 
-        const lerpSpeed = isClickSwimming ? 5.2 : 3.5;
+        const lerpSpeed = isClickSwimming ? 8.0 : 3.5;
         krillX += (targetKrillX - krillX) * Math.min(1, dt * lerpSpeed);
         krillY += (targetKrillY - krillY) * Math.min(1, dt * lerpSpeed);
 
