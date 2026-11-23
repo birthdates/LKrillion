@@ -8,6 +8,7 @@ import {
   SUPPORTED_LOCALES,
 } from "@/lib/i18n/config";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import KrillionSelect from "./KrillionSelect";
 import PixelGoogleIcon from "./PixelGoogleIcon";
 
 export interface LKrillionSettings {
@@ -81,7 +82,7 @@ export default function SettingsModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -183,26 +184,28 @@ export default function SettingsModal({
                 {t("settings.languageDesc")}
               </p>
             </div>
-            <select
-              aria-label={t("settings.languageTitle")}
+            <KrillionSelect<LocalePreference>
+              ariaLabel={t("settings.languageTitle")}
               value={preference}
               disabled={isSwitching}
-              onChange={(e) => {
-                void setLocalePreference(e.target.value as LocalePreference);
+              onChange={(val) => {
+                void setLocalePreference(val);
               }}
-              className="bg-abyss border border-line-light hover:border-lumen-cyan focus:border-lumen-cyan focus:outline-none text-foam text-base px-2.5 py-1.5 cursor-pointer shrink-0 max-w-[155px] disabled:opacity-60"
-            >
-              <option value="auto">
-                {t("settings.languageAuto", {
-                  lang: LOCALE_META[browserLocale].nativeName,
-                })}
-              </option>
-              {SUPPORTED_LOCALES.map((code) => (
-                <option key={code} value={code}>
-                  {LOCALE_META[code].nativeName}
-                </option>
-              ))}
-            </select>
+              options={[
+                {
+                  value: "auto",
+                  label: t("settings.languageAuto", {
+                    lang: LOCALE_META[browserLocale].nativeName,
+                  }),
+                  badge: "AUTO",
+                },
+                ...SUPPORTED_LOCALES.map((code) => ({
+                  value: code,
+                  label: LOCALE_META[code].nativeName,
+                  badge: code.toUpperCase(),
+                })),
+              ]}
+            />
           </div>
 
           {rows.map((row) => {
