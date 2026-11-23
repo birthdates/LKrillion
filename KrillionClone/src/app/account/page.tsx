@@ -409,51 +409,59 @@ export default function AccountPage() {
 
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div
-                        className={`relative flex-1 flex items-center bg-abyss border transition-colors min-h-[50px] ${
-                          !data.user.displayNameCanChange
-                            ? "border-line-muted/70"
+                        className="flex-1 flex items-center gap-2 bg-abyss border transition-colors"
+                        style={{
+                          padding: "4px 10px 4px 12px",
+                          borderColor: !data.user.displayNameCanChange
+                            ? "#2a3b59"
                             : displayNameFocused
-                              ? "border-lumen-cyan shadow-[0_0_12px_rgba(77,227,255,0.2)]"
-                              : "border-line-muted hover:border-line-light"
-                        }`}
+                              ? "#4de3ff"
+                              : "#2a3b59",
+                          boxShadow:
+                            data.user.displayNameCanChange && displayNameFocused
+                              ? "0 0 12px rgba(77, 227, 255, 0.2)"
+                              : undefined,
+                        }}
                       >
-                        <div
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute left-3 right-14 bottom-2 border-b border-dashed transition-colors ${
-                            !data.user.displayNameCanChange
-                              ? "border-krillion/25"
-                              : displayNameFocused
-                                ? "border-lumen-cyan/55"
-                                : "border-line-light/60"
-                          }`}
-                        />
-                        <input
-                          id="displayNameInput"
-                          type="text"
-                          value={displayNameInput}
-                          disabled={!data.user.displayNameCanChange}
-                          onFocus={() => setDisplayNameFocused(true)}
-                          onBlur={() => setDisplayNameFocused(false)}
-                          onChange={(e) => {
-                            setDisplayNameInput(e.target.value);
-                            setDisplayNameError(null);
-                            setDisplayNameSuccess(null);
-                          }}
-                          maxLength={24}
-                          placeholder="e.g. ABYSSAL_KRILL"
-                          className="relative z-10 w-full bg-transparent pl-3 pr-24 py-2 text-lg tracking-wider text-foam focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
-                        />
-                        <div className="pointer-events-none select-none absolute right-2 inset-y-0 flex items-center gap-2">
+                        <div className="flex-1 min-w-0 flex flex-col justify-center">
+                          <input
+                            id="displayNameInput"
+                            type="text"
+                            value={displayNameInput}
+                            disabled={!data.user.displayNameCanChange}
+                            onFocus={() => setDisplayNameFocused(true)}
+                            onBlur={() => setDisplayNameFocused(false)}
+                            onChange={(e) => {
+                              setDisplayNameInput(e.target.value);
+                              setDisplayNameError(null);
+                              setDisplayNameSuccess(null);
+                            }}
+                            maxLength={24}
+                            placeholder="e.g. ABYSSAL_KRILL"
+                            className="w-full py-1 text-lg tracking-wider text-foam focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
+                            style={{
+                              backgroundColor: "transparent",
+                              borderBottom: !data.user.displayNameCanChange
+                                ? "1px dashed rgba(255, 209, 102, 0.22)"
+                                : displayNameFocused
+                                  ? "1px dashed rgba(77, 227, 255, 0.55)"
+                                  : "1px dashed rgba(125, 147, 184, 0.28)",
+                            }}
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 select-none pointer-events-none">
                           {data.user.displayNameCanChange && (
                             <span
-                              className={`text-[11px] tracking-wider tabular-nums ${
-                                displayNameInput.trim().length >
-                                DISPLAY_NAME_MAX_LENGTH
-                                  ? "text-lumen-pink"
-                                  : displayNameFocused
-                                    ? "text-lumen-cyan"
-                                    : "text-drift/80"
-                              }`}
+                              className="text-xs tracking-wider"
+                              style={{
+                                color:
+                                  displayNameInput.trim().length >
+                                  DISPLAY_NAME_MAX_LENGTH
+                                    ? "#ff5d8f"
+                                    : displayNameFocused
+                                      ? "#4de3ff"
+                                      : "#7d93b8",
+                              }}
                             >
                               {displayNameInput.trim().length}/
                               {DISPLAY_NAME_MAX_LENGTH}
@@ -463,13 +471,24 @@ export default function AccountPage() {
                             src={ASSETS.krillWriter}
                             alt=""
                             aria-hidden="true"
-                            className={`h-10 w-auto [image-rendering:pixelated] transition-all duration-200 ${
+                            className={
                               !data.user.displayNameCanChange
-                                ? "opacity-55 grayscale-[35%]"
+                                ? ""
                                 : displayNameFocused
-                                  ? "animate-krill-write drop-shadow-[0_0_8px_rgba(255,209,102,0.55)]"
-                                  : "animate-krill-idle drop-shadow-[0_0_6px_rgba(255,93,143,0.35)]"
-                            }`}
+                                  ? "animate-krill-write"
+                                  : "animate-krill-idle"
+                            }
+                            style={{
+                              height: "36px",
+                              width: "auto",
+                              imageRendering: "pixelated",
+                              opacity: data.user.displayNameCanChange ? 1 : 0.5,
+                              filter: !data.user.displayNameCanChange
+                                ? "grayscale(30%)"
+                                : displayNameFocused
+                                  ? "drop-shadow(0 0 8px rgba(255, 209, 102, 0.55))"
+                                  : "drop-shadow(0 0 5px rgba(255, 93, 143, 0.35))",
+                            }}
                           />
                         </div>
                       </div>
