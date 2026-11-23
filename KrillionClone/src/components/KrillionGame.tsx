@@ -407,7 +407,7 @@ export default function KrillionGame({
           (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
         );
         setDescentCountdown((prev) => {
-          if (prev !== dSec && dSec > 0 && dSec <= 6) {
+          if (prev !== dSec && dSec > 0 && dSec <= 12) {
             playSfx("countdown_ping");
           }
           return dSec;

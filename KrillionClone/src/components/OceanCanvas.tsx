@@ -1970,29 +1970,33 @@ export default function OceanCanvas({
         const rulerX = width - 16;
         const youY = height * 0.26;
 
-        ctx.strokeStyle = "rgba(125, 147, 184, 0.35)";
+        // Vertical ruler axis line
+        ctx.strokeStyle = "rgba(125, 147, 184, 0.4)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(rulerX, 0);
         ctx.lineTo(rulerX, height);
         ctx.stroke();
 
+        // 10 smaller ticks between each 100m gray depth marker (every 10m):
+        // Each 100m interval has ticks at 10, 20, 30, 40, 50, 60, 70, 80, 90, 100m.
         const minMeter = Math.max(
           0,
-          Math.floor((currDepth - youY / pxPerMeter) / 20) * 20
+          Math.floor((currDepth - youY / pxPerMeter) / 10) * 10
         );
         const maxMeter =
-          Math.ceil((currDepth + (height - youY) / pxPerMeter) / 20) * 20;
+          Math.ceil((currDepth + (height - youY) / pxPerMeter) / 10) * 10;
 
-        ctx.font = '13px "VT323", monospace';
+        ctx.font = '16px "VT323", monospace';
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
 
-        for (let m = minMeter; m <= maxMeter; m += 20) {
+        for (let m = minMeter; m <= maxMeter; m += 10) {
           const y = youY + (m - currDepth) * pxPerMeter;
-          if (y < 12 || y > height - 12) continue;
+          if (y < 10 || y > height - 10) continue;
 
           const isMajor = m % 100 === 0;
+          const isMid = m % 50 === 0 && !isMajor;
           const pingAt = isMajor ? pingFlashMapRef.current.get(m) : undefined;
           const pingAge = pingAt ? (now - pingAt) / 480 : 1;
           const isPinging = isMajor && pingAt !== undefined && pingAge < 1;
@@ -2007,21 +2011,35 @@ export default function OceanCanvas({
             ctx.stroke();
           }
 
+          // Tick width: 16px for 100m major ticks, 10px for 50m mid ticks, 6px for 10m minor ticks
+          const tickLen = isMajor ? 16 : isMid ? 10 : 6;
           ctx.strokeStyle = isPinging
             ? "#ffffff"
             : isMajor
-              ? "rgba(180, 205, 240, 0.55)"
-              : "rgba(125, 147, 184, 0.28)";
-          ctx.lineWidth = isPinging ? 2 : 1;
+              ? "rgba(180, 205, 240, 0.85)"
+              : isMid
+                ? "rgba(140, 165, 200, 0.55)"
+                : "rgba(125, 147, 184, 0.32)";
+          ctx.lineWidth = isPinging ? 2 : isMajor ? 1.5 : 1;
           ctx.beginPath();
-          ctx.moveTo(rulerX - (isMajor ? 14 : 6), y);
+          ctx.moveTo(rulerX - tickLen, y);
           ctx.lineTo(rulerX, y);
           ctx.stroke();
 
+          // Depth text on 100m intervals: crisp, legible with high-contrast text shadow (Image 2)
           if (isMajor) {
-            ctx.fillStyle = isPinging ? "#ffffff" : "rgba(180, 205, 240, 0.65)";
-            const label = m === 0 ? "0m" : `-${m.toLocaleString()}m`;
-            ctx.fillText(label, rulerX - 18, y);
+            // If the YOU marker line is right over or near this depth label (within 10px),
+            // hide the gray label so the rarity-colored YOU depth / marker takes precedence
+            const isNearYou = Math.abs(y - youY) < 10;
+            if (!isNearYou) {
+              ctx.save();
+              ctx.fillStyle = isPinging ? "#ffffff" : "#9fb8db";
+              ctx.shadowColor = "rgba(4, 9, 18, 0.95)";
+              ctx.shadowBlur = 4;
+              const label = m === 0 ? "0m" : `-${m.toLocaleString()}m`;
+              ctx.fillText(label, rulerX - 22, y);
+              ctx.restore();
+            }
           }
         }
 
@@ -2157,7 +2175,15 @@ export default function OceanCanvas({
         ctx.closePath();
         ctx.fill();
 
+        ctx.save();
+        ctx.font = '16px "VT323", monospace';
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = youColor;
+        ctx.shadowColor = "rgba(4, 9, 18, 0.95)";
+        ctx.shadowBlur = 4;
         ctx.fillText("YOU", rulerX - 28, youY);
+        ctx.restore();
 
         // Holographic Ghost Submarine & Ruler Tracker (Head-to-head Duels)
         const activeGhost = ghostSubRef.current;
