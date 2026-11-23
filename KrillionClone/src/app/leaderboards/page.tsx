@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import BuddyAvatar from "@/components/BuddyAvatar";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import CrewTab from "@/components/CrewTab";
 import { formatCallsignLabel } from "@/lib/game/callsigns";
@@ -304,9 +305,12 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
-                                    [{formatCallsignLabel(r.activeCallsign)}]
-                                  </span>
+                                  <>
+                                    <BuddyAvatar callsignKey={r.activeCallsign} size="sm" />
+                                    <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                      [{formatCallsignLabel(r.activeCallsign)}]
+                                    </span>
+                                  </>
                                 )}
                                 <span className="text-xl text-foam truncate">
                                   {r.displayName}
@@ -353,9 +357,12 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
-                                    [{formatCallsignLabel(r.activeCallsign)}]
-                                  </span>
+                                  <>
+                                    <BuddyAvatar callsignKey={r.activeCallsign} size="sm" />
+                                    <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                      [{formatCallsignLabel(r.activeCallsign)}]
+                                    </span>
+                                  </>
                                 )}
                                 <span className="text-xl text-foam truncate">
                                   {r.displayName}
@@ -412,9 +419,12 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
-                                    [{formatCallsignLabel(r.activeCallsign)}]
-                                  </span>
+                                  <>
+                                    <BuddyAvatar callsignKey={r.activeCallsign} size="sm" />
+                                    <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                      [{formatCallsignLabel(r.activeCallsign)}]
+                                    </span>
+                                  </>
                                 )}
                                 <span className="text-xl text-foam truncate">
                                   {r.displayName}
@@ -479,9 +489,12 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
-                                    [{formatCallsignLabel(r.activeCallsign)}]
-                                  </span>
+                                  <>
+                                    <BuddyAvatar callsignKey={r.activeCallsign} size="sm" />
+                                    <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                      [{formatCallsignLabel(r.activeCallsign)}]
+                                    </span>
+                                  </>
                                 )}
                                 <span className="text-xl text-foam truncate">
                                   {r.displayName}

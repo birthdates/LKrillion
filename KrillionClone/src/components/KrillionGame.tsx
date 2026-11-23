@@ -645,6 +645,7 @@ export default function KrillionGame({
         }
         krillMotion={krillMotion}
         hasKrillion={hasKrillion}
+        activeCallsign={activeCallsign}
         blurred={isResultsShown}
       />
 

@@ -630,6 +630,7 @@ export default function UnlimitedPage() {
         }
         krillMotion={krillMotion}
         hasKrillion={hasKrillion}
+        activeCallsign={activeCallsign}
         blurred={isResultsShown}
       />
 

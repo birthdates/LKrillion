@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import BuddyAvatar from "@/components/BuddyAvatar";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { ASSETS } from "@/lib/game/constants";
 import { validateDisplayNameLocal } from "@/lib/auth/display-name";
@@ -261,6 +262,10 @@ export default function AccountPage() {
                           alt={data.user.name ?? "Avatar"}
                           className="w-14 h-14 border-2 border-lumen-cyan"
                         />
+                      ) : callsignsData?.activeCallsign ? (
+                        <div className="w-14 h-14 border-2 border-lumen-cyan bg-abyss flex items-center justify-center">
+                          <BuddyAvatar callsignKey={callsignsData.activeCallsign} size="lg" />
+                        </div>
                       ) : (
                         <img
                           src={ASSETS.tiers.krillion}
@@ -385,15 +390,20 @@ export default function AccountPage() {
                     </div>
 
                     <div className="flex items-center justify-between bg-abyss border border-line p-3">
-                      <div>
-                        <span className="text-xs text-drift block">
-                          {messages.account.equippedCallsign}
-                        </span>
-                        <span className="text-lg font-bold uppercase text-krillion">
-                          {callsignsData?.activeCallsign
-                            ? `[${formatCallsignLabel(callsignsData.activeCallsign)}]`
-                            : messages.account.noneDefault}
-                        </span>
+                      <div className="flex items-center gap-3">
+                        {callsignsData?.activeCallsign && (
+                          <BuddyAvatar callsignKey={callsignsData.activeCallsign} size="md" />
+                        )}
+                        <div>
+                          <span className="text-xs text-drift block">
+                            {messages.account.equippedCallsign}
+                          </span>
+                          <span className="text-lg font-bold uppercase text-krillion">
+                            {callsignsData?.activeCallsign
+                              ? `[${formatCallsignLabel(callsignsData.activeCallsign)}]`
+                              : messages.account.noneDefault}
+                          </span>
+                        </div>
                       </div>
                       {callsignsData?.activeCallsign && (
                         <button
@@ -422,25 +432,32 @@ export default function AccountPage() {
                                   : "bg-abyss/50 border-line/40 opacity-50"
                             }`}
                           >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className="text-xl font-bold uppercase"
-                                  style={{ color: c.color }}
-                                >
-                                  [{c.name}]
-                                </span>
-                                {isEquipped && (
-                                  <span className="text-[10px] bg-lumen-cyan/20 text-lumen-cyan px-1 py-0.2 border border-lumen-cyan/40">
-                                    {messages.account.activeBadge}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <BuddyAvatar
+                                callsignKey={c.key}
+                                size="md"
+                                animated={c.unlocked}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="text-xl font-bold uppercase"
+                                    style={{ color: c.color }}
+                                  >
+                                    [{c.name}]
                                   </span>
-                                )}
+                                  {isEquipped && (
+                                    <span className="text-[10px] bg-lumen-cyan/20 text-lumen-cyan px-1 py-0.2 border border-lumen-cyan/40">
+                                      {messages.account.activeBadge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-drift truncate mt-0.5">
+                                  {c.unlocked
+                                    ? c.description
+                                    : t("account.lockedPrefix", { desc: c.description })}
+                                </p>
                               </div>
-                              <p className="text-xs text-drift truncate mt-0.5">
-                                {c.unlocked
-                                  ? c.description
-                                  : t("account.lockedPrefix", { desc: c.description })}
-                              </p>
                             </div>
 
                             {c.unlocked && !isEquipped && (

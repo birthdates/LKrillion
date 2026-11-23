@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BuddyAvatar from "@/components/BuddyAvatar";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -508,7 +509,14 @@ export default function CrewTab() {
                   <div className="text-xs mt-0.5">
                     -{formatter.number(m.depth / 1000)}k m
                   </div>
-                  <div className="text-[10px] text-krillion mt-1 uppercase truncate">
+                  <div className="flex justify-center my-1">
+                    <BuddyAvatar
+                      callsignKey={m.callsignKey}
+                      size="sm"
+                      animated={reached}
+                    />
+                  </div>
+                  <div className="text-[10px] text-krillion mt-0.5 uppercase truncate">
                     [{formatCallsignLabel(m.callsignKey)}]
                   </div>
                   <div className="text-[10px] mt-0.5 font-bold">
@@ -558,9 +566,12 @@ export default function CrewTab() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 truncate">
                     {member.activeCallsign && (
-                      <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
-                        [{formatCallsignLabel(member.activeCallsign)}]
-                      </span>
+                      <>
+                        <BuddyAvatar callsignKey={member.activeCallsign} size="sm" />
+                        <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                          [{formatCallsignLabel(member.activeCallsign)}]
+                        </span>
+                      </>
                     )}
                     <span
                       className={`text-base font-bold truncate ${

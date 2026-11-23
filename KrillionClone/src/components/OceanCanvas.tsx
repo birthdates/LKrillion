@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getCallsignBuddy } from "@/lib/game/callsigns";
 import { ASSETS, TIERS, TierId } from "@/lib/game/constants";
 import {
   createInitialClouds,
@@ -55,6 +56,8 @@ interface OceanCanvasProps {
   speedBurst?: { tier: TierId; triggerId: number } | null;
   /** Opponent's holographic ghost submarine during Duels */
   ghostSub?: GhostSubmarineVisual | null;
+  /** Equipped callsign key for rendering diver buddy sprite & aura */
+  activeCallsign?: string | null;
 }
 
 interface BurstParticle {
@@ -209,6 +212,7 @@ export default function OceanCanvas({
   isSurfacing = false,
   speedBurst = null,
   ghostSub = null,
+  activeCallsign = null,
 }: OceanCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetDepthRef = useRef(targetDepth);
@@ -238,6 +242,37 @@ export default function OceanCanvas({
   const hasPlayedPlungeSplashRef = useRef(false);
   const nextCreakTimeRef = useRef(0);
   const passedTiersRef = useRef<Set<string>>(new Set());
+  const buddyImgRef = useRef<HTMLImageElement | null>(null);
+  const buddyGoldImgRef = useRef<HTMLImageElement | null>(null);
+  const buddyAuraImgRef = useRef<HTMLImageElement | null>(null);
+  const buddyGoldAuraImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const normal = getCallsignBuddy(activeCallsign, false);
+    const gold = getCallsignBuddy(activeCallsign, true);
+    if (!normal || !gold) {
+      buddyImgRef.current = null;
+      buddyGoldImgRef.current = null;
+      buddyAuraImgRef.current = null;
+      buddyGoldAuraImgRef.current = null;
+      return;
+    }
+    const img = new Image();
+    img.src = normal.sprite;
+    buddyImgRef.current = img;
+
+    const gImg = new Image();
+    gImg.src = gold.sprite;
+    buddyGoldImgRef.current = gImg;
+
+    const aura = new Image();
+    aura.src = normal.aura;
+    buddyAuraImgRef.current = aura;
+
+    const gAura = new Image();
+    gAura.src = gold.aura;
+    buddyGoldAuraImgRef.current = gAura;
+  }, [activeCallsign]);
 
   useEffect(() => {
     ghostSubRef.current = ghostSub ?? null;
@@ -1824,7 +1859,18 @@ export default function OceanCanvas({
       // On vertical phone displays (portrait orientation with width < 640 && height >= width), omit the floating krillion
       const isVerticalPhone = width < 640 && height >= width;
       if (!isVerticalPhone && !isLandingRef.current && (krillImg.complete || krillGoldImg.complete)) {
-        const activeImg = isGoldKrill && krillGoldImg.complete ? krillGoldImg : krillImg;
+        const customBuddyImg = isGoldKrill
+          ? buddyGoldImgRef.current
+          : buddyImgRef.current;
+        const customAuraImg = isGoldKrill
+          ? buddyGoldAuraImgRef.current
+          : buddyAuraImgRef.current;
+        const activeImg =
+          customBuddyImg && customBuddyImg.complete && customBuddyImg.naturalWidth > 0
+            ? customBuddyImg
+            : isGoldKrill && krillGoldImg.complete
+              ? krillGoldImg
+              : krillImg;
         const motion = krillMotionRef.current;
 
         // Check if user clicked the Krill to perform an interactive swim loop around the center UI
@@ -1922,6 +1968,19 @@ export default function OceanCanvas({
         } else {
           ctx.shadowColor = "rgba(255, 93, 143, 0.75)";
           ctx.shadowBlur = 32;
+        }
+
+        if (
+          !lowPowerRef.current &&
+          customAuraImg &&
+          customAuraImg.complete &&
+          customAuraImg.naturalWidth > 0
+        ) {
+          ctx.save();
+          ctx.rotate(t * 0.45);
+          ctx.globalAlpha = 0.72;
+          ctx.drawImage(customAuraImg, -76, -76, 152, 152);
+          ctx.restore();
         }
 
         ctx.drawImage(activeImg, -60, -60, 120, 120);
