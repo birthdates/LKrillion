@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
+    "build:profile": "tsx scripts/profile-build.ts",
+    "build:profile:clean": "tsx scripts/profile-build.ts --clean",
     "start": "next start",
     "lint": "tsc --noEmit",
     "db:push": "drizzle-kit push",
