@@ -488,7 +488,9 @@ export default function KrillionGame({
       setExtraVisualDepth((prev) => prev + 50);
 
       const nextExpiresAt =
-        Date.now() + 1200 + GAME_CONFIG.PROMPT_DURATION_MS;
+        Date.now() +
+        GAME_CONFIG.DESCENT_COUNTDOWN_MS +
+        GAME_CONFIG.PROMPT_DURATION_MS;
       setSession((prev) =>
         prev ? { ...prev, roundExpiresAt: nextExpiresAt } : null
       );
@@ -499,7 +501,7 @@ export default function KrillionGame({
         setKrillMotion("idle");
         setDescentCountdown(0);
         inputRef.current?.focus();
-      }, 1200);
+      }, GAME_CONFIG.DESCENT_COUNTDOWN_MS);
     }
   }, [pendingReveal]);
 

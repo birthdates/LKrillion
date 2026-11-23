@@ -14,12 +14,13 @@ export async function POST() {
   }
 
   const now = Date.now();
-  const nextRoundExpiresAt = now + 1200 + GAME_CONFIG.PROMPT_DURATION_MS;
+  const nextRoundExpiresAt =
+    now + GAME_CONFIG.DESCENT_COUNTDOWN_MS + GAME_CONFIG.PROMPT_DURATION_MS;
 
   await db
     .update(diveSessions)
     .set({
-      roundStartedAt: now + 1200,
+      roundStartedAt: now + GAME_CONFIG.DESCENT_COUNTDOWN_MS,
       roundExpiresAt: nextRoundExpiresAt,
     })
     .where(
