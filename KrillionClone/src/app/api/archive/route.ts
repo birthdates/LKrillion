@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dailyDives, diveSessions } from "@/lib/db/schema";
 import { GAME_CONFIG } from "@/lib/game/constants";
@@ -7,6 +7,9 @@ import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { resolveServerI18n } from "@/lib/i18n/server";
+import { getTodayDiveDateStr } from "@/lib/time";
+
+const ARCHIVE_LIMIT = 5;
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -31,6 +34,8 @@ export async function GET(req: Request) {
     );
   }
 
+  const todayStr = getTodayDiveDateStr();
+
   const rows = await db
     .select({
       date: dailyDives.date,
@@ -46,7 +51,9 @@ export async function GET(req: Request) {
         eq(diveSessions.playerId, authUser.userId)
       )
     )
-    .orderBy(desc(dailyDives.date));
+    .where(lt(dailyDives.date, todayStr))
+    .orderBy(desc(dailyDives.date))
+    .limit(ARCHIVE_LIMIT);
 
   const items = rows.map((r) => {
     const score = r.totalScore ?? 0;
