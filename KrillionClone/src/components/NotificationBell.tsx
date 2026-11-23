@@ -118,10 +118,10 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
         }}
         title={t("notifications.title")}
         aria-label={t("notifications.ariaLabel")}
-        className="w-9 h-9 rounded bg-surface/90 border border-line hover:border-lumen-cyan flex items-center justify-center transition-colors relative group focus:outline-none focus:ring-1 focus:ring-lumen-cyan"
+        className="w-9 h-9 bg-[#2c3b50]/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center transition-colors relative group cursor-pointer focus:outline-none focus:ring-1 focus:ring-lumen-cyan"
       >
         <svg
-          className="w-4 h-4 text-drift group-hover:text-lumen-cyan transition-colors"
+          className="w-4 h-4 text-drift-light group-hover:text-lumen-cyan transition-colors"
           viewBox="0 0 24 24"
           fill="currentColor"
         >
