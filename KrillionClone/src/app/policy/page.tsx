@@ -22,7 +22,7 @@ export default function PolicyPage() {
           </Link>
           <h1
             className="text-2xl sm:text-3xl tracking-[0.22em] text-foam"
-            style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
+            style={{ textShadow: "-2px 2px 0 #ff4d7d, 2px -2px 0 #4de3ff" }}
           >
             PRIVACY POLICY
           </h1>

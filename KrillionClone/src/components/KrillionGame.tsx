@@ -738,24 +738,25 @@ export default function KrillionGame({
             <h1
               className="text-7xl sm:text-8xl tracking-[0.18em] text-white leading-none select-none"
               style={{
-                textShadow: "-3px 0 0 #4de3ff, 3px 0 0 #ff5d8f",
+                textShadow:
+                  "2px 0 0 #ffffff, -1px 0 0 #ffffff, 0 1px 0 #ffffff, -5px 4px 0 #ff4d7d, 6px -4px 0 #4de3ff",
               }}
             >
               {t("common.appName")}
             </h1>
             <p
-              className={`text-2xl sm:text-3xl tracking-[0.28em] mt-3 ${
+              className={`text-3xl sm:text-4xl tracking-[0.28em] mt-4 ${
                 weather?.isNight
                   ? "text-lumen-cyan drop-shadow-[0_0_8px_rgba(77,227,255,0.45)]"
                   : weather?.isGoldenHour || weather?.precipitation === "storm" || weather?.precipitation === "blizzard"
                     ? "text-foam drop-shadow-[0_1px_3px_rgba(5,10,20,0.9)]"
-                    : "text-[#2892b5]"
+                    : "text-[#35c8f0] drop-shadow-[0_2px_0_rgba(24,78,108,0.55)]"
               }`}
             >
               {t("landing.dailyDiveTitle")}
             </p>
             <p
-              className={`text-lg sm:text-xl mt-2 tracking-wide ${
+              className={`text-xl sm:text-2xl mt-2.5 tracking-wide ${
                 weather?.isNight
                   ? "text-drift-colorblind"
                   : weather?.isGoldenHour || weather?.precipitation === "storm" || weather?.precipitation === "blizzard"

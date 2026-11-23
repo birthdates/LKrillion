@@ -151,7 +151,7 @@ export default function LeaderboardsPage() {
           </Link>
           <h1
             className="text-3xl sm:text-4xl tracking-[0.22em] text-foam"
-            style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
+            style={{ textShadow: "-2px 2px 0 #ff4d7d, 2px -2px 0 #4de3ff" }}
           >
             {messages.leaderboards.title}
           </h1>

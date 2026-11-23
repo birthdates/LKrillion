@@ -468,7 +468,7 @@ export default function ResultsLog({
         <div className="flex items-center gap-2.5">
           <span
             className="text-2xl tracking-[0.18em] text-foam"
-            style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
+            style={{ textShadow: "-2px 2px 0 #ff4d7d, 2px -2px 0 #4de3ff" }}
           >
             {t("common.appName")}
           </span>
