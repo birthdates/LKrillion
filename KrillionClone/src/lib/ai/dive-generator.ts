@@ -85,7 +85,6 @@ function buildDeduplicatedAnswerRows(promptId: string, answers: GeneratedAnswer[
   const rows: Array<{
     promptId: string;
     canonical: string;
-    normalized: string;
     aliasesJson: string;
     tier: Exclude<TierId, "miss">;
     score: number;
@@ -102,7 +101,6 @@ function buildDeduplicatedAnswerRows(promptId: string, answers: GeneratedAnswer[
     rows.push({
       promptId,
       canonical,
-      normalized,
       aliasesJson: JSON.stringify(a.aliases ?? []),
       tier: a.tier,
       score: TIERS[a.tier].score,

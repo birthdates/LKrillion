@@ -55,11 +55,18 @@ export function damerauLevenshtein(a: string, b: string): number {
 
 export interface AnswerCandidateRow {
   canonical: string;
-  normalized: string;
+  normalized?: string;
   aliasesJson: string | null;
   tier: string;
   score: number;
   parsedAliases?: string[];
+}
+
+export function getRowNormalized(row: AnswerCandidateRow): string {
+  if (row.normalized === undefined) {
+    row.normalized = normalizeAnswer(row.canonical);
+  }
+  return row.normalized;
 }
 
 export function getRowAliases(row: AnswerCandidateRow): string[] {
@@ -416,7 +423,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
 
   // 1. Exact normalized or alias match
   for (const row of candidates) {
-    if (row.normalized === norm) {
+    if (getRowNormalized(row) === norm) {
       return { row, wasFuzzy: false };
     }
     const aliases = getRowAliases(row);
@@ -431,7 +438,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
   // (e.g. "black ops 4" -> "Call of Duty: Black Ops 4", "Grand Theft Auto 5" -> "Grand Theft Auto V")
   const normRoman = normalizeRoman(norm);
   for (const row of candidates) {
-    if (normalizeRoman(row.normalized) === normRoman) {
+    if (normalizeRoman(getRowNormalized(row)) === normRoman) {
       return { row, wasFuzzy: true };
     }
     const segments = getCandidateSegments(row.canonical);
@@ -483,7 +490,7 @@ export function findBestAnswerMatch<T extends AnswerCandidateRow>(
   let bestDist = Infinity;
 
   for (const row of candidates) {
-    const targets = [row.normalized];
+    const targets = [getRowNormalized(row)];
     const aliases = getRowAliases(row);
     for (const alias of aliases) {
       const an = normalizeAnswer(alias);

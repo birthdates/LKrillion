@@ -288,6 +288,19 @@ export async function judgeAnswerWithGeminiDetailed(
   try {
     return await Promise.any([primaryPromise, backupPromise]);
   } catch {
+    for (const model of ordered.slice(2)) {
+      const res = await callSingleJudgeModel(
+        model,
+        apiKey,
+        systemPrompt,
+        trimmedPrompt,
+        trimmedAnswer
+      );
+      if (res.status !== "error") {
+        return res;
+      }
+      lastReason = res.reason ?? lastReason;
+    }
     return { status: "error", reason: lastReason };
   }
 }

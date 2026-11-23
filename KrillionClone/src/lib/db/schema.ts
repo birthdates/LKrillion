@@ -71,14 +71,12 @@ export const promptAnswers = pgTable(
       .notNull()
       .references(() => prompts.id, { onDelete: "cascade" }),
     canonical: text("canonical").notNull(),
-    normalized: text("normalized").notNull(),
     aliasesJson: text("aliases_json").notNull().default("[]"),
     tier: text("tier").notNull(),
     score: integer("score").notNull(),
   },
   (t) => [
     index("prompt_answers_prompt_idx").on(t.promptId),
-    index("prompt_answers_norm_idx").on(t.promptId, t.normalized),
   ]
 );
 
@@ -161,14 +159,12 @@ export const unlimitedAnswers = pgTable(
       .notNull()
       .references(() => unlimitedPrompts.id, { onDelete: "cascade" }),
     canonical: text("canonical").notNull(),
-    normalized: text("normalized").notNull(),
     aliasesJson: text("aliases_json").notNull().default("[]"),
     tier: text("tier").notNull(),
     score: integer("score").notNull(),
   },
   (t) => [
     index("unlimited_answers_prompt_idx").on(t.promptId),
-    index("unlimited_answers_norm_idx").on(t.promptId, t.normalized),
   ]
 );
 

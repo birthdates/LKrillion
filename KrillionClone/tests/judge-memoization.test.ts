@@ -81,7 +81,7 @@ async function runTests() {
       [...JUDGE_MODEL_CASCADE],
       ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
     );
-    assert.equal(JUDGE_TIMEOUT_MS, 1800);
+    assert.equal(JUDGE_TIMEOUT_MS, 1000);
 
     process.env.GEMINI_API_KEY = "test-key";
     const urlsCalled: string[] = [];

@@ -4,7 +4,6 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dailyDives, promptAnswers, prompts } from "@/lib/db/schema";
 import { GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
-import { normalizeAnswer } from "@/lib/game/normalize";
 import { cacheDel } from "@/lib/cache/cache";
 import {
   getPromptGenerationRules,
@@ -387,7 +386,6 @@ async function main() {
         .map((a) => ({
           promptId,
           canonical: a.canonical,
-          normalized: normalizeAnswer(a.canonical),
           aliasesJson: JSON.stringify(a.aliases ?? []),
           tier: a.tier,
           score: TIERS[a.tier].score,

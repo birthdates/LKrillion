@@ -13,7 +13,6 @@ import {
   unlimitedPrompts,
 } from "@/lib/db/schema";
 import { TIERS, TierId } from "@/lib/game/constants";
-import { normalizeAnswer } from "@/lib/game/normalize";
 import { normalizeWikidataCategory } from "./dataset-matcher";
 import {
   getPromptGenerationRules,
@@ -433,7 +432,6 @@ ${getPromptGenerationRules()}`;
           answers.map((a) => ({
             promptId,
             canonical: a.canonical,
-            normalized: normalizeAnswer(a.canonical),
             aliasesJson: JSON.stringify(a.aliases ?? []),
             tier: a.tier,
             score: TIERS[a.tier].score,
@@ -552,7 +550,6 @@ ${getPromptGenerationRules()}`;
           validAnswers.map((a) => ({
             promptId,
             canonical: a.canonical,
-            normalized: normalizeAnswer(a.canonical),
             aliasesJson: JSON.stringify(a.aliases ?? []),
             tier: a.tier,
             score: TIERS[a.tier].score,

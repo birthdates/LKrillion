@@ -154,6 +154,7 @@ export async function syncSessionState(
 }
 
 export type AnswerBankRow = typeof promptAnswers.$inferSelect & {
+  normalized?: string;
   parsedAliases?: string[];
 };
 
@@ -272,7 +273,8 @@ export function buildPromptBank(rows: AnswerBankRow[]): CachedPromptBank {
   const aliasMap = new Map<string, AnswerBankRow>();
 
   for (const r of rows) {
-    const norm = r.normalized;
+    const norm = r.normalized ?? normalizeAnswer(r.canonical);
+    r.normalized = norm;
     if (norm && !exactMap.has(norm)) {
       exactMap.set(norm, r);
     }
@@ -416,17 +418,10 @@ const dailyBankAdapter: BankAdapter = {
       .where(eq(promptAnswers.promptId, promptId));
   },
   async findExistingByNormalized(promptId, normalized) {
-    const rows = await db
-      .select()
-      .from(promptAnswers)
-      .where(
-        and(
-          eq(promptAnswers.promptId, promptId),
-          eq(promptAnswers.normalized, normalized)
-        )
-      )
-      .limit(1);
-    return rows[0] ?? null;
+    const cachedHit = promptBankCache.get(promptId)?.exactMap.get(normalized);
+    if (cachedHit) return cachedHit;
+    const rows = await this.loadRows(promptId);
+    return rows.find((r) => normalizeAnswer(r.canonical) === normalized) ?? null;
   },
   async insertRow(entry) {
     const inserted = await db
@@ -434,7 +429,6 @@ const dailyBankAdapter: BankAdapter = {
       .values({
         promptId: entry.promptId,
         canonical: entry.canonical,
-        normalized: entry.normalized,
         aliasesJson: entry.aliasesJson,
         tier: entry.tier,
         score: entry.score,
@@ -460,17 +454,10 @@ const unlimitedBankAdapter: BankAdapter = {
       .where(eq(unlimitedAnswers.promptId, promptId));
   },
   async findExistingByNormalized(promptId, normalized) {
-    const rows = await db
-      .select()
-      .from(unlimitedAnswers)
-      .where(
-        and(
-          eq(unlimitedAnswers.promptId, promptId),
-          eq(unlimitedAnswers.normalized, normalized)
-        )
-      )
-      .limit(1);
-    return rows[0] ?? null;
+    const cachedHit = unlimitedBankCache.get(promptId)?.exactMap.get(normalized);
+    if (cachedHit) return cachedHit;
+    const rows = await this.loadRows(promptId);
+    return rows.find((r) => normalizeAnswer(r.canonical) === normalized) ?? null;
   },
   async insertRow(entry) {
     const inserted = await db
@@ -478,7 +465,6 @@ const unlimitedBankAdapter: BankAdapter = {
       .values({
         promptId: entry.promptId,
         canonical: entry.canonical,
-        normalized: entry.normalized,
         aliasesJson: entry.aliasesJson,
         tier: entry.tier,
         score: entry.score,

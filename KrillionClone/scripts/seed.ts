@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dailyDives, promptAnswers, prompts } from "@/lib/db/schema";
 import { TIERS, TierId } from "@/lib/game/constants";
-import { normalizeAnswer } from "@/lib/game/normalize";
 
 interface SeedAnswer {
   canonical: string;
@@ -95,7 +94,6 @@ async function main() {
           validAnswers.map((a) => ({
             promptId,
             canonical: a.canonical,
-            normalized: normalizeAnswer(a.canonical),
             aliasesJson: JSON.stringify(a.aliases ?? []),
             tier: a.tier,
             score: tierScore(a.tier),
