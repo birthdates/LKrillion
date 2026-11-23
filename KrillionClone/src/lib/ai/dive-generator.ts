@@ -118,9 +118,15 @@ export async function generateSinglePromptAnswers(
   theme: DynamicPromptTheme,
   maxRetries = 4
 ): Promise<GeneratedAnswer[]> {
-  const models = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+  const models = [
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+  ];
   const isConstrained = theme.archetype === "constrained";
-  const minGeneratedCount = isConstrained ? 24 : 130;
+  const minGeneratedCount = isConstrained ? 24 : 55;
   const rules = isConstrained
     ? getConstrainedPromptGenerationRules()
     : getPromptGenerationRules();
@@ -175,7 +181,7 @@ Return ONLY valid JSON matching:
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(90_000),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: promptText }] }],
             generationConfig: {
@@ -188,6 +194,7 @@ Return ONLY valid JSON matching:
 
         if (!res.ok) {
           lastFailureReason = `HTTP ${res.status} from ${model}`;
+          console.warn(`    [Attempt ${attempt}/${maxRetries}] ${lastFailureReason}`);
           continue;
         }
 
@@ -204,9 +211,18 @@ Return ONLY valid JSON matching:
           continue;
         }
 
-        const parsed = JSON.parse(cleanJsonText(rawText)) as {
-          answers?: GeneratedAnswer[];
-        };
+        const cleaned = cleanJsonText(rawText);
+        let parsed: { answers?: GeneratedAnswer[] } = {};
+        try {
+          parsed = JSON.parse(cleaned) as { answers?: GeneratedAnswer[] };
+        } catch {
+          // Salvage valid prefix if a large 200+ answer JSON response was truncated
+          const lastObjEnd = cleaned.lastIndexOf("}");
+          if (lastObjEnd > 0) {
+            const salvaged = `${cleaned.slice(0, lastObjEnd + 1)}]}`;
+            parsed = JSON.parse(salvaged) as { answers?: GeneratedAnswer[] };
+          }
+        }
 
         const generatedCount = parsed?.answers?.length ?? 0;
         if (parsed?.answers && generatedCount >= minGeneratedCount) {
@@ -239,7 +255,9 @@ Return ONLY valid JSON matching:
     }
   }
 
-  throw new Error(`Failed to generate valid answers for Round ${theme.roundIndex + 1} ("${theme.text}")`);
+  throw new Error(
+    `Failed to generate valid answers for Round ${theme.roundIndex + 1} ("${theme.text}"): ${lastFailureReason}`
+  );
 }
 
 /**

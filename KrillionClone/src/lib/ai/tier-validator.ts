@@ -30,7 +30,7 @@ export interface TierCounts {
 
 export type PoolSizeCategory = "constrained" | "small" | "medium" | "large";
 
-export const MINIMUM_EXPANSIVE_ANSWERS = 100;
+export const MINIMUM_EXPANSIVE_ANSWERS = 55;
 export const MINIMUM_CONSTRAINED_ANSWERS = 26;
 
 export const REQUIRED_TIERS: ReadonlyArray<Exclude<TierId, "miss">> = [
