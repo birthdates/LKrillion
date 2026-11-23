@@ -1782,19 +1782,37 @@ export default function OceanCanvas({
         const pillY =
           height * 0.32 + ease * (height * 0.22) + Math.sin(t * 5.5) * 3;
 
-        // Spawn bubbles from swarm as it sinks
-        if (isKrillion && !lowPowerRef.current && swarmBubbles.length < 24 && Math.random() < 0.65) {
-          swarmBubbles.push({
-            x: pillX + (Math.random() - 0.5) * 260,
-            y: pillY - 12 + (Math.random() - 0.5) * 20,
-            r: 1.2 + Math.random() * 2.2,
-            speed: 45 + Math.random() * 50,
-            drift: (Math.random() - 0.5) * 14,
-            alpha: 0.85,
-            life: 0,
-            maxLife: 0.9 + Math.random() * 0.8,
-            isHollow: Math.random() > 0.4,
-          });
+        // Dynamic wake bubble trail rising from behind the descending answer pill
+        // Bubble density and spawn rate scale with answer tier / speed:
+        // Plankton: light trickle | Schooler: steady trail | Rare/Deep Cut: dense stream | LKRILLION: voluminous swarm
+        if (!lowPowerRef.current && ease < 0.98) {
+          const tierBubbleDensity =
+            desc.tier === "krillion"
+              ? { maxCount: 55, rate: 0.95, count: 3, speed: 85 }
+              : desc.tier === "deepcut"
+              ? { maxCount: 42, rate: 0.85, count: 2, speed: 75 }
+              : desc.tier === "rare"
+              ? { maxCount: 34, rate: 0.75, count: 2, speed: 65 }
+              : desc.tier === "schooler"
+              ? { maxCount: 24, rate: 0.60, count: 1, speed: 55 }
+              : { maxCount: 16, rate: 0.40, count: 1, speed: 45 };
+
+          if (swarmBubbles.length < tierBubbleDensity.maxCount && Math.random() < tierBubbleDensity.rate) {
+            for (let k = 0; k < tierBubbleDensity.count; k++) {
+              swarmBubbles.push({
+                x: pillX + (Math.random() - 0.5) * (desc.tier === "krillion" ? 180 : 120),
+                // Emitted from the top/trailing edge of the sinking pill
+                y: pillY - 24 + (Math.random() - 0.5) * 12,
+                r: 1.5 + Math.random() * (desc.tier === "krillion" ? 3.5 : 2.4),
+                speed: tierBubbleDensity.speed + Math.random() * 40,
+                drift: (Math.random() - 0.5) * 16,
+                alpha: 0.9,
+                life: 0,
+                maxLife: 1.2 + Math.random() * 1.0,
+                isHollow: true,
+              });
+            }
+          }
         }
 
         ctx.save();
@@ -1873,8 +1891,8 @@ export default function OceanCanvas({
         }
         ctx.restore();
 
-        // Render rising swarm bubbles in world coordinates (Image 2)
-        if (isKrillion && !lowPowerRef.current && swarmBubbles.length > 0) {
+        // Render rising wake bubbles trailing up behind descending answer pill in world coordinates
+        if (!lowPowerRef.current && swarmBubbles.length > 0) {
           ctx.save();
           for (let i = swarmBubbles.length - 1; i >= 0; i--) {
             const b = swarmBubbles[i];
@@ -1897,8 +1915,11 @@ export default function OceanCanvas({
               !isPointInBoat(b.x, b.y, b.r + 1)
             ) {
               if (b.isHollow) {
-                ctx.strokeStyle = `rgba(180, 235, 255, ${a * 0.75})`;
-                ctx.lineWidth = 1;
+                // Bioluminescent hollow ring bubble matching answer's rarity glow
+                ctx.strokeStyle = `rgba(180, 235, 255, ${a * 0.85})`;
+                ctx.lineWidth = 1.2;
+                ctx.shadowColor = "rgba(77, 227, 255, 0.6)";
+                ctx.shadowBlur = 4;
                 ctx.beginPath();
                 ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
                 ctx.stroke();
