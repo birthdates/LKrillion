@@ -37,8 +37,10 @@ export async function GET(req: Request) {
   if (!yesterdayDive) {
     return NextResponse.json({
       hasYesterday: false,
+      hasPlayedYesterday: false,
       date: null,
       dayNumber: null,
+      prompts: [],
       results: [],
       revealed: [],
     });
@@ -136,6 +138,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     hasYesterday: true,
+    hasPlayedYesterday: userResults.length > 0,
     date: yesterdayDive.date,
     dayNumber: yesterdayDive.dayNumber,
     prompts: yesterdayPrompts.map((p) => ({

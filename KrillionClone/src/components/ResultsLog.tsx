@@ -167,6 +167,7 @@ export default function ResultsLog({
   const [catchTab, setCatchTab] = useState<"today" | "yesterday">("today");
   const [yesterdayData, setYesterdayData] = useState<{
     hasYesterday: boolean;
+    hasPlayedYesterday: boolean;
     date: string | null;
     dayNumber: number | null;
     prompts?: { id: string; roundIndex: number; text: string }[];
@@ -175,8 +176,9 @@ export default function ResultsLog({
   } | null>(null);
   const [loadingYesterday, setLoadingYesterday] = useState(false);
 
+  // Eagerly prefetch yesterday's dive status on mount for daily mode so the tab state is known immediately
   useEffect(() => {
-    if (catchTab === "yesterday" && !yesterdayData && !loadingYesterday) {
+    if (mode === "daily" && !isSharedView && !yesterdayData && !loadingYesterday) {
       setLoadingYesterday(true);
       fetch("/api/dive/yesterday")
         .then((r) => (r.ok ? r.json() : null))
@@ -186,7 +188,7 @@ export default function ResultsLog({
         .catch(() => {})
         .finally(() => setLoadingYesterday(false));
     }
-  }, [catchTab, yesterdayData, loadingYesterday]);
+  }, [mode, isSharedView, yesterdayData, loadingYesterday]);
   const [countdown, setCountdown] = useState<string>("");
   const [distribution, setDistribution] = useState<{
     percentile: number;
@@ -440,12 +442,14 @@ export default function ResultsLog({
     }
   };
 
+  const currentDive: number = parseInt(titleLabel.split("#")[1])
+
   return (
     <div className="bg-[#091222]/75 border border-[#2a3c5a] shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-md p-5 sm:p-6 flex flex-col gap-6 select-none">
       {/* Next Dive Countdown (Image 1) */}
       {mode === "daily" && countdown && (
         <div className="w-full text-center py-2 px-3 bg-[#060d1b] border border-[#2a3c5a] text-sm tracking-[0.24em] text-[#7d93b8]">
-          NEXT DIVE IN <span className="text-[#4de3ff] font-bold">{countdown}</span>
+          NEXT DIVE IN <span className="text-[#4de3ff] font-bold">{countdown} #{currentDive + 1}</span>
         </div>
       )}
 
@@ -490,7 +494,7 @@ export default function ResultsLog({
               {totalScore}
             </span>
             <span className="text-lg text-[#4de3ff]">
-              {totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m"}
+              {totalDepth > 0 ? `${totalDepth.toLocaleString()}m` : "0m"}
             </span>
           </div>
 
@@ -872,20 +876,36 @@ export default function ResultsLog({
               >
                 TODAY
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCatchTab("yesterday");
-                  setExpandedRound(null);
-                }}
-                className={`px-3 py-1 cursor-pointer transition-colors ${
-                  catchTab === "yesterday"
-                    ? "bg-[#4de3ff] text-[#050a14] font-bold"
-                    : "text-[#7d93b8] hover:text-[#e8f1ff]"
-                }`}
-              >
-                YESTERDAY
-              </button>
+              {(() => {
+                const isPlayedYesterday = yesterdayData?.hasPlayedYesterday ?? false;
+                const isYesterdayUnavailable = yesterdayData !== null && !isPlayedYesterday;
+
+                return (
+                  <button
+                    type="button"
+                    disabled={isYesterdayUnavailable}
+                    title={
+                      isYesterdayUnavailable
+                        ? "You did not participate in yesterday's dive."
+                        : "View your answers and revealed breakdown from yesterday"
+                    }
+                    onClick={() => {
+                      if (isYesterdayUnavailable) return;
+                      setCatchTab("yesterday");
+                      setExpandedRound(null);
+                    }}
+                    className={`px-3 py-1 transition-colors ${
+                      isYesterdayUnavailable
+                        ? "text-[#3d4f6e] cursor-not-allowed opacity-50 bg-[#040810]"
+                        : catchTab === "yesterday"
+                          ? "bg-[#4de3ff] text-[#050a14] font-bold cursor-pointer"
+                          : "text-[#7d93b8] hover:text-[#e8f1ff] cursor-pointer"
+                    }`}
+                  >
+                    YESTERDAY
+                  </button>
+                );
+              })()}
             </div>
           )}
         </div>
