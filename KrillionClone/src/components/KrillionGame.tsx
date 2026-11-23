@@ -417,7 +417,12 @@ export default function KrillionGame({
         return;
       }
 
-      setDescentCountdown(0);
+      setDescentCountdown((prev) => {
+        if (prev > 0) {
+          setTimeout(() => inputRef.current?.focus(), 40);
+        }
+        return 0;
+      });
       setTimerProgress(
         Math.max(0, Math.min(1, remainingMs / GAME_CONFIG.PROMPT_DURATION_MS))
       );
