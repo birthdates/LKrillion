@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import { ASSETS, TIERS, TierId } from "@/lib/game/constants";
+import {
+  createInitialClouds,
+  drawPixelCloudSprite,
+  getCloudPalette,
+  getCloudPixelWidth,
+  type PixelCloud,
+} from "@/lib/game/pixel-clouds";
 import { getDescentAudio, playSfx } from "@/lib/media/sfx";
 import { getDailyWeather } from "@/lib/media/weather";
 
@@ -73,15 +80,6 @@ interface Dust {
   y: number;
   size: number;
   alpha: number;
-}
-
-interface PixelCloud {
-  x: number;
-  yRatio: number;
-  scale: number;
-  speed: number;
-  opacity: number;
-  variant: 0 | 1 | 2;
 }
 
 interface WeatherDrop {
@@ -405,48 +403,7 @@ export default function OceanCanvas({
     const isGentleSnow = weather.precipitation === "snow";
 
     // Pixel clouds drifting right (same direction as wave phase)
-    const clouds: PixelCloud[] = [
-      {
-        x: width * 0.08,
-        yRatio: 0.14,
-        scale: 1.25,
-        speed: 12,
-        opacity: 0.92,
-        variant: 0,
-      },
-      {
-        x: width * 0.52,
-        yRatio: 0.1,
-        scale: 0.95,
-        speed: 9,
-        opacity: 0.88,
-        variant: 1,
-      },
-      {
-        x: width * 0.28,
-        yRatio: 0.44,
-        scale: 1.35,
-        speed: 15,
-        opacity: 0.72,
-        variant: 2,
-      },
-      {
-        x: width * 0.85,
-        yRatio: 0.36,
-        scale: 1.0,
-        speed: 11,
-        opacity: 0.82,
-        variant: 1,
-      },
-      {
-        x: -180,
-        yRatio: 0.24,
-        scale: 0.8,
-        speed: 8,
-        opacity: 0.65,
-        variant: 0,
-      },
-    ];
+    const clouds: PixelCloud[] = createInitialClouds(width);
 
     const stars: Star[] = Array.from({ length: 48 }, (_, i) => ({
       xRatio: ((i * 73) % 100) / 100,
@@ -572,66 +529,6 @@ export default function OceanCanvas({
     let currentSurfaceY = isLandingRef.current
       ? height * 0.52
       : -160 - targetDepthRef.current * 2.6;
-
-    const drawPixelCloud = (
-      cx: number,
-      cy: number,
-      s: number,
-      alpha: number,
-      variant: 0 | 1 | 2
-    ) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(s, s);
-      const p = 8;
-
-      const mainColor = weather.isNight
-        ? `rgba(145, 175, 210, ${alpha * 0.55})`
-        : weather.isGoldenHour
-          ? `rgba(255, 224, 195, ${alpha * 0.92})`
-          : isStorm
-            ? `rgba(170, 192, 215, ${alpha * 0.9})`
-            : `rgba(255, 255, 255, ${alpha})`;
-      const shadeColor = weather.isNight
-        ? `rgba(85, 112, 150, ${alpha * 0.5})`
-        : weather.isGoldenHour
-          ? `rgba(235, 155, 130, ${alpha * 0.85})`
-          : isStorm
-            ? `rgba(120, 145, 175, ${alpha * 0.85})`
-            : `rgba(218, 238, 248, ${alpha * 0.92})`;
-
-      const blocks: [number, number, number, number][] =
-        variant === 0
-          ? [
-              [0, 2, 22, 2],
-              [2, 1, 16, 1],
-              [5, 0, 7, 1],
-              [13, 0, 4, 1],
-            ]
-          : variant === 1
-            ? [
-                [0, 2, 16, 2],
-                [3, 1, 10, 1],
-                [6, 0, 5, 1],
-              ]
-            : [
-                [0, 3, 28, 2],
-                [3, 2, 20, 1],
-                [7, 1, 11, 1],
-                [10, 0, 5, 1],
-              ];
-
-      ctx.fillStyle = shadeColor;
-      for (const [bx, by, bw, bh] of blocks) {
-        ctx.fillRect(bx * p, (by + 0.6) * p, bw * p, bh * p);
-      }
-
-      ctx.fillStyle = mainColor;
-      for (const [bx, by, bw, bh] of blocks) {
-        ctx.fillRect(bx * p, by * p, bw * p, bh * p);
-      }
-      ctx.restore();
-    };
 
     const drawPixelMoon = (mx: number, my: number, phase: number) => {
       const r = 34;
@@ -1346,17 +1243,23 @@ export default function OceanCanvas({
           ctx.fill();
         }
 
+        const cloudWeatherFlags = {
+          isNight: weather.isNight,
+          isGoldenHour: weather.isGoldenHour,
+          isStorm,
+        };
         for (const cl of clouds) {
+          const cloudWidth = getCloudPixelWidth(cl);
           if (!lowPowerRef.current) {
             cl.x += cl.speed * (isStorm || isBlizzard ? 1.25 : 1) * dt;
-            if (cl.x > width + 60) cl.x = -260;
+            if (cl.x > width + 40) cl.x = -cloudWidth - 40;
           }
-          drawPixelCloud(
+          drawPixelCloudSprite(
+            ctx,
             cl.x,
             surfaceY * cl.yRatio,
-            cl.scale,
-            cl.opacity,
-            cl.variant
+            cl,
+            getCloudPalette(cl.opacity, cloudWeatherFlags)
           );
         }
 
