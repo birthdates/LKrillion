@@ -97,3 +97,8 @@ export function getCallsign(key: string | null | undefined): CallsignDefinition 
   if (!key) return null;
   return CALLSIGNS[key] ?? null;
 }
+
+export function formatCallsignLabel(keyOrName: string): string {
+  const def = CALLSIGNS[keyOrName];
+  return (def ? def.name : keyOrName.replace(/_/g, " ")).toUpperCase();
+}

@@ -9,6 +9,7 @@ import ResultsLog, { RevealLogItem } from "@/components/ResultsLog";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import BountyBoard from "@/components/BountyBoard";
 import { UserBountyItem } from "@/lib/game/bounties";
+import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { getLocalizedRevealFeedback } from "@/lib/i18n";
 
@@ -602,8 +603,10 @@ export default function UnlimitedPage() {
         </div>
       )}
       {callsignToast && (
-        <div className="fixed top-28 z-50 animate-pulse bg-surface/95 border-2 border-krillion px-6 py-3 text-lg text-krillion font-bold shadow-[0_0_30px_rgba(255,209,102,0.6)]">
-          {t("unlimited.callsignUnlockedToast", { callsign: callsignToast })}
+        <div className="fixed top-28 z-50 animate-pulse bg-surface/95 border-2 border-krillion px-6 py-3 text-lg text-krillion font-bold uppercase shadow-[0_0_30px_rgba(255,209,102,0.6)]">
+          {t("unlimited.callsignUnlockedToast", {
+            callsign: formatCallsignLabel(callsignToast),
+          })}
         </div>
       )}
       <OceanCanvas

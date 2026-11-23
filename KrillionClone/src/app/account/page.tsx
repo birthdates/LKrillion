@@ -6,6 +6,7 @@ import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { ASSETS } from "@/lib/game/constants";
 import { validateDisplayNameLocal } from "@/lib/auth/display-name";
 import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
+import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface AccountData {
@@ -388,9 +389,9 @@ export default function AccountPage() {
                         <span className="text-xs text-drift block">
                           {messages.account.equippedCallsign}
                         </span>
-                        <span className="text-lg font-bold text-krillion">
+                        <span className="text-lg font-bold uppercase text-krillion">
                           {callsignsData?.activeCallsign
-                            ? `[${callsignsData.activeCallsign}]`
+                            ? `[${formatCallsignLabel(callsignsData.activeCallsign)}]`
                             : messages.account.noneDefault}
                         </span>
                       </div>
@@ -424,7 +425,7 @@ export default function AccountPage() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className="text-sm font-bold"
+                                  className="text-xl font-bold uppercase"
                                   style={{ color: c.color }}
                                 >
                                   [{c.name}]
@@ -435,7 +436,7 @@ export default function AccountPage() {
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-drift truncate mt-0.5">
+                              <p className="text-xs text-drift truncate mt-0.5">
                                 {c.unlocked
                                   ? c.description
                                   : t("account.lockedPrefix", { desc: c.description })}

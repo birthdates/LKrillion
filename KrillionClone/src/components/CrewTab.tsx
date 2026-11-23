@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
+import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface CrewMilestone {
@@ -507,8 +508,8 @@ export default function CrewTab() {
                   <div className="text-xs mt-0.5">
                     -{formatter.number(m.depth / 1000)}k m
                   </div>
-                  <div className="text-[10px] text-krillion mt-1 truncate">
-                    [{m.callsignKey}]
+                  <div className="text-[10px] text-krillion mt-1 uppercase truncate">
+                    [{formatCallsignLabel(m.callsignKey)}]
                   </div>
                   <div className="text-[10px] mt-0.5 font-bold">
                     {reached ? messages.crew.unlocked : messages.crew.locked}
@@ -557,8 +558,8 @@ export default function CrewTab() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 truncate">
                     {member.activeCallsign && (
-                      <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
-                        [{member.activeCallsign}]
+                      <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                        [{formatCallsignLabel(member.activeCallsign)}]
                       </span>
                     )}
                     <span

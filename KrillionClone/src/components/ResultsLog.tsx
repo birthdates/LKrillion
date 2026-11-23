@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import { formatCallsignLabel } from "@/lib/game/callsigns";
 import PixelGoogleIcon from "./PixelGoogleIcon";
 import {
   ASSETS,
@@ -396,7 +397,7 @@ export default function ResultsLog({
   const handleShare = async () => {
     const url = buildShareUrl();
     const depthText = formatter.depth(totalDepth, true);
-    const namePrefix = activeCallsign ? `[${activeCallsign}] ` : "";
+    const namePrefix = activeCallsign ? `[${formatCallsignLabel(activeCallsign)}] ` : "";
     const headline = displayName
       ? t("results.shareHeadlineNamed", {
           name: `${namePrefix}${displayName}`,
@@ -475,8 +476,8 @@ export default function ResultsLog({
         </div>
         <span className="text-sm tracking-[0.22em] text-drift-light text-right">
           {activeCallsign ? (
-            <span className="text-xs text-lumen-cyan tracking-wider mr-1">
-              [{activeCallsign}]
+            <span className="text-xs text-lumen-cyan tracking-wider uppercase mr-1">
+              [{formatCallsignLabel(activeCallsign)}]
             </span>
           ) : null}
           {displayName ? `${displayName} · ` : ""}

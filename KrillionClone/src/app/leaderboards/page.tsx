@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import CrewTab from "@/components/CrewTab";
+import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type TabId = "today" | "average" | "streak" | "perfectStreak" | "duels" | "crew";
@@ -303,8 +304,8 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
-                                    [{r.activeCallsign}]
+                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                    [{formatCallsignLabel(r.activeCallsign)}]
                                   </span>
                                 )}
                                 <span className="text-xl text-foam truncate">
@@ -352,8 +353,8 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
-                                    [{r.activeCallsign}]
+                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                    [{formatCallsignLabel(r.activeCallsign)}]
                                   </span>
                                 )}
                                 <span className="text-xl text-foam truncate">
@@ -411,8 +412,8 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
-                                    [{r.activeCallsign}]
+                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                    [{formatCallsignLabel(r.activeCallsign)}]
                                   </span>
                                 )}
                                 <span className="text-xl text-foam truncate">
@@ -478,8 +479,8 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
-                                    [{r.activeCallsign}]
+                                  <span className="text-xs text-lumen-cyan tracking-wider uppercase shrink-0">
+                                    [{formatCallsignLabel(r.activeCallsign)}]
                                   </span>
                                 )}
                                 <span className="text-xl text-foam truncate">
