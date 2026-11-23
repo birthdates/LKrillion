@@ -22,44 +22,39 @@ function getRedisUrl(): string {
   return "redis://127.0.0.1:6379";
 }
 
+const MAX_RETRIES_PER_REQUEST = 2;
+const MAX_RECONNECT_ATTEMPTS = 5;
+const RECONNECT_BASE_DELAY_MS = 100;
+const RECONNECT_MAX_DELAY_MS = 1000;
+
 const redisUrl = getRedisUrl();
-let isReady = false;
+const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
 
 function createRedisClient(): Redis {
   const client = new Redis(redisUrl, {
-    maxRetriesPerRequest: 2,
+    maxRetriesPerRequest: MAX_RETRIES_PER_REQUEST,
     enableReadyCheck: true,
     lazyConnect: true,
     retryStrategy(times) {
-      if (times > 5) return null; // Stop retrying if Redis is down
-      return Math.min(times * 100, 1000);
+      if (isBuildPhase || times > MAX_RECONNECT_ATTEMPTS) return null;
+      return Math.min(times * RECONNECT_BASE_DELAY_MS, RECONNECT_MAX_DELAY_MS);
     },
   });
 
-  client.on("connect", () => {
-    isReady = true;
-  });
-
-  client.on("ready", () => {
-    isReady = true;
-  });
-
   client.on("error", (err) => {
-    isReady = false;
     // Suppress unhandled crash during builds or offline sandbox
-    if (process.env.NODE_ENV !== "test") {
-      console.warn("[Redis] Connection error (falling back to in-memory cache):", err.message);
+    if (!isBuildPhase && process.env.NODE_ENV !== "test") {
+      console.warn(
+        "[Redis] Connection error (falling back to in-memory cache):",
+        err.message
+      );
     }
   });
 
-  client.on("close", () => {
-    isReady = false;
-  });
-
-  // Attempt async connection without blocking module load
-  client.connect().catch(() => {
-    isReady = false;
-  });
+  if (!isBuildPhase) {
+    // Attempt async connection without blocking module load
+    client.connect().catch(() => {});
+  }
 
   return client;
 }
@@ -71,5 +66,5 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export function isRedisReady(): boolean {
-  return isReady && redis.status === "ready";
+  return redis.status === "ready";
 }

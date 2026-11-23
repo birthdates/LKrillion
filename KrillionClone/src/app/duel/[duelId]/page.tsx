@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, use } from "react";
+import { useState, useEffect, useRef, use, type FormEvent } from "react";
 import Link from "next/link";
 import OceanCanvas, { DescendingAnswerVisual, GhostSubmarineVisual } from "@/components/OceanCanvas";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -244,7 +244,7 @@ export default function DuelGamePage({
   };
 
   // Submit Answer
-  const handleSubmitAnswer = async (e: React.FormEvent) => {
+  const handleSubmitAnswer = async (e: FormEvent) => {
     e.preventDefault();
     if (!inputAnswer.trim() || submitting || !duel) return;
 

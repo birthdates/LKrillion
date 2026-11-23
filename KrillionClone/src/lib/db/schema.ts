@@ -532,3 +532,63 @@ export const crewWeeklyDepth = pgTable(
     index("crew_weekly_depth_week_idx").on(t.weekKey),
   ]
 );
+
+// ============================================================================
+// INFERRED SELECT & INSERT TYPES
+// ============================================================================
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type AuthSession = typeof authSessions.$inferSelect;
+export type NewAuthSession = typeof authSessions.$inferInsert;
+export type DailyDive = typeof dailyDives.$inferSelect;
+export type NewDailyDive = typeof dailyDives.$inferInsert;
+export type Prompt = typeof prompts.$inferSelect;
+export type NewPrompt = typeof prompts.$inferInsert;
+export type PromptAnswer = typeof promptAnswers.$inferSelect;
+export type NewPromptAnswer = typeof promptAnswers.$inferInsert;
+export type DiveSession = typeof diveSessions.$inferSelect;
+export type NewDiveSession = typeof diveSessions.$inferInsert;
+export type DiveResult = typeof diveResults.$inferSelect;
+export type NewDiveResult = typeof diveResults.$inferInsert;
+export type UnlimitedGame = typeof unlimitedGames.$inferSelect;
+export type NewUnlimitedGame = typeof unlimitedGames.$inferInsert;
+export type UnlimitedPrompt = typeof unlimitedPrompts.$inferSelect;
+export type NewUnlimitedPrompt = typeof unlimitedPrompts.$inferInsert;
+export type UnlimitedAnswer = typeof unlimitedAnswers.$inferSelect;
+export type NewUnlimitedAnswer = typeof unlimitedAnswers.$inferInsert;
+export type UnlimitedSession = typeof unlimitedSessions.$inferSelect;
+export type NewUnlimitedSession = typeof unlimitedSessions.$inferInsert;
+export type UnlimitedResult = typeof unlimitedResults.$inferSelect;
+export type NewUnlimitedResult = typeof unlimitedResults.$inferInsert;
+export type UserUnlimitedHistory = typeof userUnlimitedHistory.$inferSelect;
+export type NewUserUnlimitedHistory = typeof userUnlimitedHistory.$inferInsert;
+export type RefMovie = typeof refMovies.$inferSelect;
+export type NewRefMovie = typeof refMovies.$inferInsert;
+export type RefPlace = typeof refPlaces.$inferSelect;
+export type NewRefPlace = typeof refPlaces.$inferInsert;
+export type RefWikidata = typeof refWikidata.$inferSelect;
+export type NewRefWikidata = typeof refWikidata.$inferInsert;
+export type ArchivedGame = typeof archivedGames.$inferSelect;
+export type NewArchivedGame = typeof archivedGames.$inferInsert;
+export type SchedulerState = typeof schedulerState.$inferSelect;
+export type NewSchedulerState = typeof schedulerState.$inferInsert;
+export type BannedEntity = typeof bannedEntities.$inferSelect;
+export type NewBannedEntity = typeof bannedEntities.$inferInsert;
+export type Duel = typeof duels.$inferSelect;
+export type NewDuel = typeof duels.$inferInsert;
+export type DuelRoundSnapshot = typeof duelRoundSnapshots.$inferSelect;
+export type NewDuelRoundSnapshot = typeof duelRoundSnapshots.$inferInsert;
+export type Notification = typeof notifications.$inferSelect;
+export type NewNotification = typeof notifications.$inferInsert;
+export type UserCallsign = typeof userCallsigns.$inferSelect;
+export type NewUserCallsign = typeof userCallsigns.$inferInsert;
+export type DailyBounty = typeof dailyBounties.$inferSelect;
+export type NewDailyBounty = typeof dailyBounties.$inferInsert;
+export type UserBountyProgress = typeof userBountyProgress.$inferSelect;
+export type NewUserBountyProgress = typeof userBountyProgress.$inferInsert;
+export type Crew = typeof crews.$inferSelect;
+export type NewCrew = typeof crews.$inferInsert;
+export type CrewMember = typeof crewMembers.$inferSelect;
+export type NewCrewMember = typeof crewMembers.$inferInsert;
+export type CrewWeeklyDepth = typeof crewWeeklyDepth.$inferSelect;
+export type NewCrewWeeklyDepth = typeof crewWeeklyDepth.$inferInsert;

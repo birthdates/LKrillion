@@ -1,6 +1,6 @@
-import React from "react";
+import type { SVGProps } from "react";
 
-export interface PixelGoogleIconProps extends React.SVGProps<SVGSVGElement> {
+export interface PixelGoogleIconProps extends SVGProps<SVGSVGElement> {
   size?: number | string;
   color?: string;
 }

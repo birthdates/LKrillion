@@ -7,6 +7,11 @@ import {
   DiveHealthReport,
 } from "@/lib/ai/dive-generator";
 import { GAME_CONFIG } from "@/lib/game/constants";
+import { pool } from "@/lib/db";
+import { redis } from "@/lib/cache/redis";
+
+const DEFAULT_BUFFER_DAYS = 3;
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");
@@ -123,22 +128,53 @@ async function performHealthCheckAndHeal(options: {
   console.log(`============================================================\n`);
 }
 
+function parseDaysArg(argv: string[], fallback: number): number {
+  const eqArg = argv.find((a) => a.startsWith("--days="));
+  if (eqArg) {
+    const parsed = parseInt(eqArg.split("=")[1], 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  }
+  const flagIdx = argv.indexOf("--days");
+  if (flagIdx !== -1 && argv[flagIdx + 1]) {
+    const parsed = parseInt(argv[flagIdx + 1], 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  }
+  return fallback;
+}
+
+let isShuttingDown = false;
+async function closeConnections(): Promise<void> {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  await Promise.allSettled([
+    pool.end(),
+    redis.status === "end" ? Promise.resolve() : redis.quit(),
+  ]);
+}
+
 async function main() {
   const isCheckOnly = process.argv.includes("--check");
   const isDaemon = process.argv.includes("--daemon");
-  const daysArg = process.argv.find((a) => a.startsWith("--days="));
-  const numDays = daysArg ? parseInt(daysArg.split("=")[1], 10) : 3;
-
+  const numDays = parseDaysArg(process.argv, DEFAULT_BUFFER_DAYS);
   const heal = !isCheckOnly;
+
+  let intervalHandle: ReturnType<typeof setInterval> | undefined;
+
+  const handleSignal = (signal: NodeJS.Signals) => {
+    console.log(`\n[HealthCheck] Received ${signal}, shutting down gracefully...`);
+    if (intervalHandle) clearInterval(intervalHandle);
+    void closeConnections().finally(() => process.exit(0));
+  };
+
+  process.once("SIGINT", handleSignal);
+  process.once("SIGTERM", handleSignal);
 
   if (isDaemon) {
     console.log(`[Daemon] Starting 12-hour recurring health check daemon (Window: ${numDays} days)...`);
     // Run immediately once
     await performHealthCheckAndHeal({ days: numDays, heal: true });
 
-    // 12 hours = 12 * 60 * 60 * 1000 ms
-    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-    setInterval(async () => {
+    intervalHandle = setInterval(async () => {
       console.log(`\n[Daemon] 12-hour scheduled health check firing at ${new Date().toISOString()}...`);
       try {
         await performHealthCheckAndHeal({ days: numDays, heal: true });
@@ -148,11 +184,13 @@ async function main() {
     }, TWELVE_HOURS_MS);
   } else {
     await performHealthCheckAndHeal({ days: numDays, heal });
+    await closeConnections();
     process.exit(0);
   }
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error("Health check error:", err);
+  await closeConnections();
   process.exit(1);
 });

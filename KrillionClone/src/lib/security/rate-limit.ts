@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, or, isNull, gt } from "drizzle-orm";
+import { and, eq, or, isNull, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { bannedEntities } from "@/lib/db/schema";
 import { isRedisReady, redis } from "@/lib/cache/redis";
@@ -24,6 +24,8 @@ export interface RateLimitResult {
   retryAfterSec?: number;
   error?: string;
 }
+
+const PERMANENT_BAN_RETRY_AFTER_SEC = 86_400;
 
 const memoryWindows = new Map<string, number[]>();
 const memoryJails = new Map<string, number>();
@@ -67,30 +69,25 @@ export async function isEntityBanned(identifier: string): Promise<{
 
   // 3. PostgreSQL persistent ban table check
   try {
-    const rows = await db
-      .select()
-      .from(bannedEntities)
-      .where(
+    const match = await db.query.bannedEntities.findFirst({
+      where: and(
+        eq(bannedEntities.identifier, identifier),
         or(
-          eq(bannedEntities.identifier, identifier),
           isNull(bannedEntities.expiresAt),
           gt(bannedEntities.expiresAt, now)
         )
-      );
+      ),
+    });
 
-    const match = rows.find((r) => r.identifier === identifier);
     if (match) {
-      const isExpired = match.expiresAt !== null && match.expiresAt <= now;
-      if (!isExpired) {
-        const retryAfter = match.expiresAt
-          ? Math.ceil((match.expiresAt - now) / 1000)
-          : 86400;
-        return {
-          banned: true,
-          reason: match.reason,
-          retryAfterSec: retryAfter,
-        };
-      }
+      const retryAfter = match.expiresAt
+        ? Math.ceil((match.expiresAt - now) / 1000)
+        : PERMANENT_BAN_RETRY_AFTER_SEC;
+      return {
+        banned: true,
+        reason: match.reason,
+        retryAfterSec: retryAfter,
+      };
     }
   } catch {
     // If DB check fails, don't crash

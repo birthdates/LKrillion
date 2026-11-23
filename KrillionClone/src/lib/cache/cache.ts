@@ -7,6 +7,9 @@ interface MemoryEntry<T> {
 
 const memoryCache = new Map<string, MemoryEntry<unknown>>();
 const MAX_MEMORY_ENTRIES = 2000;
+const EVICTION_RATIO = 0.2;
+const L1_POPULATE_TTL_MS = 60_000;
+const REDIS_SCAN_BATCH_SIZE = 100;
 
 function pruneMemoryCache(): void {
   const now = Date.now();
@@ -16,13 +19,13 @@ function pruneMemoryCache(): void {
     }
   }
   if (memoryCache.size > MAX_MEMORY_ENTRIES) {
-    // Evict oldest 20%
-    const keysToDelete = Array.from(memoryCache.keys()).slice(
-      0,
-      Math.floor(MAX_MEMORY_ENTRIES * 0.2)
-    );
-    for (const k of keysToDelete) {
+    // Evict oldest 20% in insertion order without allocating a copy array
+    const toEvict = Math.floor(MAX_MEMORY_ENTRIES * EVICTION_RATIO);
+    let evicted = 0;
+    for (const k of memoryCache.keys()) {
+      if (evicted >= toEvict) break;
       memoryCache.delete(k);
+      evicted += 1;
     }
   }
 }
@@ -44,8 +47,8 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
       const raw = await redis.get(key);
       if (raw !== null) {
         const parsed = JSON.parse(raw) as T;
-        // Populate L1 cache with remaining TTL (default 60s)
-        memoryCache.set(key, { value: parsed, expiresAt: now + 60_000 });
+        // Populate L1 cache with remaining TTL
+        memoryCache.set(key, { value: parsed, expiresAt: now + L1_POPULATE_TTL_MS });
         return parsed;
       }
     } catch {
@@ -105,9 +108,14 @@ export async function cacheDelPrefix(prefix: string): Promise<void> {
 
   if (isRedisReady()) {
     try {
-      const keys = await redis.keys(`${prefix}*`);
-      if (keys.length > 0) {
-        await redis.del(...keys);
+      const stream = redis.scanStream({
+        match: `${prefix}*`,
+        count: REDIS_SCAN_BATCH_SIZE,
+      });
+      for await (const batch of stream as AsyncIterable<string[]>) {
+        if (batch.length > 0) {
+          await redis.unlink(...batch);
+        }
       }
     } catch {
       // ignore
