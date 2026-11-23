@@ -27,3 +27,7 @@ out/
 
 # Backups & Seed Fixtures
 KrillionClone/data/
+
+# Local Notes & Agent Docs
+GEMINI.md
+ROADMAP.md
