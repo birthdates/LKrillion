@@ -484,6 +484,99 @@ const en = {
     returnToday: "← RETURN TO TODAY'S DAILY DIVE",
     playToday: "← PLAY TODAY'S DAILY DIVE",
   },
+  api: {
+    unauthorized: "Unauthorized.",
+    signInRequired: "Sign in required.",
+    invalidBody: "Invalid request body.",
+    invalidGamePayload: "Invalid game payload.",
+    signInToArchive: "Sign in with Google to save games to your archive.",
+    signInToExploreArchive: "Sign in with Google to explore the Archive vault.",
+    signInToPlayUnlimited: "Sign in with Google to play Unlimited Mode.",
+    signInForDisplayName: "Sign in with Google before setting a display name.",
+    signInToCreateDuel: "You must be logged in to create a duel.",
+    signInToAcceptDuel: "You must be logged in to accept a duel.",
+    signInToPlayDuel: "You must be logged in to play a duel.",
+    displayNameCooldown:
+      "Display names can only be changed once every 30 days. You can change your name again in {days} ({date}).",
+    displayNameTooShort:
+      "Display name must be at least 3 characters (currently {len}). Add more letters or numbers.",
+    displayNameTooLong:
+      "Display name must be 16 characters or fewer (currently {len}). Shorten it by {excess} character(s).",
+    displayNameInvalidChars:
+      "Use only English letters (A–Z), numbers (0–9), spaces, or underscores (_). Remove punctuation, emojis, or special symbols.",
+    displayNameEdgeUnderscore:
+      "Display name cannot start or end with an underscore (_). Move or remove the leading/trailing underscore.",
+    displayNameConsecutiveSep:
+      "Avoid consecutive spaces or underscores (like '__' or two spaces in a row). Use a single space or underscore instead.",
+    displayNameNeedsLetter:
+      "Include at least one letter (A–Z). Purely numeric names aren't allowed.",
+    displayNameFormat:
+      "Display name must be 3–16 characters using letters, numbers, single spaces, or underscores, with at least one letter.",
+    displayNameBlocked:
+      "That display name contains a restricted or inappropriate word. Please choose a different name.",
+    displayNameInvalid: "Invalid display name.",
+    displayNameTaken:
+      "The display name \"{name}\" is already taken (names are case-insensitive). Please choose another.",
+    displayNameSaveFailed: "Could not save display name.",
+    finishDailyBeforeDuel:
+      "You must finish your daily dive before challenging a friend.",
+    noDiveResultsForRun: "No dive results found for this run.",
+    duelNotFound: "Duel not found.",
+    cannotDuelSelf: "You cannot duel yourself.",
+    duelExpired: "This duel challenge has expired (12h limit).",
+    duelAlreadyCompleted: "This duel has already been completed.",
+    duelAlreadyAccepted: "Another player has already accepted this duel.",
+    notDuelOpponent: "You are not the registered opponent for this duel.",
+    promptMismatch: "Prompt does not match current round.",
+    duelLoadFailed: "Failed to load duel. Check network connection.",
+    duelAcceptFailed: "Could not accept duel.",
+    duelStartFailed: "Failed to start duel match.",
+    duelEvalFailed: "Evaluation failed.",
+    duelSubmitFailed: "Failed to submit answer.",
+    crewAlreadyMemberJoin:
+      "You are already a member of a crew. Leave your current crew before joining another.",
+    crewAlreadyMemberCreate:
+      "You are already a member of a crew. Leave your crew before creating a new one.",
+    crewInviteLength: "Invite code must be 6 characters.",
+    crewNotFoundCode: "No crew found with that invite code.",
+    crewFull: "This crew is already at maximum capacity (15 divers).",
+    crewNameLength: "Crew name must be between 3 and 20 characters.",
+    crewNameChars: "Crew name can only contain letters, numbers, and spaces.",
+    crewNameTaken: "Crew name \"{name}\" is already taken.",
+    crewInviteGenFailed:
+      "Could not generate unique invite code. Please try again.",
+    crewCaptainRenameOnly: "Only the crew Captain can rename the crew.",
+    crewCaptainKickOnly: "Only the crew Captain can kick members.",
+    crewCaptainNoSelfKick:
+      "Captains cannot kick themselves. Leave the crew instead.",
+    crewMemberNotFound: "Target user is not a member of your crew.",
+    crewNotInCrew: "You are not currently in a crew.",
+    crewJoinFailed: "Failed to join crew.",
+    crewCreateFailed: "Failed to create crew.",
+    crewRenameFailed: "Failed to rename crew.",
+    crewLeaveFailed: "Failed to leave crew.",
+    crewKickFailed: "Failed to kick member.",
+    crewChallengeNeedDaily:
+      "Complete today's Daily Dive first to challenge!",
+    crewChallengeFailed: "Failed to generate challenge link.",
+    bountyRerollUsed: "Daily reroll already used. Limit 1 reroll per day.",
+    bountyNotFound: "Bounty not found.",
+    bountyAlreadyCompleted: "Cannot reroll an already completed bounty.",
+    bountyNoTemplates: "No available bounty templates to reroll into.",
+    unlimitedNoPool:
+      "No Unlimited games in the pool yet. Add GEMINI_API_KEY to .env.local to auto-generate batches of 10.",
+    unlimitedStartFailed: "Could not start Unlimited dive.",
+    unlimitedSessionNotFound: "Active unlimited session not found.",
+    submissionTooFast: "Submission too fast. Please take a breath.",
+    completeDiveFirst: "Complete the dive first.",
+    completeDiveBeforeReveal:
+      "Complete the dive before viewing revealed answers.",
+    answersRevealAfterDive:
+      "Answers are only revealed after completing the dive.",
+    noDailyDivesSeeded: "No daily dives seeded yet. Run `npm run seed`.",
+    noDailyDiveFound: "No daily dive found.",
+    diveHasNoPrompts: "Dive has no prompts.",
+  },
 } as const;
 
 export default en;

@@ -8,16 +8,18 @@ import { moderateDisplayNameWithAI } from "@/lib/auth/display-name-server";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cacheDel } from "@/lib/cache/cache";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 const DISPLAY_NAME_COOLDOWN_DAYS = 30;
 const DISPLAY_NAME_COOLDOWN_MS =
   DISPLAY_NAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {
+  const { messages, t, formatter } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
     return NextResponse.json(
-      { error: "Sign in with Google before setting a display name." },
+      { error: messages.api.signInForDisplayName },
       { status: 401 }
     );
   }
@@ -52,17 +54,23 @@ export async function POST(req: Request) {
     if (elapsed < DISPLAY_NAME_COOLDOWN_MS) {
       const remainingMs = DISPLAY_NAME_COOLDOWN_MS - elapsed;
       const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
-      const nextDate = new Date(
-        currentUser.displayNameUpdatedAt + DISPLAY_NAME_COOLDOWN_MS
-      ).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
+      const nextDate = formatter.date(
+        currentUser.displayNameUpdatedAt + DISPLAY_NAME_COOLDOWN_MS,
+        { month: "short", day: "numeric", year: "numeric" }
+      );
+      const daysText = t(
+        remainingDays === 1
+          ? "leaderboards.daySingleCount"
+          : "leaderboards.daysCount",
+        { count: formatter.number(remainingDays) }
+      );
 
       return NextResponse.json(
         {
-          error: `Display names can only be changed once every 30 days. You can change your name again in ${remainingDays} day${remainingDays === 1 ? "" : "s"} (${nextDate}).`,
+          error: t("api.displayNameCooldown", {
+            days: daysText,
+            date: nextDate,
+          }),
           remainingDays,
           nextAllowedDate: nextDate,
         },
@@ -75,10 +83,10 @@ export async function POST(req: Request) {
   const raw = typeof body.displayName === "string" ? body.displayName : "";
 
   // 1. Server-side format, regex, & local blocklist validation
-  const validation = validateDisplayNameLocal(raw);
+  const validation = validateDisplayNameLocal(raw, t);
   if (!validation.valid) {
     return NextResponse.json(
-      { error: validation.error ?? "Invalid display name." },
+      { error: validation.error ?? messages.api.displayNameInvalid },
       { status: 400 }
     );
   }
@@ -98,7 +106,7 @@ export async function POST(req: Request) {
   if (conflicts.length > 0) {
     return NextResponse.json(
       {
-        error: `The display name "${validation.trimmed}" is already taken (names are case-insensitive). Please choose another.`,
+        error: t("api.displayNameTaken", { name: validation.trimmed }),
       },
       { status: 409 }
     );

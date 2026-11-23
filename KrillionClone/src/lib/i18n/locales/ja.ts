@@ -479,6 +479,99 @@ const ja = {
     returnToday: "← 本日のデイリーダイブへ戻る",
     playToday: "← 本日のデイリーダイブをプレイ",
   },
+  api: {
+    unauthorized: "認証されていません。",
+    signInRequired: "ログインが必要です。",
+    invalidBody: "リクエスト形式が無効です。",
+    invalidGamePayload: "ゲームデータが無効です。",
+    signInToArchive: "ゲームをアーカイブに保存するにはGoogleでログインしてください。",
+    signInToExploreArchive: "アーカイブ保管庫を見るにはGoogleでログインしてください。",
+    signInToPlayUnlimited: "アンリミテッドモードをプレイするにはGoogleでログインしてください。",
+    signInForDisplayName: "表示名を設定する前にGoogleでログインしてください。",
+    signInToCreateDuel: "デュエルを作成するにはログインが必要です。",
+    signInToAcceptDuel: "デュエルを受諾するにはログインが必要です。",
+    signInToPlayDuel: "デュエルをプレイするにはログインが必要です。",
+    displayNameCooldown:
+      "表示名は30日に1回しか変更できません。次回は {days} 後（{date}）に変更できます。",
+    displayNameTooShort:
+      "表示名は3文字以上にしてください（現在 {len} 文字）。英字または数字を追加してください。",
+    displayNameTooLong:
+      "表示名は16文字以内にしてください（現在 {len} 文字）。{excess} 文字短くしてください。",
+    displayNameInvalidChars:
+      "半角英字（A–Z）、数字（0–9）、スペース、アンダースコア（_）のみ使用できます。記号や絵文字は削除してください。",
+    displayNameEdgeUnderscore:
+      "表示名の先頭または末尾にアンダースコア（_）は使えません。",
+    displayNameConsecutiveSep:
+      "連続するスペースやアンダースコア（'__' など）は避けて、1つだけにしてください。",
+    displayNameNeedsLetter:
+      "英字（A–Z）を1文字以上含めてください。数字のみの名前は使用できません。",
+    displayNameFormat:
+      "表示名は3〜16文字の英数字・単一スペース・アンダースコアで、英字を1文字以上含めてください。",
+    displayNameBlocked:
+      "この表示名には制限語または不適切な語句が含まれています。別の名前を選んでください。",
+    displayNameInvalid: "表示名が無効です。",
+    displayNameTaken:
+      "表示名「{name}」はすでに使用されています（大文字・小文字は区別されません）。別の名前を選んでください。",
+    displayNameSaveFailed: "表示名を保存できませんでした。",
+    finishDailyBeforeDuel:
+      "フレンドに挑戦する前に、本日のデイリーダイブを完了してください。",
+    noDiveResultsForRun: "このダイブの結果が見つかりませんでした。",
+    duelNotFound: "デュエルが見つかりません。",
+    cannotDuelSelf: "自分自身とデュエルすることはできません。",
+    duelExpired: "このデュエル挑戦は期限切れです（12時間制限）。",
+    duelAlreadyCompleted: "このデュエルはすでに完了しています。",
+    duelAlreadyAccepted: "別のプレイヤーがこのデュエルをすでに受諾しています。",
+    notDuelOpponent: "このデュエルの登録対戦相手ではありません。",
+    promptMismatch: "お題が現在のラウンドと一致しません。",
+    duelLoadFailed: "デュエルの読み込みに失敗しました。通信環境を確認してください。",
+    duelAcceptFailed: "デュエルを受諾できませんでした。",
+    duelStartFailed: "デュエルの開始に失敗しました。",
+    duelEvalFailed: "判定に失敗しました。",
+    duelSubmitFailed: "回答の送信に失敗しました。",
+    crewAlreadyMemberJoin:
+      "すでにクルーに所属しています。別のクルーに参加する前に現在のクルーを脱退してください。",
+    crewAlreadyMemberCreate:
+      "すでにクルーに所属しています。新しく作成する前に現在のクルーを脱退してください。",
+    crewInviteLength: "招待コードは6文字である必要があります。",
+    crewNotFoundCode: "その招待コードのクルーが見つかりません。",
+    crewFull: "このクルーはすでに定員（15名）に達しています。",
+    crewNameLength: "クルー名は3〜20文字にしてください。",
+    crewNameChars: "クルー名には英字・数字・スペースのみ使用できます。",
+    crewNameTaken: "クルー名「{name}」はすでに使用されています。",
+    crewInviteGenFailed:
+      "一意の招待コードを生成できませんでした。もう一度お試しください。",
+    crewCaptainRenameOnly: "クルー名を変更できるのはキャプテンのみです。",
+    crewCaptainKickOnly: "メンバーを除名できるのはキャプテンのみです。",
+    crewCaptainNoSelfKick:
+      "キャプテンは自分自身を除名できません。代わりにクルーを脱退してください。",
+    crewMemberNotFound: "対象ユーザーはこのクルーのメンバーではありません。",
+    crewNotInCrew: "現在どのクルーにも所属していません。",
+    crewJoinFailed: "クルーへの参加に失敗しました。",
+    crewCreateFailed: "クルーの作成に失敗しました。",
+    crewRenameFailed: "クルー名の変更に失敗しました。",
+    crewLeaveFailed: "クルーからの脱退に失敗しました。",
+    crewKickFailed: "メンバーの除名に失敗しました。",
+    crewChallengeNeedDaily:
+      "挑戦するには先に本日のデイリーダイブを完了してください！",
+    crewChallengeFailed: "挑戦リンクの生成に失敗しました。",
+    bountyRerollUsed: "本日のリロールは使用済みです（1日1回まで）。",
+    bountyNotFound: "バウンティが見つかりません。",
+    bountyAlreadyCompleted: "完了済みのバウンティはリロールできません。",
+    bountyNoTemplates: "リロール可能なバウンティ候補がありません。",
+    unlimitedNoPool:
+      "アンリミテッドのプールにまだ問題がありません。.env.local に GEMINI_API_KEY を設定して自動生成してください。",
+    unlimitedStartFailed: "アンリミテッドダイブを開始できませんでした。",
+    unlimitedSessionNotFound: "進行中のアンリミテッドセッションが見つかりません。",
+    submissionTooFast: "送信が速すぎます。少し間を置いてください。",
+    completeDiveFirst: "先にダイブを完了してください。",
+    completeDiveBeforeReveal:
+      "解答一覧を見る前にダイブを完了してください。",
+    answersRevealAfterDive:
+      "解答はダイブ完了後にのみ公開されます。",
+    noDailyDivesSeeded: "デイリーダイブがまだ登録されていません。`npm run seed` を実行してください。",
+    noDailyDiveFound: "デイリーダイブが見つかりません。",
+    diveHasNoPrompts: "このダイブにお題がありません。",
+  },
 } as const satisfies LocaleMessages;
 
 export default ja;

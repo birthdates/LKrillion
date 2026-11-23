@@ -477,6 +477,99 @@ const zh = {
     returnToday: "← 返回今日每日深潜",
     playToday: "← 游玩今日每日深潜",
   },
+  api: {
+    unauthorized: "未授权。",
+    signInRequired: "需要登录。",
+    invalidBody: "请求内容无效。",
+    invalidGamePayload: "游戏数据无效。",
+    signInToArchive: "请使用 Google 登录以将游戏保存到你的档案库。",
+    signInToExploreArchive: "请使用 Google 登录以探索档案库。",
+    signInToPlayUnlimited: "请使用 Google 登录以游玩无限模式。",
+    signInForDisplayName: "设置显示名称前请先使用 Google 登录。",
+    signInToCreateDuel: "你必须先登录才能创建对决。",
+    signInToAcceptDuel: "你必须先登录才能接受对决。",
+    signInToPlayDuel: "你必须先登录才能进行对决。",
+    displayNameCooldown:
+      "显示名称每 30 天只能修改一次。你可以在 {days} 后（{date}）再次修改。",
+    displayNameTooShort:
+      "显示名称至少需要 3 个字符（当前 {len} 个）。请添加更多字母或数字。",
+    displayNameTooLong:
+      "显示名称不能超过 16 个字符（当前 {len} 个）。请缩短 {excess} 个字符。",
+    displayNameInvalidChars:
+      "仅限使用英文字母（A–Z）、数字（0–9）、空格或下划线（_）。请移除标点、表情或特殊符号。",
+    displayNameEdgeUnderscore:
+      "显示名称不能以下划线（_）开头或结尾。",
+    displayNameConsecutiveSep:
+      "请避免连续空格或下划线（如 '__'），仅使用单个空格或下划线。",
+    displayNameNeedsLetter:
+      "请至少包含一个英文字母（A–Z）。不允许纯数字名称。",
+    displayNameFormat:
+      "显示名称须为 3–16 个字符，由字母、数字、单个空格或下划线组成，且至少包含一个字母。",
+    displayNameBlocked:
+      "该显示名称包含受限或不当词汇，请选择其他名称。",
+    displayNameInvalid: "显示名称无效。",
+    displayNameTaken:
+      "显示名称“{name}”已被占用（不区分大小写），请选择其他名称。",
+    displayNameSaveFailed: "无法保存显示名称。",
+    finishDailyBeforeDuel:
+      "必须先完成今日每日深潜，才能向好友发起挑战。",
+    noDiveResultsForRun: "未找到本次深潜的结果。",
+    duelNotFound: "未找到该对决。",
+    cannotDuelSelf: "你不能与自己对决。",
+    duelExpired: "该对决挑战已过期（12 小时时限）。",
+    duelAlreadyCompleted: "该对决已完成。",
+    duelAlreadyAccepted: "已有其他玩家接受了该对决。",
+    notDuelOpponent: "你不是该对决的登记对手。",
+    promptMismatch: "题目与当前回合不匹配。",
+    duelLoadFailed: "加载对决失败，请检查网络连接。",
+    duelAcceptFailed: "无法接受对决。",
+    duelStartFailed: "无法开始对决。",
+    duelEvalFailed: "判定失败。",
+    duelSubmitFailed: "提交答案失败。",
+    crewAlreadyMemberJoin:
+      "你已加入一支船队。请先退出当前船队，再加入其他船队。",
+    crewAlreadyMemberCreate:
+      "你已加入一支船队。请先退出当前船队，再创建新船队。",
+    crewInviteLength: "邀请码必须为 6 个字符。",
+    crewNotFoundCode: "未找到对应邀请码的船队。",
+    crewFull: "该船队已满员（15 名潜水员）。",
+    crewNameLength: "船队名称必须为 3 到 20 个字符。",
+    crewNameChars: "船队名称只能包含字母、数字和空格。",
+    crewNameTaken: "船队名称“{name}”已被占用。",
+    crewInviteGenFailed:
+      "无法生成唯一邀请码，请重试。",
+    crewCaptainRenameOnly: "只有船长可以重命名船队。",
+    crewCaptainKickOnly: "只有船长可以踢出成员。",
+    crewCaptainNoSelfKick:
+      "船长不能踢出自己，请改为退出船队。",
+    crewMemberNotFound: "目标用户不是你的船队成员。",
+    crewNotInCrew: "你当前不在任何船队中。",
+    crewJoinFailed: "加入船队失败。",
+    crewCreateFailed: "创建船队失败。",
+    crewRenameFailed: "重命名船队失败。",
+    crewLeaveFailed: "退出船队失败。",
+    crewKickFailed: "踢出成员失败。",
+    crewChallengeNeedDaily:
+      "请先完成今日每日深潜后再发起挑战！",
+    crewChallengeFailed: "生成挑战链接失败。",
+    bountyRerollUsed: "今日刷新次数已用完（每天限 1 次）。",
+    bountyNotFound: "未找到悬赏任务。",
+    bountyAlreadyCompleted: "无法刷新已完成的悬赏任务。",
+    bountyNoTemplates: "没有可用于刷新的悬赏模板。",
+    unlimitedNoPool:
+      "无限模式题库为空。请在 .env.local 中配置 GEMINI_API_KEY 以自动每批生成 10 局。",
+    unlimitedStartFailed: "无法开始无限深潜。",
+    unlimitedSessionNotFound: "未找到进行中的无限模式会话。",
+    submissionTooFast: "提交过快，请稍作停顿。",
+    completeDiveFirst: "请先完成深潜。",
+    completeDiveBeforeReveal:
+      "请先完成深潜再查看揭晓答案。",
+    answersRevealAfterDive:
+      "答案仅在完成深潜后揭晓。",
+    noDailyDivesSeeded: "尚未初始化每日深潜数据，请运行 `npm run seed`。",
+    noDailyDiveFound: "未找到每日深潜。",
+    diveHasNoPrompts: "本次深潜没有题目。",
+  },
 } as const satisfies LocaleMessages;
 
 export default zh;

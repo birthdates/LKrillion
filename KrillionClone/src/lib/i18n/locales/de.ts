@@ -486,6 +486,99 @@ const de = {
     returnToday: "← ZURÜCK ZUM HEUTIGEN TAUCHGANG",
     playToday: "← HEUTIGEN TAUCHGANG SPIELEN",
   },
+  api: {
+    unauthorized: "Nicht autorisiert.",
+    signInRequired: "Anmeldung erforderlich.",
+    invalidBody: "Ungültiger Anfrageinhalt.",
+    invalidGamePayload: "Ungültige Spieldaten.",
+    signInToArchive: "Melde dich mit Google an, um Spiele in deinem Archiv zu speichern.",
+    signInToExploreArchive: "Melde dich mit Google an, um das Archiv zu durchsuchen.",
+    signInToPlayUnlimited: "Melde dich mit Google an, um den Endlos-Modus zu spielen.",
+    signInForDisplayName: "Melde dich mit Google an, bevor du einen Anzeigenamen festlegst.",
+    signInToCreateDuel: "Du musst angemeldet sein, um ein Duell zu erstellen.",
+    signInToAcceptDuel: "Du musst angemeldet sein, um ein Duell anzunehmen.",
+    signInToPlayDuel: "Du musst angemeldet sein, um ein Duell zu spielen.",
+    displayNameCooldown:
+      "Anzeigenamen können nur alle 30 Tage geändert werden. Nächste Änderung möglich in {days} ({date}).",
+    displayNameTooShort:
+      "Der Anzeigename muss mindestens 3 Zeichen lang sein (aktuell {len}). Füge mehr Buchstaben oder Zahlen hinzu.",
+    displayNameTooLong:
+      "Der Anzeigename darf maximal 16 Zeichen lang sein (aktuell {len}). Kürze ihn um {excess} Zeichen.",
+    displayNameInvalidChars:
+      "Verwende nur englische Buchstaben (A–Z), Zahlen (0–9), Leerzeichen oder Unterstriche (_). Entferne Satzzeichen, Emojis oder Sonderzeichen.",
+    displayNameEdgeUnderscore:
+      "Der Anzeigename darf nicht mit einem Unterstrich (_) beginnen oder enden.",
+    displayNameConsecutiveSep:
+      "Vermeide aufeinanderfolgende Leerzeichen oder Unterstriche (wie '__'). Verwende nur ein einzelnes Zeichen.",
+    displayNameNeedsLetter:
+      "Füge mindestens einen Buchstaben (A–Z) hinzu. Rein numerische Namen sind nicht erlaubt.",
+    displayNameFormat:
+      "Der Anzeigename muss 3–16 Zeichen lang sein (Buchstaben, Zahlen, einfache Leerzeichen oder Unterstriche) mit mindestens einem Buchstaben.",
+    displayNameBlocked:
+      "Dieser Anzeigename enthält ein gesperrtes oder unpassendes Wort. Bitte wähle einen anderen Namen.",
+    displayNameInvalid: "Ungültiger Anzeigename.",
+    displayNameTaken:
+      "Der Anzeigename „{name}“ ist bereits vergeben (Groß-/Kleinschreibung ignoriert). Bitte wähle einen anderen.",
+    displayNameSaveFailed: "Anzeigename konnte nicht gespeichert werden.",
+    finishDailyBeforeDuel:
+      "Beende zuerst deinen täglichen Tauchgang, bevor du einen Freund herausforderst.",
+    noDiveResultsForRun: "Keine Ergebnisse für diesen Tauchgang gefunden.",
+    duelNotFound: "Duell nicht gefunden.",
+    cannotDuelSelf: "Du kannst dich nicht selbst zum Duell herausfordern.",
+    duelExpired: "Diese Duell-Herausforderung ist abgelaufen (12-Std.-Limit).",
+    duelAlreadyCompleted: "Dieses Duell wurde bereits abgeschlossen.",
+    duelAlreadyAccepted: "Ein anderer Spieler hat dieses Duell bereits angenommen.",
+    notDuelOpponent: "Du bist nicht der eingetragene Gegner für dieses Duell.",
+    promptMismatch: "Die Frage passt nicht zur aktuellen Runde.",
+    duelLoadFailed: "Duell konnte nicht geladen werden. Prüfe deine Verbindung.",
+    duelAcceptFailed: "Duell konnte nicht angenommen werden.",
+    duelStartFailed: "Duell konnte nicht gestartet werden.",
+    duelEvalFailed: "Auswertung fehlgeschlagen.",
+    duelSubmitFailed: "Antwort konnte nicht gesendet werden.",
+    crewAlreadyMemberJoin:
+      "Du bist bereits Mitglied einer Crew. Verlasse deine aktuelle Crew, bevor du einer anderen beitrittst.",
+    crewAlreadyMemberCreate:
+      "Du bist bereits Mitglied einer Crew. Verlasse sie, bevor du eine neue gründest.",
+    crewInviteLength: "Der Einladungscode muss 6 Zeichen lang sein.",
+    crewNotFoundCode: "Keine Crew mit diesem Einladungscode gefunden.",
+    crewFull: "Diese Crew ist bereits voll (15 Taucher).",
+    crewNameLength: "Der Crew-Name muss zwischen 3 und 20 Zeichen lang sein.",
+    crewNameChars: "Der Crew-Name darf nur Buchstaben, Zahlen und Leerzeichen enthalten.",
+    crewNameTaken: "Der Crew-Name „{name}“ ist bereits vergeben.",
+    crewInviteGenFailed:
+      "Kein eindeutiger Einladungscode generierbar. Bitte versuche es erneut.",
+    crewCaptainRenameOnly: "Nur der Crew-Kapitän kann die Crew umbenennen.",
+    crewCaptainKickOnly: "Nur der Crew-Kapitän kann Mitglieder entfernen.",
+    crewCaptainNoSelfKick:
+      "Kapitäne können sich nicht selbst entfernen. Verlasse stattdessen die Crew.",
+    crewMemberNotFound: "Dieser Nutzer ist kein Mitglied deiner Crew.",
+    crewNotInCrew: "Du bist derzeit in keiner Crew.",
+    crewJoinFailed: "Beitritt zur Crew fehlgeschlagen.",
+    crewCreateFailed: "Crew konnte nicht erstellt werden.",
+    crewRenameFailed: "Crew konnte nicht umbenannt werden.",
+    crewLeaveFailed: "Crew konnte nicht verlassen werden.",
+    crewKickFailed: "Mitglied konnte nicht entfernt werden.",
+    crewChallengeNeedDaily:
+      "Schließe zuerst den heutigen Täglichen Tauchgang ab, um herauszufordern!",
+    crewChallengeFailed: "Herausforderungslink konnte nicht erstellt werden.",
+    bountyRerollUsed: "Täglicher Neuwurf bereits genutzt (max. 1 pro Tag).",
+    bountyNotFound: "Auftrag nicht gefunden.",
+    bountyAlreadyCompleted: "Ein abgeschlossener Auftrag kann nicht neu gewürfelt werden.",
+    bountyNoTemplates: "Keine verfügbaren Auftragsvorlagen zum Neuwürfeln.",
+    unlimitedNoPool:
+      "Noch keine Endlos-Spiele im Pool. Füge GEMINI_API_KEY in .env.local hinzu, um 10er-Pakete automatisch zu erzeugen.",
+    unlimitedStartFailed: "Endlos-Tauchgang konnte nicht gestartet werden.",
+    unlimitedSessionNotFound: "Keine aktive Endlos-Sitzung gefunden.",
+    submissionTooFast: "Eingabe zu schnell. Bitte kurz durchatmen.",
+    completeDiveFirst: "Schließe zuerst den Tauchgang ab.",
+    completeDiveBeforeReveal:
+      "Schließe den Tauchgang ab, bevor du die Lösungen ansiehst.",
+    answersRevealAfterDive:
+      "Antworten werden erst nach Abschluss des Tauchgangs enthüllt.",
+    noDailyDivesSeeded: "Noch keine täglichen Tauchgänge angelegt. Führe `npm run seed` aus.",
+    noDailyDiveFound: "Kein täglicher Tauchgang gefunden.",
+    diveHasNoPrompts: "Dieser Tauchgang enthält keine Fragen.",
+  },
 } as const satisfies LocaleMessages;
 
 export default de;

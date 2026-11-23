@@ -486,6 +486,99 @@ const pt = {
     returnToday: "← VOLTAR AO MERGULHO DE HOJE",
     playToday: "← JOGAR MERGULHO DE HOJE",
   },
+  api: {
+    unauthorized: "Não autorizado.",
+    signInRequired: "Login obrigatório.",
+    invalidBody: "Corpo da requisição inválido.",
+    invalidGamePayload: "Dados da partida inválidos.",
+    signInToArchive: "Entre com o Google para salvar partidas no seu arquivo.",
+    signInToExploreArchive: "Entre com o Google para explorar o cofre do Arquivo.",
+    signInToPlayUnlimited: "Entre com o Google para jogar o Modo Ilimitado.",
+    signInForDisplayName: "Entre com o Google antes de definir um nome de exibição.",
+    signInToCreateDuel: "Você precisa estar conectado para criar um duelo.",
+    signInToAcceptDuel: "Você precisa estar conectado para aceitar um duelo.",
+    signInToPlayDuel: "Você precisa estar conectado para jogar um duelo.",
+    displayNameCooldown:
+      "Nomes de exibição só podem ser alterados a cada 30 dias. Você poderá mudar novamente em {days} ({date}).",
+    displayNameTooShort:
+      "O nome de exibição deve ter pelo menos 3 caracteres (atual: {len}). Adicione mais letras ou números.",
+    displayNameTooLong:
+      "O nome de exibição deve ter no máximo 16 caracteres (atual: {len}). Encurte em {excess} caractere(s).",
+    displayNameInvalidChars:
+      "Use apenas letras inglesas (A–Z), números (0–9), espaços ou sublinhados (_). Remova pontuação, emojis ou símbolos especiais.",
+    displayNameEdgeUnderscore:
+      "O nome de exibição não pode começar nem terminar com sublinhado (_).",
+    displayNameConsecutiveSep:
+      "Evite espaços ou sublinhados consecutivos (como '__'). Use apenas um.",
+    displayNameNeedsLetter:
+      "Inclua pelo menos uma letra (A–Z). Nomes apenas numéricos não são permitidos.",
+    displayNameFormat:
+      "O nome de exibição deve ter de 3 a 16 caracteres usando letras, números, espaços simples ou sublinhados, com pelo menos uma letra.",
+    displayNameBlocked:
+      "Esse nome de exibição contém uma palavra restrita ou inadequada. Escolha outro nome.",
+    displayNameInvalid: "Nome de exibição inválido.",
+    displayNameTaken:
+      "O nome de exibição \"{name}\" já está em uso (sem diferenciar maiúsculas). Escolha outro.",
+    displayNameSaveFailed: "Não foi possível salvar o nome de exibição.",
+    finishDailyBeforeDuel:
+      "Conclua seu mergulho diário antes de desafiar um amigo.",
+    noDiveResultsForRun: "Nenhum resultado encontrado para este mergulho.",
+    duelNotFound: "Duelo não encontrado.",
+    cannotDuelSelf: "Você não pode duelar consigo mesmo.",
+    duelExpired: "Este desafio de duelo expirou (limite de 12 h).",
+    duelAlreadyCompleted: "Este duelo já foi concluído.",
+    duelAlreadyAccepted: "Outro jogador já aceitou este duelo.",
+    notDuelOpponent: "Você não é o oponente registrado neste duelo.",
+    promptMismatch: "O desafio não corresponde à rodada atual.",
+    duelLoadFailed: "Falha ao carregar o duelo. Verifique sua conexão.",
+    duelAcceptFailed: "Não foi possível aceitar o duelo.",
+    duelStartFailed: "Falha ao iniciar o duelo.",
+    duelEvalFailed: "Falha na avaliação.",
+    duelSubmitFailed: "Falha ao enviar a resposta.",
+    crewAlreadyMemberJoin:
+      "Você já faz parte de uma tripulação. Saia da atual antes de entrar em outra.",
+    crewAlreadyMemberCreate:
+      "Você já faz parte de uma tripulação. Saia dela antes de criar uma nova.",
+    crewInviteLength: "O código de convite deve ter 6 caracteres.",
+    crewNotFoundCode: "Nenhuma tripulação encontrada com esse código.",
+    crewFull: "Esta tripulação já está na capacidade máxima (15 mergulhadores).",
+    crewNameLength: "O nome da tripulação deve ter entre 3 e 20 caracteres.",
+    crewNameChars: "O nome da tripulação só pode conter letras, números e espaços.",
+    crewNameTaken: "O nome de tripulação \"{name}\" já está em uso.",
+    crewInviteGenFailed:
+      "Não foi possível gerar um código de convite único. Tente novamente.",
+    crewCaptainRenameOnly: "Apenas o Capitão pode renomear a tripulação.",
+    crewCaptainKickOnly: "Apenas o Capitão pode remover membros.",
+    crewCaptainNoSelfKick:
+      "Capitães não podem se remover. Saia da tripulação em vez disso.",
+    crewMemberNotFound: "Este usuário não faz parte da sua tripulação.",
+    crewNotInCrew: "Você não está em nenhuma tripulação no momento.",
+    crewJoinFailed: "Falha ao entrar na tripulação.",
+    crewCreateFailed: "Falha ao criar a tripulação.",
+    crewRenameFailed: "Falha ao renomear a tripulação.",
+    crewLeaveFailed: "Falha ao sair da tripulação.",
+    crewKickFailed: "Falha ao remover o membro.",
+    crewChallengeNeedDaily:
+      "Conclua o Mergulho Diário de hoje primeiro para desafiar!",
+    crewChallengeFailed: "Falha ao gerar o link de desafio.",
+    bountyRerollUsed: "Troca diária já usada. Limite de 1 por dia.",
+    bountyNotFound: "Contrato não encontrado.",
+    bountyAlreadyCompleted: "Não é possível trocar um contrato já concluído.",
+    bountyNoTemplates: "Nenhum modelo de contrato disponível para troca.",
+    unlimitedNoPool:
+      "Ainda não há jogos Ilimitados no pool. Adicione GEMINI_API_KEY em .env.local para gerar lotes de 10.",
+    unlimitedStartFailed: "Não foi possível iniciar o mergulho Ilimitado.",
+    unlimitedSessionNotFound: "Sessão ilimitada ativa não encontrada.",
+    submissionTooFast: "Envio rápido demais. Respire fundo.",
+    completeDiveFirst: "Conclua o mergulho primeiro.",
+    completeDiveBeforeReveal:
+      "Conclua o mergulho antes de ver as respostas reveladas.",
+    answersRevealAfterDive:
+      "As respostas só são reveladas após concluir o mergulho.",
+    noDailyDivesSeeded: "Nenhum mergulho diário semeado ainda. Execute `npm run seed`.",
+    noDailyDiveFound: "Nenhum mergulho diário encontrado.",
+    diveHasNoPrompts: "Este mergulho não tem perguntas.",
+  },
 } as const satisfies LocaleMessages;
 
 export default pt;

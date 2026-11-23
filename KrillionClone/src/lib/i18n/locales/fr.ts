@@ -486,6 +486,99 @@ const fr = {
     returnToday: "← RETOUR À LA PLONGÉE DU JOUR",
     playToday: "← JOUER LA PLONGÉE DU JOUR",
   },
+  api: {
+    unauthorized: "Non autorisé.",
+    signInRequired: "Connexion requise.",
+    invalidBody: "Corps de requête invalide.",
+    invalidGamePayload: "Données de partie invalides.",
+    signInToArchive: "Connectez-vous avec Google pour enregistrer vos parties dans vos archives.",
+    signInToExploreArchive: "Connectez-vous avec Google pour explorer le coffre des archives.",
+    signInToPlayUnlimited: "Connectez-vous avec Google pour jouer en Mode Illimité.",
+    signInForDisplayName: "Connectez-vous avec Google avant de définir un pseudonyme.",
+    signInToCreateDuel: "Vous devez être connecté pour créer un duel.",
+    signInToAcceptDuel: "Vous devez être connecté pour accepter un duel.",
+    signInToPlayDuel: "Vous devez être connecté pour jouer un duel.",
+    displayNameCooldown:
+      "Le pseudonyme ne peut être modifié qu'une fois tous les 30 jours. Prochain changement possible dans {days} ({date}).",
+    displayNameTooShort:
+      "Le pseudonyme doit contenir au moins 3 caractères (actuellement {len}). Ajoutez des lettres ou des chiffres.",
+    displayNameTooLong:
+      "Le pseudonyme doit contenir 16 caractères maximum (actuellement {len}). Raccourcissez-le de {excess} caractère(s).",
+    displayNameInvalidChars:
+      "Utilisez uniquement des lettres anglaises (A–Z), des chiffres (0–9), des espaces ou des underscores (_). Supprimez la ponctuation, les emojis ou les symboles spéciaux.",
+    displayNameEdgeUnderscore:
+      "Le pseudonyme ne peut pas commencer ni finir par un underscore (_).",
+    displayNameConsecutiveSep:
+      "Évitez les espaces ou underscores consécutifs (comme '__' ou deux espaces). Utilisez-en un seul.",
+    displayNameNeedsLetter:
+      "Incluez au moins une lettre (A–Z). Les noms purement numériques ne sont pas autorisés.",
+    displayNameFormat:
+      "Le pseudonyme doit comporter 3 à 16 caractères (lettres, chiffres, espaces simples ou underscores) avec au moins une lettre.",
+    displayNameBlocked:
+      "Ce pseudonyme contient un terme restreint ou inapproprié. Veuillez en choisir un autre.",
+    displayNameInvalid: "Pseudonyme invalide.",
+    displayNameTaken:
+      "Le pseudonyme « {name} » est déjà pris (insensible à la casse). Veuillez en choisir un autre.",
+    displayNameSaveFailed: "Impossible d'enregistrer le pseudonyme.",
+    finishDailyBeforeDuel:
+      "Vous devez terminer votre plongée du jour avant de défier un ami.",
+    noDiveResultsForRun: "Aucun résultat trouvé pour cette plongée.",
+    duelNotFound: "Duel introuvable.",
+    cannotDuelSelf: "Vous ne pouvez pas vous défier vous-même.",
+    duelExpired: "Ce défi de duel a expiré (limite de 12 h).",
+    duelAlreadyCompleted: "Ce duel est déjà terminé.",
+    duelAlreadyAccepted: "Un autre joueur a déjà accepté ce duel.",
+    notDuelOpponent: "Vous n'êtes pas l'adversaire inscrit pour ce duel.",
+    promptMismatch: "La question ne correspond pas à la manche en cours.",
+    duelLoadFailed: "Impossible de charger le duel. Vérifiez votre connexion.",
+    duelAcceptFailed: "Impossible d'accepter le duel.",
+    duelStartFailed: "Impossible de démarrer le duel.",
+    duelEvalFailed: "Échec de l'évaluation.",
+    duelSubmitFailed: "Impossible d'envoyer la réponse.",
+    crewAlreadyMemberJoin:
+      "Vous faites déjà partie d'un équipage. Quittez-le avant d'en rejoindre un autre.",
+    crewAlreadyMemberCreate:
+      "Vous faites déjà partie d'un équipage. Quittez-le avant d'en créer un nouveau.",
+    crewInviteLength: "Le code d'invitation doit contenir 6 caractères.",
+    crewNotFoundCode: "Aucun équipage trouvé avec ce code d'invitation.",
+    crewFull: "Cet équipage a déjà atteint sa capacité maximale (15 plongeurs).",
+    crewNameLength: "Le nom de l'équipage doit contenir entre 3 et 20 caractères.",
+    crewNameChars: "Le nom de l'équipage ne peut contenir que des lettres, chiffres et espaces.",
+    crewNameTaken: "Le nom d'équipage « {name} » est déjà pris.",
+    crewInviteGenFailed:
+      "Impossible de générer un code d'invitation unique. Veuillez réessayer.",
+    crewCaptainRenameOnly: "Seul le Capitaine peut renommer l'équipage.",
+    crewCaptainKickOnly: "Seul le Capitaine peut exclure des membres.",
+    crewCaptainNoSelfKick:
+      "Un capitaine ne peut pas s'exclure lui-même. Quittez l'équipage à la place.",
+    crewMemberNotFound: "Cet utilisateur ne fait pas partie de votre équipage.",
+    crewNotInCrew: "Vous ne faites actuellement partie d'aucun équipage.",
+    crewJoinFailed: "Impossible de rejoindre l'équipage.",
+    crewCreateFailed: "Impossible de créer l'équipage.",
+    crewRenameFailed: "Impossible de renommer l'équipage.",
+    crewLeaveFailed: "Impossible de quitter l'équipage.",
+    crewKickFailed: "Impossible d'exclure ce membre.",
+    crewChallengeNeedDaily:
+      "Terminez d'abord la Plongée du Jour pour lancer un défi !",
+    crewChallengeFailed: "Impossible de générer le lien de défi.",
+    bountyRerollUsed: "Relance quotidienne déjà utilisée (1 max par jour).",
+    bountyNotFound: "Prime introuvable.",
+    bountyAlreadyCompleted: "Impossible de relancer une prime déjà terminée.",
+    bountyNoTemplates: "Aucun modèle de prime disponible pour la relance.",
+    unlimitedNoPool:
+      "Aucune partie Illimitée disponible pour l'instant. Ajoutez GEMINI_API_KEY dans .env.local pour en générer par lots de 10.",
+    unlimitedStartFailed: "Impossible de démarrer la plongée Illimitée.",
+    unlimitedSessionNotFound: "Aucune session illimitée active trouvée.",
+    submissionTooFast: "Envoi trop rapide. Reprenez votre souffle.",
+    completeDiveFirst: "Terminez d'abord la plongée.",
+    completeDiveBeforeReveal:
+      "Terminez la plongée avant de consulter les réponses révélées.",
+    answersRevealAfterDive:
+      "Les réponses ne sont révélées qu'une fois la plongée terminée.",
+    noDailyDivesSeeded: "Aucune plongée quotidienne initialisée. Lancez `npm run seed`.",
+    noDailyDiveFound: "Aucune plongée quotidienne trouvée.",
+    diveHasNoPrompts: "Cette plongée ne contient aucune question.",
+  },
 } as const satisfies LocaleMessages;
 
 export default fr;

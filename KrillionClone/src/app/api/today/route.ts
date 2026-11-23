@@ -12,6 +12,7 @@ import {
 } from "@/lib/game/dive-engine";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -32,8 +33,9 @@ export async function GET(req: Request) {
   const dive = await getActiveDive(requestedDate);
 
   if (!dive) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "No daily dives seeded yet. Run `npm run seed`." },
+      { error: messages.api.noDailyDivesSeeded },
       { status: 404 }
     );
   }

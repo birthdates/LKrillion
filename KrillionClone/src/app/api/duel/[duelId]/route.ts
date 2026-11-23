@@ -8,6 +8,7 @@ import {
 } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getDivePrompts } from "@/lib/game/dive-engine";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(
   _req: Request,
@@ -15,7 +16,8 @@ export async function GET(
 ) {
   const { duelId } = await params;
   if (!duelId) {
-    return NextResponse.json({ error: "Missing duelId." }, { status: 400 });
+    const { messages } = await resolveServerI18n();
+    return NextResponse.json({ error: messages.api.invalidBody }, { status: 400 });
   }
 
   const duelRows = await db
@@ -26,7 +28,8 @@ export async function GET(
 
   const duel = duelRows[0];
   if (!duel) {
-    return NextResponse.json({ error: "Duel not found." }, { status: 404 });
+    const { messages } = await resolveServerI18n();
+    return NextResponse.json({ error: messages.api.duelNotFound }, { status: 404 });
   }
 
   const now = Date.now();

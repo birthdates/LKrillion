@@ -486,6 +486,99 @@ const es = {
     returnToday: "← VOLVER A LA INMERSIÓN DE HOY",
     playToday: "← JUGAR LA INMERSIÓN DE HOY",
   },
+  api: {
+    unauthorized: "No autorizado.",
+    signInRequired: "Se requiere iniciar sesión.",
+    invalidBody: "Cuerpo de solicitud no válido.",
+    invalidGamePayload: "Datos de partida no válidos.",
+    signInToArchive: "Inicia sesión con Google para guardar partidas en tu archivo.",
+    signInToExploreArchive: "Inicia sesión con Google para explorar la bóveda del Archivo.",
+    signInToPlayUnlimited: "Inicia sesión con Google para jugar al Modo Ilimitado.",
+    signInForDisplayName: "Inicia sesión con Google antes de configurar un nombre visible.",
+    signInToCreateDuel: "Debes iniciar sesión para crear un duelo.",
+    signInToAcceptDuel: "Debes iniciar sesión para aceptar un duelo.",
+    signInToPlayDuel: "Debes iniciar sesión para jugar un duelo.",
+    displayNameCooldown:
+      "Los nombres visibles solo pueden cambiarse una vez cada 30 días. Podrás cambiarlo de nuevo en {days} ({date}).",
+    displayNameTooShort:
+      "El nombre visible debe tener al menos 3 caracteres (actualmente {len}). Añade más letras o números.",
+    displayNameTooLong:
+      "El nombre visible debe tener 16 caracteres o menos (actualmente {len}). Acórtalo en {excess} carácter(es).",
+    displayNameInvalidChars:
+      "Usa solo letras inglesas (A–Z), números (0–9), espacios o guiones bajos (_). Quita puntuación, emojis o símbolos especiales.",
+    displayNameEdgeUnderscore:
+      "El nombre visible no puede empezar ni terminar con un guion bajo (_). Quita o mueve ese guion bajo.",
+    displayNameConsecutiveSep:
+      "Evita espacios o guiones bajos consecutivos (como '__' o dos espacios seguidos). Usa uno solo.",
+    displayNameNeedsLetter:
+      "Incluye al menos una letra (A–Z). No se permiten nombres solo numéricos.",
+    displayNameFormat:
+      "El nombre visible debe tener entre 3 y 16 caracteres usando letras, números, espacios simples o guiones bajos, con al menos una letra.",
+    displayNameBlocked:
+      "Ese nombre visible contiene una palabra restringida o inapropiada. Elige otro nombre.",
+    displayNameInvalid: "Nombre visible no válido.",
+    displayNameTaken:
+      "El nombre visible \"{name}\" ya está en uso (no distingue mayúsculas/minúsculas). Elige otro.",
+    displayNameSaveFailed: "No se pudo guardar el nombre visible.",
+    finishDailyBeforeDuel:
+      "Debes terminar tu inmersión diaria antes de desafiar a un amigo.",
+    noDiveResultsForRun: "No se encontraron resultados para esta partida.",
+    duelNotFound: "Duelo no encontrado.",
+    cannotDuelSelf: "No puedes batirte en duelo contigo mismo.",
+    duelExpired: "Este desafío de duelo ha expirado (límite de 12 h).",
+    duelAlreadyCompleted: "Este duelo ya se ha completado.",
+    duelAlreadyAccepted: "Otro jugador ya ha aceptado este duelo.",
+    notDuelOpponent: "No eres el oponente registrado para este duelo.",
+    promptMismatch: "La consigna no coincide con la ronda actual.",
+    duelLoadFailed: "No se pudo cargar el duelo. Revisa tu conexión.",
+    duelAcceptFailed: "No se pudo aceptar el duelo.",
+    duelStartFailed: "No se pudo iniciar el duelo.",
+    duelEvalFailed: "Error al evaluar la respuesta.",
+    duelSubmitFailed: "No se pudo enviar la respuesta.",
+    crewAlreadyMemberJoin:
+      "Ya eres miembro de una tripulación. Abandona tu tripulación actual antes de unirte a otra.",
+    crewAlreadyMemberCreate:
+      "Ya eres miembro de una tripulación. Abandona tu tripulación antes de crear una nueva.",
+    crewInviteLength: "El código de invitación debe tener 6 caracteres.",
+    crewNotFoundCode: "No se encontró ninguna tripulación con ese código.",
+    crewFull: "Esta tripulación ya alcanzó su capacidad máxima (15 buzos).",
+    crewNameLength: "El nombre de la tripulación debe tener entre 3 y 20 caracteres.",
+    crewNameChars: "El nombre de la tripulación solo puede contener letras, números y espacios.",
+    crewNameTaken: "El nombre de tripulación \"{name}\" ya está en uso.",
+    crewInviteGenFailed:
+      "No se pudo generar un código de invitación único. Inténtalo de nuevo.",
+    crewCaptainRenameOnly: "Solo el Capitán puede renombrar la tripulación.",
+    crewCaptainKickOnly: "Solo el Capitán puede expulsar miembros.",
+    crewCaptainNoSelfKick:
+      "Los capitanes no pueden expulsarse a sí mismos. Abandona la tripulación en su lugar.",
+    crewMemberNotFound: "Ese usuario no pertenece a tu tripulación.",
+    crewNotInCrew: "Actualmente no perteneces a ninguna tripulación.",
+    crewJoinFailed: "No se pudo unir a la tripulación.",
+    crewCreateFailed: "No se pudo crear la tripulación.",
+    crewRenameFailed: "No se pudo renombrar la tripulación.",
+    crewLeaveFailed: "No se pudo abandonar la tripulación.",
+    crewKickFailed: "No se pudo expulsar al miembro.",
+    crewChallengeNeedDaily:
+      "¡Completa primero la Inmersión Diaria de hoy para desafiar!",
+    crewChallengeFailed: "No se pudo generar el enlace de desafío.",
+    bountyRerollUsed: "Cambio diario ya usado. Límite de 1 cambio por día.",
+    bountyNotFound: "Recompensa no encontrada.",
+    bountyAlreadyCompleted: "No se puede cambiar una recompensa ya completada.",
+    bountyNoTemplates: "No hay plantillas de recompensa disponibles para cambiar.",
+    unlimitedNoPool:
+      "Aún no hay partidas Ilimitadas en el fondo. Añade GEMINI_API_KEY a .env.local para generar lotes de 10 automáticamente.",
+    unlimitedStartFailed: "No se pudo iniciar la inmersión Ilimitada.",
+    unlimitedSessionNotFound: "No se encontró ninguna sesión ilimitada activa.",
+    submissionTooFast: "Envío demasiado rápido. Tómate un respiro.",
+    completeDiveFirst: "Completa la inmersión primero.",
+    completeDiveBeforeReveal:
+      "Completa la inmersión antes de ver las respuestas reveladas.",
+    answersRevealAfterDive:
+      "Las respuestas solo se revelan después de completar la inmersión.",
+    noDailyDivesSeeded: "Aún no hay inmersiones diarias inicializadas. Ejecuta `npm run seed`.",
+    noDailyDiveFound: "No se encontró ninguna inmersión diaria.",
+    diveHasNoPrompts: "La inmersión no tiene consignas.",
+  },
 } as const satisfies LocaleMessages;
 
 export default es;

@@ -11,13 +11,15 @@ import {
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
     return NextResponse.json(
-      { error: "You must be logged in to create a duel." },
+      { error: messages.api.signInToCreateDuel },
       { status: 401 }
     );
   }
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
   const body = (await req.json()) as { date?: string; runId?: string };
   if (!body.date || !body.runId) {
     return NextResponse.json(
-      { error: "date and runId are required." },
+      { error: messages.api.invalidBody },
       { status: 400 }
     );
   }
@@ -58,7 +60,7 @@ export async function POST(req: Request) {
   const session = sessionRows[0];
   if (!session || session.status !== "completed") {
     return NextResponse.json(
-      { error: "You must finish your daily dive before challenging a friend." },
+      { error: messages.api.finishDailyBeforeDuel },
       { status: 400 }
     );
   }
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
 
   if (results.length === 0) {
     return NextResponse.json(
-      { error: "No dive results found for this run." },
+      { error: messages.api.noDiveResultsForRun },
       { status: 400 }
     );
   }

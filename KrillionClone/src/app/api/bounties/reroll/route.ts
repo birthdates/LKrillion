@@ -7,11 +7,13 @@ import {
   getEasternDateKey,
   getUserBountiesState,
 } from "@/lib/game/bounties";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
+  const { messages } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   let bountyIndex: number;
@@ -20,12 +22,12 @@ export async function POST(req: Request) {
     bountyIndex = body.bountyIndex;
     if (![0, 1, 2].includes(bountyIndex)) {
       return NextResponse.json(
-        { error: "Invalid bounty index. Must be 0, 1, or 2." },
+        { error: messages.api.invalidBody },
         { status: 400 }
       );
     }
   } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return NextResponse.json({ error: messages.api.invalidBody }, { status: 400 });
   }
 
   const dateStr = getEasternDateKey();
@@ -33,19 +35,19 @@ export async function POST(req: Request) {
 
   if (state.hasRerolledToday) {
     return NextResponse.json(
-      { error: "Daily reroll already used. Limit 1 reroll per day." },
+      { error: messages.api.bountyRerollUsed },
       { status: 400 }
     );
   }
 
   const targetBounty = state.bounties.find((b) => b.bountyIndex === bountyIndex);
   if (!targetBounty) {
-    return NextResponse.json({ error: "Bounty not found." }, { status: 404 });
+    return NextResponse.json({ error: messages.api.bountyNotFound }, { status: 404 });
   }
 
   if (targetBounty.isCompleted) {
     return NextResponse.json(
-      { error: "Cannot reroll an already completed bounty." },
+      { error: messages.api.bountyAlreadyCompleted },
       { status: 400 }
     );
   }
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
 
   if (availablePool.length === 0) {
     return NextResponse.json(
-      { error: "No available bounty templates to reroll into." },
+      { error: messages.api.bountyNoTemplates },
       { status: 500 }
     );
   }

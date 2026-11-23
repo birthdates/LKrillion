@@ -479,6 +479,99 @@ const ko = {
     returnToday: "← 오늘의 일일 다이브로 돌아가기",
     playToday: "← 오늘의 일일 다이브 플레이",
   },
+  api: {
+    unauthorized: "인증되지 않았습니다.",
+    signInRequired: "로그인이 필요합니다.",
+    invalidBody: "잘못된 요청 본문입니다.",
+    invalidGamePayload: "잘못된 게임 데이터입니다.",
+    signInToArchive: "게임을 아카이브에 저장하려면 Google로 로그인하세요.",
+    signInToExploreArchive: "아카이브 보관함을 탐색하려면 Google로 로그인하세요.",
+    signInToPlayUnlimited: "무제한 모드를 플레이하려면 Google로 로그인하세요.",
+    signInForDisplayName: "표시 이름을 설정하기 전에 Google로 로그인하세요.",
+    signInToCreateDuel: "듀얼을 생성하려면 로그인해야 합니다.",
+    signInToAcceptDuel: "듀얼을 수락하려면 로그인해야 합니다.",
+    signInToPlayDuel: "듀얼을 플레이하려면 로그인해야 합니다.",
+    displayNameCooldown:
+      "표시 이름은 30일에 한 번만 변경할 수 있습니다. {days} 후({date})에 다시 변경할 수 있습니다.",
+    displayNameTooShort:
+      "표시 이름은 최소 3자 이상이어야 합니다(현재 {len}자). 영문자나 숫자를 추가하세요.",
+    displayNameTooLong:
+      "표시 이름은 16자 이하여야 합니다(현재 {len}자). {excess}자를 줄여주세요.",
+    displayNameInvalidChars:
+      "영문자(A–Z), 숫자(0–9), 공백, 밑줄(_)만 사용할 수 있습니다. 문장부호, 이모지, 특수기호를 제거하세요.",
+    displayNameEdgeUnderscore:
+      "표시 이름은 밑줄(_)로 시작하거나 끝날 수 없습니다.",
+    displayNameConsecutiveSep:
+      "연속된 공백이나 밑줄('__' 등)은 피하고 하나만 사용하세요.",
+    displayNameNeedsLetter:
+      "영문자(A–Z)를 최소 1자 이상 포함하세요. 숫자만으로 이루어진 이름은 허용되지 않습니다.",
+    displayNameFormat:
+      "표시 이름은 영문자, 숫자, 단일 공백 또는 밑줄을 사용해 3~16자이며 영문자가 1자 이상 포함되어야 합니다.",
+    displayNameBlocked:
+      "해당 표시 이름에는 제한되거나 부적절한 단어가 포함되어 있습니다. 다른 이름을 선택하세요.",
+    displayNameInvalid: "유효하지 않은 표시 이름입니다.",
+    displayNameTaken:
+      "표시 이름 \"{name}\"은(는) 이미 사용 중입니다(대소문자 구분 없음). 다른 이름을 선택하세요.",
+    displayNameSaveFailed: "표시 이름을 저장할 수 없습니다.",
+    finishDailyBeforeDuel:
+      "친구에게 도전하기 전에 오늘의 일일 다이브를 완료해야 합니다.",
+    noDiveResultsForRun: "이 다이브의 결과를 찾을 수 없습니다.",
+    duelNotFound: "듀얼을 찾을 수 없습니다.",
+    cannotDuelSelf: "자기 자신과 듀얼할 수 없습니다.",
+    duelExpired: "이 듀얼 도전은 만료되었습니다(12시간 제한).",
+    duelAlreadyCompleted: "이 듀얼은 이미 완료되었습니다.",
+    duelAlreadyAccepted: "다른 플레이어가 이미 이 듀얼을 수락했습니다.",
+    notDuelOpponent: "이 듀얼의 등록된 상대가 아닙니다.",
+    promptMismatch: "제시어가 현재 라운드와 일치하지 않습니다.",
+    duelLoadFailed: "듀얼을 불러오지 못했습니다. 네트워크 연결을 확인하세요.",
+    duelAcceptFailed: "듀얼을 수락할 수 없습니다.",
+    duelStartFailed: "듀얼을 시작하지 못했습니다.",
+    duelEvalFailed: "평가에 실패했습니다.",
+    duelSubmitFailed: "답변 제출에 실패했습니다.",
+    crewAlreadyMemberJoin:
+      "이미 크루에 소속되어 있습니다. 다른 크루에 가입하려면 현재 크루를 탈퇴하세요.",
+    crewAlreadyMemberCreate:
+      "이미 크루에 소속되어 있습니다. 새 크루를 만들려면 현재 크루를 탈퇴하세요.",
+    crewInviteLength: "초대 코드는 6자여야 합니다.",
+    crewNotFoundCode: "해당 초대 코드의 크루를 찾을 수 없습니다.",
+    crewFull: "이 크루는 이미 최대 인원(15명)에 도달했습니다.",
+    crewNameLength: "크루 이름은 3~20자여야 합니다.",
+    crewNameChars: "크루 이름은 영문자, 숫자, 공백만 포함할 수 있습니다.",
+    crewNameTaken: "크루 이름 \"{name}\"은(는) 이미 사용 중입니다.",
+    crewInviteGenFailed:
+      "고유 초대 코드를 생성할 수 없습니다. 다시 시도해 주세요.",
+    crewCaptainRenameOnly: "크루 선장만 크루 이름을 변경할 수 있습니다.",
+    crewCaptainKickOnly: "크루 선장만 멤버를 추방할 수 있습니다.",
+    crewCaptainNoSelfKick:
+      "선장은 자신을 추방할 수 없습니다. 대신 크루를 탈퇴하세요.",
+    crewMemberNotFound: "해당 사용자는 내 크루의 멤버가 아닙니다.",
+    crewNotInCrew: "현재 소속된 크루가 없습니다.",
+    crewJoinFailed: "크루 가입에 실패했습니다.",
+    crewCreateFailed: "크루 생성에 실패했습니다.",
+    crewRenameFailed: "크루 이름 변경에 실패했습니다.",
+    crewLeaveFailed: "크루 탈퇴에 실패했습니다.",
+    crewKickFailed: "멤버 추방에 실패했습니다.",
+    crewChallengeNeedDaily:
+      "도전하려면 먼저 오늘의 일일 다이브를 완료하세요!",
+    crewChallengeFailed: "도전 링크 생성에 실패했습니다.",
+    bountyRerollUsed: "오늘의 새로고침을 이미 사용했습니다(하루 1회 제한).",
+    bountyNotFound: "바운티를 찾을 수 없습니다.",
+    bountyAlreadyCompleted: "이미 완료한 바운티는 새로고침할 수 없습니다.",
+    bountyNoTemplates: "새로고침할 수 있는 바운티 템플릿이 없습니다.",
+    unlimitedNoPool:
+      "아직 무제한 풀에 게임이 없습니다. .env.local에 GEMINI_API_KEY를 추가해 10개씩 자동 생성하세요.",
+    unlimitedStartFailed: "무제한 다이브를 시작할 수 없습니다.",
+    unlimitedSessionNotFound: "진행 중인 무제한 세션을 찾을 수 없습니다.",
+    submissionTooFast: "제출이 너무 빠릅니다. 잠시 숨을 고르세요.",
+    completeDiveFirst: "먼저 다이브를 완료하세요.",
+    completeDiveBeforeReveal:
+      "공개된 정답을 보려면 먼저 다이브를 완료하세요.",
+    answersRevealAfterDive:
+      "정답은 다이브를 완료한 후에만 공개됩니다.",
+    noDailyDivesSeeded: "일일 다이브가 아직 시드되지 않았습니다. `npm run seed`를 실행하세요.",
+    noDailyDiveFound: "일일 다이브를 찾을 수 없습니다.",
+    diveHasNoPrompts: "이 다이브에 제시어가 없습니다.",
+  },
 } as const satisfies LocaleMessages;
 
 export default ko;

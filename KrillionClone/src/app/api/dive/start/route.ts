@@ -14,6 +14,7 @@ import {
 } from "@/lib/game/dive-engine";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -39,8 +40,9 @@ export async function POST(req: Request) {
 
   const dive = await getActiveDive(requestedDate);
   if (!dive) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "No daily dive found." },
+      { error: messages.api.noDailyDiveFound },
       { status: 404 }
     );
   }
@@ -62,8 +64,9 @@ export async function POST(req: Request) {
 
   const divePrompts = await getDivePrompts(dive.date);
   if (divePrompts.length === 0) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "Dive has no prompts." },
+      { error: messages.api.diveHasNoPrompts },
       { status: 400 }
     );
   }

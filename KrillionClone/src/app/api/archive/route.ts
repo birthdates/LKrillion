@@ -6,6 +6,7 @@ import { GAME_CONFIG } from "@/lib/game/constants";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -20,10 +21,11 @@ export async function GET(req: Request) {
 
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
       {
         requiresAuth: true,
-        error: "Sign in with Google to explore the Archive vault.",
+        error: messages.api.signInToExploreArchive,
       },
       { status: 401 }
     );

@@ -486,6 +486,99 @@ const it = {
     returnToday: "← TORNA ALL'IMMERSIONE DI OGGI",
     playToday: "← GIOCA L'IMMERSIONE DI OGGI",
   },
+  api: {
+    unauthorized: "Non autorizzato.",
+    signInRequired: "Accesso richiesto.",
+    invalidBody: "Corpo della richiesta non valido.",
+    invalidGamePayload: "Dati della partita non validi.",
+    signInToArchive: "Accedi con Google per salvare le partite nel tuo archivio.",
+    signInToExploreArchive: "Accedi con Google per esplorare il caveau dell'Archivio.",
+    signInToPlayUnlimited: "Accedi con Google per giocare alla Modalità Illimitata.",
+    signInForDisplayName: "Accedi con Google prima di impostare un nome visualizzato.",
+    signInToCreateDuel: "Devi accedere per creare un duello.",
+    signInToAcceptDuel: "Devi accedere per accettare un duello.",
+    signInToPlayDuel: "Devi accedere per giocare un duello.",
+    displayNameCooldown:
+      "Il nome visualizzato può essere cambiato solo una volta ogni 30 giorni. Potrai cambiarlo tra {days} ({date}).",
+    displayNameTooShort:
+      "Il nome visualizzato deve avere almeno 3 caratteri (attualmente {len}). Aggiungi altre lettere o numeri.",
+    displayNameTooLong:
+      "Il nome visualizzato deve avere al massimo 16 caratteri (attualmente {len}). Accorcialo di {excess} carattere/i.",
+    displayNameInvalidChars:
+      "Usa solo lettere inglesi (A–Z), numeri (0–9), spazi o underscore (_). Rimuovi punteggiatura, emoji o simboli speciali.",
+    displayNameEdgeUnderscore:
+      "Il nome visualizzato non può iniziare né terminare con un underscore (_).",
+    displayNameConsecutiveSep:
+      "Evita spazi o underscore consecutivi (come '__'). Usa un solo spazio o underscore.",
+    displayNameNeedsLetter:
+      "Includi almeno una lettera (A–Z). I nomi solo numerici non sono consentiti.",
+    displayNameFormat:
+      "Il nome visualizzato deve avere 3–16 caratteri con lettere, numeri, spazi singoli o underscore e almeno una lettera.",
+    displayNameBlocked:
+      "Questo nome visualizzato contiene una parola riservata o inappropriata. Scegline un altro.",
+    displayNameInvalid: "Nome visualizzato non valido.",
+    displayNameTaken:
+      "Il nome visualizzato \"{name}\" è già in uso (non distingue maiuscole). Scegline un altro.",
+    displayNameSaveFailed: "Impossibile salvare il nome visualizzato.",
+    finishDailyBeforeDuel:
+      "Completa prima la tua immersione giornaliera per sfidare un amico.",
+    noDiveResultsForRun: "Nessun risultato trovato per questa immersione.",
+    duelNotFound: "Duello non trovato.",
+    cannotDuelSelf: "Non puoi sfidare te stesso.",
+    duelExpired: "Questa sfida di duello è scaduta (limite di 12 ore).",
+    duelAlreadyCompleted: "Questo duello è già stato completato.",
+    duelAlreadyAccepted: "Un altro giocatore ha già accettato questo duello.",
+    notDuelOpponent: "Non sei l'avversario registrato per questo duello.",
+    promptMismatch: "La domanda non corrisponde al round corrente.",
+    duelLoadFailed: "Impossibile caricare il duello. Controlla la connessione.",
+    duelAcceptFailed: "Impossibile accettare il duello.",
+    duelStartFailed: "Impossibile avviare il duello.",
+    duelEvalFailed: "Valutazione non riuscita.",
+    duelSubmitFailed: "Impossibile inviare la risposta.",
+    crewAlreadyMemberJoin:
+      "Fai già parte di una ciurma. Lascia quella attuale prima di unirti a un'altra.",
+    crewAlreadyMemberCreate:
+      "Fai già parte di una ciurma. Lasciala prima di crearne una nuova.",
+    crewInviteLength: "Il codice invito deve essere di 6 caratteri.",
+    crewNotFoundCode: "Nessuna ciurma trovata con questo codice invito.",
+    crewFull: "Questa ciurma ha già raggiunto la capienza massima (15 sub).",
+    crewNameLength: "Il nome della ciurma deve avere tra 3 e 20 caratteri.",
+    crewNameChars: "Il nome della ciurma può contenere solo lettere, numeri e spazi.",
+    crewNameTaken: "Il nome della ciurma \"{name}\" è già in uso.",
+    crewInviteGenFailed:
+      "Impossibile generare un codice invito univoco. Riprova.",
+    crewCaptainRenameOnly: "Solo il Capitano può rinominare la ciurma.",
+    crewCaptainKickOnly: "Solo il Capitano può espellere i membri.",
+    crewCaptainNoSelfKick:
+      "I capitani non possono espellersi. Lascia invece la ciurma.",
+    crewMemberNotFound: "Questo utente non fa parte della tua ciurma.",
+    crewNotInCrew: "Attualmente non fai parte di alcuna ciurma.",
+    crewJoinFailed: "Impossibile unirsi alla ciurma.",
+    crewCreateFailed: "Impossibile creare la ciurma.",
+    crewRenameFailed: "Impossibile rinominare la ciurma.",
+    crewLeaveFailed: "Impossibile lasciare la ciurma.",
+    crewKickFailed: "Impossibile espellere il membro.",
+    crewChallengeNeedDaily:
+      "Completa prima l'Immersione Giornaliera di oggi per sfidare!",
+    crewChallengeFailed: "Impossibile generare il link della sfida.",
+    bountyRerollUsed: "Cambio giornaliero già usato (massimo 1 al giorno).",
+    bountyNotFound: "Taglia non trovata.",
+    bountyAlreadyCompleted: "Impossibile cambiare una taglia già completata.",
+    bountyNoTemplates: "Nessun modello di taglia disponibile per il cambio.",
+    unlimitedNoPool:
+      "Nessuna partita Illimitata nel pool. Aggiungi GEMINI_API_KEY in .env.local per generarne 10 automaticamente.",
+    unlimitedStartFailed: "Impossibile avviare l'immersione Illimitata.",
+    unlimitedSessionNotFound: "Nessuna sessione illimitata attiva trovata.",
+    submissionTooFast: "Invio troppo veloce. Prendi fiato.",
+    completeDiveFirst: "Completa prima l'immersione.",
+    completeDiveBeforeReveal:
+      "Completa l'immersione prima di vedere le risposte rivelate.",
+    answersRevealAfterDive:
+      "Le risposte vengono rivelate solo dopo aver completato l'immersione.",
+    noDailyDivesSeeded: "Nessuna immersione giornaliera inizializzata. Esegui `npm run seed`.",
+    noDailyDiveFound: "Nessuna immersione giornaliera trovata.",
+    diveHasNoPrompts: "Questa immersione non ha domande.",
+  },
 } as const satisfies LocaleMessages;
 
 export default it;

@@ -175,10 +175,10 @@ export default function AccountPage() {
     setDisplayNameSuccess(null);
 
     // Strip leading/trailing spaces on client before any check
-    const check = validateDisplayNameLocal(displayNameInput);
+    const check = validateDisplayNameLocal(displayNameInput, t);
     setDisplayNameInput(check.trimmed);
     if (!check.valid) {
-      setDisplayNameError(check.error ?? "Invalid display name.");
+      setDisplayNameError(check.error ?? messages.api.displayNameInvalid);
       return;
     }
 
@@ -191,7 +191,7 @@ export default function AccountPage() {
       });
       const body = (await res.json()) as { error?: string; displayName?: string };
       if (!res.ok) {
-        setDisplayNameError(body.error ?? "Could not save display name.");
+        setDisplayNameError(body.error ?? messages.api.displayNameSaveFailed);
         return;
       }
       setDisplayNameSuccess(

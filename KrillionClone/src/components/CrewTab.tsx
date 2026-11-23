@@ -98,7 +98,7 @@ export default function CrewTab() {
       });
       const body = await res.json();
       if (!res.ok) {
-        setActionError(body.error ?? "Failed to join crew.");
+        setActionError(body.error ?? messages.api.crewJoinFailed);
         return;
       }
       setJoinCodeInput("");
@@ -120,7 +120,7 @@ export default function CrewTab() {
       });
       const body = await res.json();
       if (!res.ok) {
-        setActionError(body.error ?? "Failed to create crew.");
+        setActionError(body.error ?? messages.api.crewCreateFailed);
         return;
       }
       setCreateNameInput("");
@@ -142,7 +142,7 @@ export default function CrewTab() {
       });
       const body = await res.json();
       if (!res.ok) {
-        setActionError(body.error ?? "Failed to rename crew.");
+        setActionError(body.error ?? messages.api.crewRenameFailed);
         return;
       }
       setIsRenaming(false);
@@ -159,7 +159,7 @@ export default function CrewTab() {
       const res = await fetch("/api/crew/leave", { method: "POST" });
       const body = await res.json();
       if (!res.ok) {
-        setActionError(body.error ?? "Failed to leave crew.");
+        setActionError(body.error ?? messages.api.crewLeaveFailed);
         return;
       }
       setConfirmLeave(false);
@@ -176,12 +176,12 @@ export default function CrewTab() {
       const res = await fetch(`/api/crew/members/${userId}`, { method: "DELETE" });
       const body = await res.json();
       if (!res.ok) {
-        setActionError(body.error ?? "Failed to kick member.");
+        setActionError(body.error ?? messages.api.crewKickFailed);
         return;
       }
       await fetchCrew();
     } catch {
-      setActionError("Failed to kick member.");
+      setActionError(messages.api.crewKickFailed);
     }
   };
 
@@ -192,7 +192,7 @@ export default function CrewTab() {
       const res = await fetch("/api/duel/create", { method: "POST" });
       const json = await res.json();
       if (!res.ok) {
-        setActionError(json.error ?? "Complete today's Daily Dive first to challenge!");
+        setActionError(json.error ?? messages.api.crewChallengeNeedDaily);
         return;
       }
       setDuelLinkResult({
@@ -200,7 +200,7 @@ export default function CrewTab() {
         url: json.shareUrl ?? `${window.location.origin}/duel/${json.duelId}`,
       });
     } catch {
-      setActionError("Failed to generate challenge link.");
+      setActionError(messages.api.crewChallengeFailed);
     } finally {
       setDuelCreatingFor(null);
     }

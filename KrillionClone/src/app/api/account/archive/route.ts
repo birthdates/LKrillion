@@ -7,6 +7,7 @@ import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { PackedResultPayload } from "@/lib/game/result-codec";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 const MAX_ARCHIVED_GAMES = 100;
 
@@ -23,7 +24,8 @@ export async function GET(req: Request) {
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const { messages } = await resolveServerI18n();
+    return NextResponse.json({ error: messages.api.signInRequired }, { status: 401 });
   }
 
   const rows = await db
@@ -50,8 +52,9 @@ export async function POST(req: Request) {
   const ip = getClientIp(req);
   const user = await getAuthenticatedUser();
   if (!user) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "Sign in with Google to save games to your archive." },
+      { error: messages.api.signInToArchive },
       { status: 401 }
     );
   }
@@ -69,8 +72,9 @@ export async function POST(req: Request) {
     payload?: PackedResultPayload;
   };
   if (!body.payload || !Array.isArray(body.payload.rounds)) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "Invalid game payload." },
+      { error: messages.api.invalidGamePayload },
       { status: 400 }
     );
   }

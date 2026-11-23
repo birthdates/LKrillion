@@ -3,21 +3,23 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { crewMembers } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ userId: string }> }
 ) {
+  const { messages } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   const { userId: targetUserId } = await params;
 
   if (targetUserId === authUser.userId) {
     return NextResponse.json(
-      { error: "Captains cannot kick themselves. Use /api/crew/leave instead." },
+      { error: messages.api.crewCaptainNoSelfKick },
       { status: 400 }
     );
   }
@@ -31,7 +33,7 @@ export async function DELETE(
 
   if (!captainRows[0] || captainRows[0].role !== "captain") {
     return NextResponse.json(
-      { error: "Only the crew Captain can kick members." },
+      { error: messages.api.crewCaptainKickOnly },
       { status: 403 }
     );
   }
@@ -52,7 +54,7 @@ export async function DELETE(
 
   if (!targetMember[0]) {
     return NextResponse.json(
-      { error: "Target user is not a member of your crew." },
+      { error: messages.api.crewMemberNotFound },
       { status: 404 }
     );
   }

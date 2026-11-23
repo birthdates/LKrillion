@@ -227,7 +227,7 @@ export default function UnlimitedPage() {
           session?: UnlimitedSession;
         };
         if (!res.ok) {
-          throw new Error(data.error ?? "Could not start Unlimited dive");
+          throw new Error(data.error ?? messages.api.unlimitedStartFailed);
         }
         return data;
       });
@@ -244,7 +244,7 @@ export default function UnlimitedPage() {
       setKrillMotion("idle");
       setTimeout(() => inputRef.current?.focus(), 80);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start");
+      setError(e instanceof Error ? e.message : messages.api.unlimitedStartFailed);
       setIsInitialDescending(false);
       setKrillMotion("idle");
     } finally {

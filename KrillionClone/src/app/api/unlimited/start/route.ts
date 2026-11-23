@@ -19,6 +19,7 @@ import {
 import { pruneExpiredUnlimitedGames } from "@/lib/game/unlimited-pool";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 const MAX_USER_HISTORY = 1000;
 
@@ -26,8 +27,9 @@ export async function POST(req: Request) {
   const ip = getClientIp(req);
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
-      { error: "Sign in with Google to play Unlimited Mode." },
+      { error: messages.api.signInToPlayUnlimited },
       { status: 401 }
     );
   }
@@ -200,10 +202,10 @@ export async function POST(req: Request) {
   }
 
   if (!chosenGame) {
+    const { messages } = await resolveServerI18n();
     return NextResponse.json(
       {
-        error:
-          "No Unlimited games in the pool yet. Add GEMINI_API_KEY to .env.local to auto-generate batches of 10.",
+        error: messages.api.unlimitedNoPool,
       },
       { status: 503 }
     );

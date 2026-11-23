@@ -3,11 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { crewMembers, crews } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
+  const { messages } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   const existingMember = await db
@@ -18,7 +20,7 @@ export async function POST(req: Request) {
 
   if (existingMember[0]) {
     return NextResponse.json(
-      { error: "You are already a member of a crew. Leave your current crew before joining another." },
+      { error: messages.api.crewAlreadyMemberJoin },
       { status: 400 }
     );
   }
@@ -28,12 +30,12 @@ export async function POST(req: Request) {
     const body = await req.json();
     inviteCode = (body.inviteCode ?? "").trim().toUpperCase();
   } catch {
-    return NextResponse.json({ error: "Invalid body." }, { status: 400 });
+    return NextResponse.json({ error: messages.api.invalidBody }, { status: 400 });
   }
 
   if (inviteCode.length !== 6) {
     return NextResponse.json(
-      { error: "Invite code must be 6 characters." },
+      { error: messages.api.crewInviteLength },
       { status: 400 }
     );
   }
@@ -47,7 +49,7 @@ export async function POST(req: Request) {
   const crew = crewRows[0];
   if (!crew) {
     return NextResponse.json(
-      { error: "No crew found with that invite code." },
+      { error: messages.api.crewNotFoundCode },
       { status: 404 }
     );
   }
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
   const currentCount = Number(countRes[0]?.count ?? 0);
   if (currentCount >= 15) {
     return NextResponse.json(
-      { error: "This crew is already at maximum capacity (15 divers)." },
+      { error: messages.api.crewFull },
       { status: 409 }
     );
   }

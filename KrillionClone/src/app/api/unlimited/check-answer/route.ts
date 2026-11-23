@@ -22,13 +22,15 @@ import {
 } from "@/lib/game/normalize";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
+  const { messages } = await resolveServerI18n();
   const ip = getClientIp(req);
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
     return NextResponse.json(
-      { error: "Sign in with Google to play Unlimited Mode." },
+      { error: messages.api.signInToPlayUnlimited },
       { status: 401 }
     );
   }
@@ -54,7 +56,7 @@ export async function POST(req: Request) {
 
   if (!body.runId || !body.promptId) {
     return NextResponse.json(
-      { error: "runId and promptId are required." },
+      { error: messages.api.invalidBody },
       { status: 400 }
     );
   }
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
 
   if (!session || session.status !== "active") {
     return NextResponse.json(
-      { error: "Active unlimited session not found." },
+      { error: messages.api.unlimitedSessionNotFound },
       { status: 404 }
     );
   }
@@ -88,7 +90,7 @@ export async function POST(req: Request) {
   const currentPrompt = gamePrompts[session.currentRound];
   if (!currentPrompt || currentPrompt.id !== body.promptId) {
     return NextResponse.json(
-      { error: "Prompt does not match current round." },
+      { error: messages.api.promptMismatch },
       { status: 409 }
     );
   }
@@ -98,7 +100,7 @@ export async function POST(req: Request) {
   // Sub-second bot protection: physically impossible human typist check
   if (session.roundStartedAt && now - session.roundStartedAt < 300 && body.answer?.trim()) {
     return NextResponse.json(
-      { error: "Submission too fast. Please take a breath." },
+      { error: messages.api.submissionTooFast },
       { status: 429 }
     );
   }

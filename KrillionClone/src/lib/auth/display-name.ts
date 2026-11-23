@@ -1,3 +1,5 @@
+import type { TranslationKey, TranslationVars } from "@/lib/i18n/types";
+
 export const DISPLAY_NAME_REGEX =
   /^(?=.{3,16}$)(?=.*[A-Za-z])(?!.*[_ ]{2})[A-Za-z0-9](?:[A-Za-z0-9_ ]*[A-Za-z0-9])?$/;
 
@@ -37,7 +39,12 @@ export interface DisplayNameValidation {
   error?: string;
 }
 
-export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
+type TranslatorFn = (key: TranslationKey, vars?: TranslationVars) => string;
+
+export function validateDisplayNameLocal(
+  raw: string,
+  t?: TranslatorFn
+): DisplayNameValidation {
   const trimmed = raw.trim();
   const normalized = trimmed.toLowerCase();
 
@@ -46,16 +53,21 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error: `Display name must be at least 3 characters (currently ${trimmed.length}). Add more letters or numbers.`,
+      error: t
+        ? t("api.displayNameTooShort", { len: trimmed.length })
+        : `Display name must be at least 3 characters (currently ${trimmed.length}). Add more letters or numbers.`,
     };
   }
 
   if (trimmed.length > 16) {
+    const excess = trimmed.length - 16;
     return {
       valid: false,
       trimmed,
       normalized,
-      error: `Display name must be 16 characters or fewer (currently ${trimmed.length}). Shorten it by ${trimmed.length - 16} character(s).`,
+      error: t
+        ? t("api.displayNameTooLong", { len: trimmed.length, excess })
+        : `Display name must be 16 characters or fewer (currently ${trimmed.length}). Shorten it by ${excess} character(s).`,
     };
   }
 
@@ -64,8 +76,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error:
-        "Use only English letters (A–Z), numbers (0–9), spaces, or underscores (_). Remove punctuation, emojis, or special symbols.",
+      error: t
+        ? t("api.displayNameInvalidChars")
+        : "Use only English letters (A–Z), numbers (0–9), spaces, or underscores (_). Remove punctuation, emojis, or special symbols.",
     };
   }
 
@@ -74,8 +87,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error:
-        "Display name cannot start or end with an underscore (_). Move or remove the leading/trailing underscore.",
+      error: t
+        ? t("api.displayNameEdgeUnderscore")
+        : "Display name cannot start or end with an underscore (_). Move or remove the leading/trailing underscore.",
     };
   }
 
@@ -84,8 +98,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error:
-        "Avoid consecutive spaces or underscores (like '__' or two spaces in a row). Use a single space or underscore instead.",
+      error: t
+        ? t("api.displayNameConsecutiveSep")
+        : "Avoid consecutive spaces or underscores (like '__' or two spaces in a row). Use a single space or underscore instead.",
     };
   }
 
@@ -94,8 +109,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error:
-        "Include at least one letter (A–Z). Purely numeric names aren't allowed.",
+      error: t
+        ? t("api.displayNameNeedsLetter")
+        : "Include at least one letter (A–Z). Purely numeric names aren't allowed.",
     };
   }
 
@@ -104,8 +120,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
       valid: false,
       trimmed,
       normalized,
-      error:
-        "Display name must be 3–16 characters using letters, numbers, single spaces, or underscores, with at least one letter.",
+      error: t
+        ? t("api.displayNameFormat")
+        : "Display name must be 3–16 characters using letters, numbers, single spaces, or underscores, with at least one letter.",
     };
   }
 
@@ -116,8 +133,9 @@ export function validateDisplayNameLocal(raw: string): DisplayNameValidation {
         valid: false,
         trimmed,
         normalized,
-        error:
-          "That display name contains a restricted or inappropriate word. Please choose a different name.",
+        error: t
+          ? t("api.displayNameBlocked")
+          : "That display name contains a restricted or inappropriate word. Please choose a different name.",
       };
     }
   }

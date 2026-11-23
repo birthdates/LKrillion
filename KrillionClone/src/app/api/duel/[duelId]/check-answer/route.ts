@@ -12,16 +12,18 @@ import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getDivePrompts, matchPromptAnswer } from "@/lib/game/dive-engine";
 import { formatCanonicalAnswer, shouldConfirmCorrection } from "@/lib/game/normalize";
 import { GAME_CONFIG } from "@/lib/game/constants";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ duelId: string }> }
 ) {
+  const { messages } = await resolveServerI18n();
   const { duelId } = await params;
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
     return NextResponse.json(
-      { error: "You must be logged in to play a duel." },
+      { error: messages.api.signInToPlayDuel },
       { status: 401 }
     );
   }
@@ -36,19 +38,19 @@ export async function POST(
 
   const duel = duelRows[0];
   if (!duel) {
-    return NextResponse.json({ error: "Duel not found." }, { status: 404 });
+    return NextResponse.json({ error: messages.api.duelNotFound }, { status: 404 });
   }
 
   if (duel.opponentId !== userId) {
     return NextResponse.json(
-      { error: "You are not the registered opponent for this duel." },
+      { error: messages.api.notDuelOpponent },
       { status: 403 }
     );
   }
 
   if (duel.status === "completed") {
     return NextResponse.json(
-      { error: "This duel has already been completed." },
+      { error: messages.api.duelAlreadyCompleted },
       { status: 409 }
     );
   }
@@ -63,7 +65,7 @@ export async function POST(
 
   if (body.roundIndex === undefined || !body.promptId) {
     return NextResponse.json(
-      { error: "roundIndex and promptId are required." },
+      { error: messages.api.invalidBody },
       { status: 400 }
     );
   }
@@ -72,7 +74,7 @@ export async function POST(
   const currentPrompt = divePrompts[body.roundIndex];
   if (!currentPrompt || currentPrompt.id !== body.promptId) {
     return NextResponse.json(
-      { error: "Prompt does not match current round." },
+      { error: messages.api.promptMismatch },
       { status: 400 }
     );
   }

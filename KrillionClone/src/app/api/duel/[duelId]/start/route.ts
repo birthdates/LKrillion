@@ -5,16 +5,18 @@ import { db } from "@/lib/db";
 import { duels } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
 import { getDivePrompts } from "@/lib/game/dive-engine";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function POST(
   _req: Request,
   { params }: { params: Promise<{ duelId: string }> }
 ) {
+  const { messages } = await resolveServerI18n();
   const { duelId } = await params;
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
     return NextResponse.json(
-      { error: "You must be logged in to accept a duel." },
+      { error: messages.api.signInToAcceptDuel },
       { status: 401 }
     );
   }
@@ -29,12 +31,12 @@ export async function POST(
 
   const duel = duelRows[0];
   if (!duel) {
-    return NextResponse.json({ error: "Duel not found." }, { status: 404 });
+    return NextResponse.json({ error: messages.api.duelNotFound }, { status: 404 });
   }
 
   if (duel.challengerId === userId) {
     return NextResponse.json(
-      { error: "You cannot duel yourself." },
+      { error: messages.api.cannotDuelSelf },
       { status: 400 }
     );
   }
@@ -42,21 +44,21 @@ export async function POST(
   const now = Date.now();
   if (now > duel.expiresAt || duel.status === "expired") {
     return NextResponse.json(
-      { error: "This duel challenge has expired (12h limit)." },
+      { error: messages.api.duelExpired },
       { status: 410 }
     );
   }
 
   if (duel.status === "completed") {
     return NextResponse.json(
-      { error: "This duel has already been completed." },
+      { error: messages.api.duelAlreadyCompleted },
       { status: 409 }
     );
   }
 
   if (duel.opponentId && duel.opponentId !== userId) {
     return NextResponse.json(
-      { error: "Another player has already accepted this duel." },
+      { error: messages.api.duelAlreadyAccepted },
       { status: 409 }
     );
   }

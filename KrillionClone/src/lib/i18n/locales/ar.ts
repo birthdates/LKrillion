@@ -479,6 +479,99 @@ const ar = {
     returnToday: "← العودة إلى غوص اليوم",
     playToday: "← العب غوص اليوم",
   },
+  api: {
+    unauthorized: "غير مصرّح.",
+    signInRequired: "يلزم تسجيل الدخول.",
+    invalidBody: "محتوى الطلب غير صالح.",
+    invalidGamePayload: "بيانات اللعبة غير صالحة.",
+    signInToArchive: "سجّل الدخول بحساب Google لحفظ الألعاب في أرشيفك.",
+    signInToExploreArchive: "سجّل الدخول بحساب Google لاستكشاف خزنة الأرشيف.",
+    signInToPlayUnlimited: "سجّل الدخول بحساب Google للعب الوضع اللامحدود.",
+    signInForDisplayName: "سجّل الدخول بحساب Google قبل تعيين اسم العرض.",
+    signInToCreateDuel: "يجب تسجيل الدخول لإنشاء مبارزة.",
+    signInToAcceptDuel: "يجب تسجيل الدخول لقبول مبارزة.",
+    signInToPlayDuel: "يجب تسجيل الدخول للعب مبارزة.",
+    displayNameCooldown:
+      "يمكن تغيير اسم العرض مرة واحدة فقط كل 30 يومًا. يمكنك تغييره مجددًا بعد {days} ({date}).",
+    displayNameTooShort:
+      "يجب أن يكون اسم العرض 3 أحرف على الأقل (حاليًا {len}). أضف المزيد من الحروف أو الأرقام.",
+    displayNameTooLong:
+      "يجب ألا يتجاوز اسم العرض 16 حرفًا (حاليًا {len}). اختصره بمقدار {excess} حرف/أحرف.",
+    displayNameInvalidChars:
+      "استخدم فقط الحروف الإنجليزية (A–Z) أو الأرقام (0–9) أو المسافات أو الشرطة السفلية (_). أزل علامات الترقيم أو الرموز.",
+    displayNameEdgeUnderscore:
+      "لا يمكن أن يبدأ اسم العرض أو ينتهي بشرطة سفلية (_).",
+    displayNameConsecutiveSep:
+      "تجنّب المسافات أو الشرطات السفلية المتتالية (مثل '__'). استخدم واحدة فقط.",
+    displayNameNeedsLetter:
+      "أدرج حرفًا إنجليزيًا واحدًا على الأقل (A–Z). الأسماء الرقمية فقط غير مسموح بها.",
+    displayNameFormat:
+      "يجب أن يتكون اسم العرض من 3 إلى 16 حرفًا باستخدام الحروف أو الأرقام أو مسافات مفردة أو شرطة سفلية مع حرف واحد على الأقل.",
+    displayNameBlocked:
+      "يحتوي اسم العرض هذا على كلمة محظورة أو غير لائقة. يرجى اختيار اسم آخر.",
+    displayNameInvalid: "اسم العرض غير صالح.",
+    displayNameTaken:
+      "اسم العرض \"{name}\" مستخدم بالفعل (دون تمييز لحالة الأحرف). يرجى اختيار اسم آخر.",
+    displayNameSaveFailed: "تعذر حفظ اسم العرض.",
+    finishDailyBeforeDuel:
+      "يجب إنهاء غوصك اليومي قبل تحدي صديق.",
+    noDiveResultsForRun: "لم يتم العثور على نتائج لهذا الغوص.",
+    duelNotFound: "المبارزة غير موجودة.",
+    cannotDuelSelf: "لا يمكنك مبارزة نفسك.",
+    duelExpired: "انتهت صلاحية تحدي المبارزة هذا (الحد الأقصى 12 ساعة).",
+    duelAlreadyCompleted: "اكتملت هذه المبارزة بالفعل.",
+    duelAlreadyAccepted: "قبل لاعب آخر هذه المبارزة بالفعل.",
+    notDuelOpponent: "لست الخصم المسجّل لهذه المبارزة.",
+    promptMismatch: "السؤال لا يطابق الجولة الحالية.",
+    duelLoadFailed: "تعذر تحميل المبارزة. تحقق من اتصالك بالشبكة.",
+    duelAcceptFailed: "تعذر قبول المبارزة.",
+    duelStartFailed: "فشل بدء المبارزة.",
+    duelEvalFailed: "فشل التقييم.",
+    duelSubmitFailed: "فشل إرسال الإجابة.",
+    crewAlreadyMemberJoin:
+      "أنت بالفعل عضو في طاقم. غادر طاقمك الحالي قبل الانضمام إلى آخر.",
+    crewAlreadyMemberCreate:
+      "أنت بالفعل عضو في طاقم. غادر طاقمك قبل إنشاء طاقم جديد.",
+    crewInviteLength: "يجب أن يتكون رمز الدعوة من 6 أحرف.",
+    crewNotFoundCode: "لم يتم العثور على طاقم بهذا الرمز.",
+    crewFull: "وصل هذا الطاقم إلى السعة القصوى (15 غواصًا).",
+    crewNameLength: "يجب أن يكون اسم الطاقم بين 3 و20 حرفًا.",
+    crewNameChars: "يمكن أن يحتوي اسم الطاقم على حروف وأرقام ومسافات فقط.",
+    crewNameTaken: "اسم الطاقم \"{name}\" مستخدم بالفعل.",
+    crewInviteGenFailed:
+      "تعذر إنشاء رمز دعوة فريد. يرجى المحاولة مرة أخرى.",
+    crewCaptainRenameOnly: "قائد الطاقم فقط يمكنه إعادة تسمية الطاقم.",
+    crewCaptainKickOnly: "قائد الطاقم فقط يمكنه طرد الأعضاء.",
+    crewCaptainNoSelfKick:
+      "لا يمكن للقادة طرد أنفسهم. غادر الطاقم بدلًا من ذلك.",
+    crewMemberNotFound: "المستخدم المستهدف ليس عضوًا في طاقمك.",
+    crewNotInCrew: "لست عضوًا في أي طاقم حاليًا.",
+    crewJoinFailed: "فشل الانضمام إلى الطاقم.",
+    crewCreateFailed: "فشل إنشاء الطاقم.",
+    crewRenameFailed: "فشل إعادة تسمية الطاقم.",
+    crewLeaveFailed: "فشل مغادرة الطاقم.",
+    crewKickFailed: "فشل طرد العضو.",
+    crewChallengeNeedDaily:
+      "أكمل غوص اليوم اليومي أولًا لإرسال تحدٍ!",
+    crewChallengeFailed: "فشل إنشاء رابط التحدي.",
+    bountyRerollUsed: "تم استخدام التبديل اليومي بالفعل (الحد 1 يوميًا).",
+    bountyNotFound: "لم يتم العثور على المكافأة.",
+    bountyAlreadyCompleted: "لا يمكن تبديل مكافأة مكتملة بالفعل.",
+    bountyNoTemplates: "لا توجد قوالب مكافآت متاحة للتبديل.",
+    unlimitedNoPool:
+      "لا توجد ألعاب لامحدودة في المخزون بعد. أضف GEMINI_API_KEY إلى .env.local لتوليد دفعات من 10 تلقائيًا.",
+    unlimitedStartFailed: "تعذر بدء الغوص اللامحدود.",
+    unlimitedSessionNotFound: "لم يتم العثور على جلسة لامحدودة نشطة.",
+    submissionTooFast: "الإرسال سريع جدًا. التقط أنفاسك.",
+    completeDiveFirst: "أكمل الغوص أولًا.",
+    completeDiveBeforeReveal:
+      "أكمل الغوص قبل عرض الإجابات المكشوفة.",
+    answersRevealAfterDive:
+      "لا تُكشف الإجابات إلا بعد إكمال الغوص.",
+    noDailyDivesSeeded: "لم تتم تهيئة الغوصات اليومية بعد. شغّل `npm run seed`.",
+    noDailyDiveFound: "لم يتم العثور على غوص يومي.",
+    diveHasNoPrompts: "لا يحتوي هذا الغوص على أسئلة.",
+  },
 } as const satisfies LocaleMessages;
 
 export default ar;

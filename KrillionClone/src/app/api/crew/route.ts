@@ -16,6 +16,7 @@ import {
   getCrewMilestoneTier,
   normalizeCrewName,
 } from "@/lib/game/crews";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET() {
   const authUser = await getAuthenticatedUser();
@@ -160,9 +161,10 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const { messages, t } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   // Check if user already in a crew
@@ -174,7 +176,7 @@ export async function POST(req: Request) {
 
   if (existingMember[0]) {
     return NextResponse.json(
-      { error: "You are already a member of a crew. Leave your crew before creating a new one." },
+      { error: messages.api.crewAlreadyMemberCreate },
       { status: 400 }
     );
   }
@@ -184,19 +186,19 @@ export async function POST(req: Request) {
     const body = await req.json();
     name = (body.name ?? "").trim();
   } catch {
-    return NextResponse.json({ error: "Invalid body." }, { status: 400 });
+    return NextResponse.json({ error: messages.api.invalidBody }, { status: 400 });
   }
 
   if (name.length < 3 || name.length > 20) {
     return NextResponse.json(
-      { error: "Crew name must be between 3 and 20 characters." },
+      { error: messages.api.crewNameLength },
       { status: 400 }
     );
   }
 
   if (!/^[a-zA-Z0-9 ]+$/.test(name)) {
     return NextResponse.json(
-      { error: "Crew name can only contain letters, numbers, and spaces." },
+      { error: messages.api.crewNameChars },
       { status: 400 }
     );
   }
@@ -212,7 +214,7 @@ export async function POST(req: Request) {
 
   if (existingName[0]) {
     return NextResponse.json(
-      { error: `Crew name "${name}" is already taken.` },
+      { error: t("api.crewNameTaken", { name }) },
       { status: 409 }
     );
   }
@@ -237,7 +239,7 @@ export async function POST(req: Request) {
 
   if (!inviteCode) {
     return NextResponse.json(
-      { error: "Could not generate unique invite code. Please try again." },
+      { error: messages.api.crewInviteGenFailed },
       { status: 500 }
     );
   }
@@ -267,9 +269,10 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const { messages, t } = await resolveServerI18n();
   const authUser = await getAuthenticatedUser();
   if (!authUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: messages.api.unauthorized }, { status: 401 });
   }
 
   const memberRows = await db
@@ -283,7 +286,7 @@ export async function PATCH(req: Request) {
 
   if (!memberRows[0] || memberRows[0].role !== "captain") {
     return NextResponse.json(
-      { error: "Only the crew Captain can rename the crew." },
+      { error: messages.api.crewCaptainRenameOnly },
       { status: 403 }
     );
   }
@@ -295,19 +298,19 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     name = (body.name ?? "").trim();
   } catch {
-    return NextResponse.json({ error: "Invalid body." }, { status: 400 });
+    return NextResponse.json({ error: messages.api.invalidBody }, { status: 400 });
   }
 
   if (name.length < 3 || name.length > 20) {
     return NextResponse.json(
-      { error: "Crew name must be between 3 and 20 characters." },
+      { error: messages.api.crewNameLength },
       { status: 400 }
     );
   }
 
   if (!/^[a-zA-Z0-9 ]+$/.test(name)) {
     return NextResponse.json(
-      { error: "Crew name can only contain letters, numbers, and spaces." },
+      { error: messages.api.crewNameChars },
       { status: 400 }
     );
   }
@@ -328,7 +331,7 @@ export async function PATCH(req: Request) {
 
   if (existingName[0]) {
     return NextResponse.json(
-      { error: `Crew name "${name}" is already taken.` },
+      { error: t("api.crewNameTaken", { name }) },
       { status: 409 }
     );
   }
