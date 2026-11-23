@@ -1,8 +1,49 @@
 import type { NextConfig } from "next";
 
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+const BASE_SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+];
+
+const SECURITY_HEADERS = IS_PRODUCTION
+  ? [
+      ...BASE_SECURITY_HEADERS,
+      {
+        key: "Strict-Transport-Security",
+        value: "max-age=63072000; includeSubDomains; preload",
+      },
+    ]
+  : BASE_SECURITY_HEADERS;
+
+const IMMUTABLE_CACHE_HEADER = [
+  { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+];
+
+const ASSET_SWR_CACHE_HEADER = [
+  {
+    key: "Cache-Control",
+    value: "public, max-age=86400, stale-while-revalidate=604800",
+  },
+];
+
 const nextConfig: NextConfig = {
+  output: "standalone",
+  poweredByHeader: false,
+  reactStrictMode: true,
   devIndicators: false,
   productionBrowserSourceMaps: false,
+  compiler: {
+    removeConsole: IS_PRODUCTION
+      ? { exclude: ["error", "warn", "info"] }
+      : false,
+  },
   images: {
     unoptimized: true,
   },
@@ -21,6 +62,16 @@ const nextConfig: NextConfig = {
     parallelServerCompiles: true,
     parallelServerBuildTraces: true,
     webpackMemoryOptimizations: true,
+  },
+  async headers() {
+    return [
+      { source: "/(.*)", headers: SECURITY_HEADERS },
+      { source: "/fonts/:path*", headers: IMMUTABLE_CACHE_HEADER },
+      { source: "/tiers/:path*", headers: ASSET_SWR_CACHE_HEADER },
+      { source: "/buddy-fx/:path*", headers: ASSET_SWR_CACHE_HEADER },
+      { source: "/gen/:path*", headers: ASSET_SWR_CACHE_HEADER },
+      { source: "/:file(.*\\.(?:png|webp|ico|svg))", headers: ASSET_SWR_CACHE_HEADER },
+    ];
   },
 };
 

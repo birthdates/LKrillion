@@ -358,7 +358,7 @@ export async function healPromptSlot(
   forcedArchetype?: PromptArchetype
 ): Promise<GeneratedPromptResult> {
   const promptId = `${targetDate}:p${roundIndex + 1}`;
-  console.log(`[Heal] Healing slot ${roundIndex + 1} (${promptId}) for ${targetDate}...`);
+  console.info(`[Heal] Healing slot ${roundIndex + 1} (${promptId}) for ${targetDate}...`);
 
   // 1. Fetch recent subtopics to avoid repetition
   const recentKeys = await getRecentSubtopicKeys(targetDate);
@@ -431,7 +431,7 @@ export async function healPromptSlot(
   await cacheDel(`dive:active:${targetDate}`);
   await cacheDel("dive:active:today");
 
-  console.log(
+  console.info(
     `[Heal] ✓ Slot ${roundIndex + 1} healed with ${answers.length} answers in category "${chosenTheme.category}"`
   );
 

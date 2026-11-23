@@ -193,7 +193,7 @@ export async function runDatasetSync(
   options: SyncOptions,
   deps: RunSyncDeps = {}
 ): Promise<SyncSummary> {
-  const log = deps.logger ?? ((msg: string) => console.log(msg));
+  const log = deps.logger ?? ((msg: string) => console.info(msg));
   const client =
     deps.client ??
     createHttpClient({

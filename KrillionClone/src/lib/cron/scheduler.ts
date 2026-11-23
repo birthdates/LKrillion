@@ -76,7 +76,7 @@ export async function runScheduledCheck() {
         : addDays(latestDive.date, 1);
     const startDayNumber = latestDive ? latestDive.dayNumber + 1 : 128;
 
-    console.log(
+    console.info(
       `[LKrillion Scheduler] Generating daily dives starting ${startDate} (Dive #${startDayNumber})...`
     );
 
@@ -94,7 +94,7 @@ export async function runScheduledCheck() {
         set: { value: mostRecentFriday, updatedAt: Date.now() },
       });
 
-    console.log(
+    console.info(
       `[LKrillion Scheduler] Generated ${created} daily dives in PostgreSQL.`
     );
   } catch (err) {
@@ -129,11 +129,11 @@ export function startDailyScheduler() {
   // Exact 12:00 AM EST (05:00 UTC) daily trigger
   const scheduleMidnightTrigger = () => {
     const delay = getMsUntilNextMidnightEst();
-    console.log(
+    console.info(
       `[LKrillion Scheduler] Next 12:00 AM EST dive reset scheduled in ${Math.round(delay / 60000)} minutes.`
     );
     setTimeout(async () => {
-      console.log(
+      console.info(
         `[LKrillion Scheduler] 12:00 AM EST triggered! Invalidating cache and ensuring dives...`
       );
       try {
