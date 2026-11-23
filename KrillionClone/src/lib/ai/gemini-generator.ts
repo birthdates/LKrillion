@@ -261,7 +261,7 @@ export async function generateOrRerollPrompt(
     );
 
     try {
-      const retryPrompt = `You are generating a single expansive replacement round with 65–85 valid answers (Round ${roundIndex + 1}) for LKrillion in category "${category}".
+      const retryPrompt = `You are generating a single expansive replacement round with 150–280 valid answers (Round ${roundIndex + 1}) for LKrillion in category "${category}".
 The previous candidate failed validation: ${validation.reasons.join("; ")}.
 
 ${getPromptGenerationRules()}

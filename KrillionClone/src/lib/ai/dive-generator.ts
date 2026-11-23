@@ -135,11 +135,11 @@ export async function generateSinglePromptAnswers(
 - "tooclever": 5 to 8 tricky trap answers (+15 pts).
 - "schooler": 5 to 8 common answers (+30 pts).
 - "plankton": 5 to 8 universally recognizable blurt-out answers (+10 pts, e.g. France, Finland, Fiji) to PROTECT DAILY STREAKS.`
-    : `TARGET TIERS FOR THIS EXPANSIVE PROMPT (total 150 to 220 answers):
-- "krillion": 6 to 14 trench-floor gems (+100 pts) - hyper-obscure, ultra-niche arcana.
-- "deepcut": 45 to 70 deep lore answers (+85 pts) - specific named weapons, quest rewards, franchise lore, cult favorites (e.g. Wunderwaffe DG-2, Wabbajack, Soul Reaver, Timor-Leste, Comoros, Vanuatu, Custom Robo).
-- "rare": 45 to 70 franchise-staple answers (+60 pts) - recognizable to gamers, fans, or geography enthusiasts (e.g. Needler, Energy Sword, Gravity Gun, Hidden Blade, Keyblade, Blades of Chaos, Bahrain, Brunei, Fiji, Maldives, Fire Emblem, Pikmin).
-- "tooclever": 12 to 20 false-obscurity trap answers (+15 pts) - gotchas and clichés (e.g. BFG 9000, Portal Gun, Death Star, Greenland, Puerto Rico).
+    : `TARGET TIERS FOR THIS EXPANSIVE PROMPT (total 180 to 280 answers):
+- "krillion": 10 to 20 trench-floor gems (+100 pts) - hyper-obscure, real, verifiable niche arcana.
+- "deepcut": 60 to 95 deep lore answers (+85 pts) - specific named weapons, quest rewards, franchise lore, cult favorites (e.g. Wunderwaffe DG-2, Wabbajack, Soul Reaver, Timor-Leste, Comoros, Vanuatu, Custom Robo).
+- "rare": 55 to 85 franchise-staple answers (+60 pts) - recognizable to gamers, fans, or geography enthusiasts (e.g. Needler, Energy Sword, Gravity Gun, Hidden Blade, Keyblade, Blades of Chaos, Bahrain, Brunei, Fiji, Maldives, Fire Emblem, Pikmin).
+- "tooclever": 12 to 22 false-obscurity trap answers (+15 pts) - gotchas and clichés (e.g. BFG 9000, Portal Gun, Death Star, Greenland, Puerto Rico).
 - "schooler": 25 to 36 common answers (+30 pts) - standard pop-culture/geography (e.g. Master Sword, Buster Sword, Phaser, Ray Gun, Indonesia, Philippines, Cuba, Metroid, Donkey Kong).
 - "plankton": 14 to 22 universally obvious blurt-outs (+10 pts) - anyone knows these (e.g. Lightsaber, Mjolnir, Batarang, Captain America's Shield, Japan, United Kingdom, Australia, Super Mario, Pokemon, Zelda) to PROTECT DAILY STREAKS.`;
 

@@ -30,7 +30,7 @@ export interface TierCounts {
 
 export type PoolSizeCategory = "constrained" | "small" | "medium" | "large";
 
-export const MINIMUM_EXPANSIVE_ANSWERS = 50;
+export const MINIMUM_EXPANSIVE_ANSWERS = 100;
 export const MINIMUM_CONSTRAINED_ANSWERS = 26;
 
 export const REQUIRED_TIERS: ReadonlyArray<Exclude<TierId, "miss">> = [
@@ -198,22 +198,22 @@ export function getPromptGenerationRules(): string {
    - Prompts MUST have well-defined, bounded criteria with roughly 150 to 500 real possibilities (e.g. "Name a fictional weapon", "Name a Greek or Norse mythical monster", "Name an Olympic Figure Skating singles gold medalist", "Name a 1990s sci-fi movie", "Name an orchestral musical instrument").
    - Narrow, closed-set questions (e.g. "Planets in the solar system", "Countries bordering Brazil", "Actors who played James Bond") are strictly FORBIDDEN.
 
-2. **Large Answer Bank (150–220 Answers Target)**:
-   - Every expansive prompt MUST contain at least 50 valid answers (target 150–220 answers).
+2. **Large Answer Bank (180–280 Answers Target)**:
+   - Every expansive prompt MUST contain at least 100 valid answers (target 180–280 answers) so real niche guesses hit the local bank immediately.
 
 3. **Reverse-Cascade Generation (Rarest First)**:
-   - **"krillion" (One in a Krillion, 100 pts) [6–14 answers]**:
-     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Tuvalu", "Nauru").
-   - **"deepcut" (85 pts) [45–70 answers]**:
-     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, quest rewards, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe DG-2", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "Timor-Leste", "Comoros", "Vanuatu"). Target 45–70 answers!
-   - **"rare" (60 pts) [45–70 answers]**:
-     FRANCHISE STAPLES & SOLID ENTHUSIAST PICKS. Distinctive franchise weapons, regional nations, or famous works recognizable to medium enthusiasts (e.g. "Needler", "Energy Sword", "Gravity Gun", "Hidden Blade", "Keyblade", "Blades of Chaos", "Frostmourne", "Ashbringer", "Bahrain", "Brunei", "Fiji", "Maldives", "Fire Emblem", "Pikmin"). Target 45–70 answers!
-   - **"tooclever" (15 pts) [12–20 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky, or non-sovereign territories (e.g. "BFG 9000", "Portal Gun", "Excalibur II", "Greenland", "Puerto Rico").
+   - **"krillion" (One in a Krillion, 100 pts) [10–20 answers]**:
+     ELITE TRENCH-FLOOR GEMS. Ultra-obscure, real niche cult media, forgotten indie work, or deep cult arcana that only 1 in a million trivia players know (e.g. "Chenqing", "AUTOMAGIC.exe", "The Lazy Gun", "Tuvalu", "Nauru").
+   - **"deepcut" (85 pts) [60–95 answers]**:
+     HARDCORE TRIVIA PICKS & FRANCHISE DEEP LORE. Specific named items, quest rewards, cult favorites, or secret lore that dedicated fans of the genre or media know and feel proud of guessing, but casual players don't (e.g. "Wunderwaffe DG-2", "Wabbajack", "Soul Reaver", "Gungnir", "Masamune", "Blade of Olympus", "Monado", "Rebellion", "Binturong", "Timor-Leste", "Comoros", "Vanuatu"). Target 60–95 answers!
+   - **"rare" (60 pts) [55–85 answers]**:
+     FRANCHISE STAPLES & SOLID ENTHUSIAST PICKS. Distinctive franchise weapons, regional nations, or famous works recognizable to medium enthusiasts (e.g. "Needler", "Energy Sword", "Gravity Gun", "Hidden Blade", "Keyblade", "Blades of Chaos", "Frostmourne", "Ashbringer", "Bahrain", "Brunei", "Fiji", "Maldives", "Fire Emblem", "Pikmin"). Target 55–85 answers!
+   - **"tooclever" (15 pts) [12–22 answers]**: THE FALSE OBSCURITY TRAP. Clichés players guess thinking they are sneaky, or non-sovereign territories (e.g. "BFG 9000", "Portal Gun", "Excalibur II", "Greenland", "Puerto Rico").
    - **"schooler" (30 pts) [25–36 answers]**: Solid mid-tier, common/well-known answers (e.g. "Master Sword", "Buster Sword", "Phaser", "Ray Gun", "Crowbar", "Indonesia", "Philippines", "Cuba", "Metroid", "Donkey Kong").
    - **"plankton" (10 pts) [14–22 answers]**: Obvious default blurt-outs anyone on the street knows (e.g. "Lightsaber", "Excalibur", "Mjolnir", "Batarang", "Captain America's Shield", "Japan", "United Kingdom", "Australia", "Super Mario", "Pokemon").
 
 4. **Guaranteed 6 Tiers**:
-   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 2 (target 6–14), deepcut >= 15 (target 45–70), rare >= 15 (target 45–70), tooclever >= 5 (target 12–20), schooler >= 8 (target 25–36), plankton >= 5 (target 14–22).
+   - EVERY prompt MUST have answers in ALL 6 tiers: krillion >= 4 (target 10–20), deepcut >= 30 (target 60–95), rare >= 25 (target 55–85), tooclever >= 5 (target 12–22), schooler >= 10 (target 25–36), plankton >= 6 (target 14–22).
 
 5. **Formatting**:
    - "canonical": Title case for proper nouns / titles, sentence case for general items.

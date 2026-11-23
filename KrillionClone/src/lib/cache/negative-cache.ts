@@ -1,4 +1,7 @@
+import { cacheGet, cacheSet } from "@/lib/cache/cache";
+
 export const DEFAULT_NEGATIVE_CACHE_TTL_MS = 3_600_000;
+export const DEFAULT_NEGATIVE_CACHE_REDIS_TTL_SEC = 86_400;
 export const DEFAULT_NEGATIVE_CACHE_MAX_ENTRIES = 10_000;
 
 export interface NegativeMissCacheOptions {
@@ -120,4 +123,32 @@ export function clearNegativeMissCache(promptId?: string): void {
 
 export function getNegativeCacheSize(): number {
   return defaultNegativeMissCache.size;
+}
+
+function buildRedisNegKey(promptId: string, normalizedGuess: string): string {
+  return `negmiss:v1:${promptId}:${normalizedGuess}`;
+}
+
+export async function isNegativeCachedAsync(
+  promptId: string,
+  normalizedGuess: string
+): Promise<boolean> {
+  if (defaultNegativeMissCache.has(promptId, normalizedGuess)) {
+    return true;
+  }
+  const hit = await cacheGet<boolean>(buildRedisNegKey(promptId, normalizedGuess));
+  if (hit) {
+    defaultNegativeMissCache.set(promptId, normalizedGuess);
+    return true;
+  }
+  return false;
+}
+
+export async function recordNegativeMissAsync(
+  promptId: string,
+  normalizedGuess: string,
+  ttlSec: number = DEFAULT_NEGATIVE_CACHE_REDIS_TTL_SEC
+): Promise<void> {
+  defaultNegativeMissCache.set(promptId, normalizedGuess, ttlSec * 1000);
+  await cacheSet(buildRedisNegKey(promptId, normalizedGuess), true, ttlSec);
 }

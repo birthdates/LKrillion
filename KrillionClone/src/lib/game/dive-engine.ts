@@ -14,8 +14,8 @@ import { matchDatasetPrompt } from "@/lib/ai/dataset-matcher";
 import { judgeAnswerWithGeminiDetailed } from "@/lib/ai/gemini-judge";
 import { getOrSet } from "@/lib/cache/cache";
 import {
-  isNegativeCached,
-  recordNegativeMiss,
+  isNegativeCachedAsync,
+  recordNegativeMissAsync,
 } from "@/lib/cache/negative-cache";
 import { getTodayDiveDateStr } from "@/lib/time";
 
@@ -612,7 +612,7 @@ async function matchAnswerWithBank(
     return MISS_RESULT;
   }
 
-  if (isNegativeCached(promptId, norm)) {
+  if (await isNegativeCachedAsync(promptId, norm)) {
     return MISS_RESULT;
   }
 
@@ -637,7 +637,7 @@ async function matchAnswerWithBank(
     }
 
     if (judged.status === "invalid") {
-      recordNegativeMiss(promptId, norm);
+      void recordNegativeMissAsync(promptId, norm);
       return MISS_RESULT;
     }
 

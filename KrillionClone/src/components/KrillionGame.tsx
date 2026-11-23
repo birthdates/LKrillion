@@ -127,7 +127,19 @@ export default function KrillionGame({
   const rejectedGuessRef = useRef<string | null>(null);
   rejectedGuessRef.current = rejectedGuess;
   const [isEchoing, setIsEchoing] = useState(false);
+  const [isCheckingSlow, setIsCheckingSlow] = useState(false);
   const rejectedGuessesRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!submitting) {
+      setIsCheckingSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsCheckingSlow(true), 150);
+    return () => clearTimeout(timer);
+  }, [submitting]);
+
+  const showEchoPulse = isEchoing || isCheckingSlow;
 
   useEffect(() => {
     rejectedGuessesRef.current.clear();
@@ -1102,9 +1114,9 @@ export default function KrillionGame({
                             setPendingConfirmation(null);
                           }
                         }}
-                        placeholder={isEchoing ? t("game.echoing") : t("game.typeOneAnswer")}
+                        placeholder={showEchoPulse ? t("game.echoing") : t("game.typeOneAnswer")}
                         className={`flex-1 bg-abyss/90 border-2 px-4 py-3 text-2xl text-foam placeholder:text-drift/60 focus:outline-none transition-all ${
-                          isEchoing
+                          showEchoPulse
                             ? "border-white animate-echo-pulse text-lumen-cyan"
                             : "border-lumen-cyan"
                         }`}
@@ -1113,12 +1125,12 @@ export default function KrillionGame({
                         type="submit"
                         disabled={submitting}
                         className={`px-6 py-3 text-abyss text-2xl tracking-widest cursor-pointer transition-all ${
-                          isEchoing
+                          showEchoPulse
                             ? "bg-lumen-cyan shadow-[0_0_20px_#4de3ff] animate-pulse"
                             : "bg-lumen-pink hover:opacity-90 disabled:opacity-50"
                         }`}
                       >
-                        {isEchoing ? t("game.echoButton") : t("game.diveButton")}
+                        {showEchoPulse ? t("game.echoButton") : t("game.diveButton")}
                       </button>
                     </div>
                     <div className="w-full h-1 bg-shallow overflow-hidden">

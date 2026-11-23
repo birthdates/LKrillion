@@ -1416,7 +1416,8 @@
                 `You are playing ${gameName}, an international word trivia game with 6 rarity tiers:`,
                 tierRubric,
                 'CRITICAL ANTI-CLICHE RULE: Avoid the Too Clever (15 pts) trap! When asked for obscure answers, do NOT pick the first 2-3 clever trivia cliches that immediately come to mind (e.g. Bhutan, Djibouti, Capybara, Platypus, Axolotl, Vantablack, Andorra)—other players and AIs pick those and only get 15 pts.',
-                'Think globally across every culture, language, country, religion, mythology, history, cuisine, and niche domain worldwide, while ensuring the answer is 100% real, verifiable, and strictly satisfies every constraint in the prompt.',
+                'STRICT FACTUAL ACCURACY RULE: NEVER invent, blend, or fabricate plausible-sounding scientific/Latin names or fake words, and NEVER pick an entity from the wrong category or biological kingdom (e.g., algae/plants when asked for an animal, or chemistry terms when asked for food). Every answer MUST be a real, documented entity you are 100% certain exists and strictly satisfies every constraint in the prompt.',
+                'Think globally across every culture, language, country, religion, mythology, history, cuisine, and niche domain worldwide.',
                 'Output ONLY the answer itself—no punctuation, no quotes, no explanations, no extra words.'
             ].join('\n');
 
