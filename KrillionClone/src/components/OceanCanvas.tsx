@@ -519,6 +519,25 @@ export default function OceanCanvas({
 
     let krillX = width * 0.14;
     let krillY = height * 0.72;
+    let krillClickSwimStartTime = 0;
+    let krillClickSwimDuration = 3.6;
+    let prevKrillX = krillX;
+    let prevKrillY = krillY;
+
+    const handleWindowClick = (e: MouseEvent | TouchEvent) => {
+      if (isLandingRef.current) return;
+      const clientX = "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
+      const clientY = "touches" in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
+      const dx = clientX - krillX;
+      const dy = clientY - krillY;
+      // Hitbox around the krill (approx 65px radius)
+      if (Math.hypot(dx, dy) <= 65) {
+        krillClickSwimStartTime = performance.now();
+        playSfx("sink");
+      }
+    };
+    window.addEventListener("click", handleWindowClick);
+    window.addEventListener("touchstart", handleWindowClick, { passive: true });
     let lastTime = performance.now();
     let descStartTime = 0;
     let lastDescText = "";
@@ -1877,27 +1896,55 @@ export default function OceanCanvas({
       if (!isLandingRef.current && (krillImg.complete || krillGoldImg.complete)) {
         const activeImg = isGoldKrill && krillGoldImg.complete ? krillGoldImg : krillImg;
         const motion = krillMotionRef.current;
-        const targetKrillX = desc
-          ? width * 0.56
-          : Math.max(
-              75,
-              isTypingRef.current
-                ? width * 0.14 + Math.sin(t * 0.8) * 32
-                : width * 0.22 + Math.cos(t * 0.9) * 24
-            );
-        const targetKrillY = desc
-          ? height * 0.36 + Math.sin(t * 4) * 6
-          : motion === "ascending"
-            ? Math.max(40, height * 0.15)
-            : isTypingRef.current
-              ? height * 0.72 + Math.cos(t * 1.4) * 14
-              : height * 0.28 + Math.sin(t * 1.3) * 12;
 
-        krillX += (targetKrillX - krillX) * Math.min(1, dt * 3.5);
-        krillY += (targetKrillY - krillY) * Math.min(1, dt * 3.5);
+        // Check if user clicked the Krill to perform an interactive swim loop around the center UI
+        const clickSwimElapsed = (now - krillClickSwimStartTime) / 1000;
+        const isClickSwimming = clickSwimElapsed >= 0 && clickSwimElapsed < krillClickSwimDuration;
 
-        const tilt =
-          motion === "descending" || desc
+        let targetKrillX: number;
+        let targetKrillY: number;
+
+        if (isClickSwimming) {
+          // Playful figure-eight / loop-de-loop around the center prompt / reveal card
+          const swimP = clickSwimElapsed / krillClickSwimDuration;
+          const loopAngle = swimP * Math.PI * 2;
+          const centerX = width * 0.5;
+          const centerY = height * 0.48;
+          // Smooth wide orbital swim path around the answer container
+          const orbitRadiusX = Math.min(width * 0.38, 320);
+          const orbitRadiusY = Math.min(height * 0.24, 160);
+          targetKrillX = centerX + Math.cos(loopAngle) * orbitRadiusX;
+          targetKrillY = centerY + Math.sin(loopAngle * 2) * 0.5 * orbitRadiusY + Math.sin(loopAngle) * (orbitRadiusY * 0.8);
+        } else {
+          targetKrillX = desc
+            ? width * 0.56
+            : Math.max(
+                75,
+                isTypingRef.current
+                  ? width * 0.14 + Math.sin(t * 0.8) * 32
+                  : width * 0.22 + Math.cos(t * 0.9) * 24
+              );
+          targetKrillY = desc
+            ? height * 0.36 + Math.sin(t * 4) * 6
+            : motion === "ascending"
+              ? Math.max(40, height * 0.15)
+              : isTypingRef.current
+                ? height * 0.72 + Math.cos(t * 1.4) * 14
+                : height * 0.28 + Math.sin(t * 1.3) * 12;
+        }
+
+        const lerpSpeed = isClickSwimming ? 5.2 : 3.5;
+        krillX += (targetKrillX - krillX) * Math.min(1, dt * lerpSpeed);
+        krillY += (targetKrillY - krillY) * Math.min(1, dt * lerpSpeed);
+
+        const dKrillX = krillX - prevKrillX;
+        const dKrillY = krillY - prevKrillY;
+        prevKrillX = krillX;
+        prevKrillY = krillY;
+
+        const tilt = isClickSwimming
+          ? Math.atan2(dKrillY, dKrillX) * 0.7
+          : motion === "descending" || desc
             ? 0.35
             : motion === "ascending"
               ? -0.45
@@ -2327,6 +2374,8 @@ export default function OceanCanvas({
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("click", handleWindowClick);
+      window.removeEventListener("touchstart", handleWindowClick);
     };
   }, []);
 
