@@ -96,6 +96,9 @@ class DescentAudio {
 
   private gestureBound = false;
   private muted = false;
+  private volume = 1;
+  private lastNonZeroVolume = 1;
+  private volumeListeners = new Set<(volume: number) => void>();
   private weatherSoundsEnabled = true;
   private ambientSoundsEnabled = true;
   private keyboardSoundsEnabled = false;
@@ -103,16 +106,83 @@ class DescentAudio {
   private noiseBuffer3: AudioBuffer | null = null;
   private noiseBuffer4: AudioBuffer | null = null;
 
-  setMuted(muted: boolean) {
-    this.muted = muted;
+  private notifyVolumeChange() {
+    const effective = this.getVolume();
+    for (const listener of this.volumeListeners) {
+      listener(effective);
+    }
+  }
+
+  subscribeVolume(listener: (volume: number) => void): () => void {
+    this.volumeListeners.add(listener);
+    return () => {
+      this.volumeListeners.delete(listener);
+    };
+  }
+
+  setVolume(nextVolume: number) {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 1));
+    this.volume = clamped;
+    this.muted = clamped === 0;
+    if (clamped > 0) {
+      this.lastNonZeroVolume = clamped;
+    }
     if (this.sfxGain) {
-      this.sfxGain.gain.value = muted ? 0 : AUDIO_CONFIG.MASTER_GAIN;
+      this.sfxGain.gain.value = this.muted ? 0 : AUDIO_CONFIG.MASTER_GAIN * this.volume;
     }
     this.syncAmbienceGains();
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("krillion-volume", String(Math.round(clamped * 100)));
+        localStorage.setItem("krillion-muted", this.muted ? "1" : "0");
+      } catch {}
+    }
+    this.notifyVolumeChange();
+  }
+
+  getVolume(): number {
+    return this.muted ? 0 : this.volume;
+  }
+
+  toggleMute(): number {
+    if (this.muted || this.volume === 0) {
+      this.setVolume(this.lastNonZeroVolume > 0 ? this.lastNonZeroVolume : 0.7);
+    } else {
+      this.setVolume(0);
+    }
+    return this.getVolume();
+  }
+
+  loadSavedVolume(): number {
+    if (typeof window === "undefined") return this.getVolume();
+    try {
+      const savedVol = localStorage.getItem("krillion-volume");
+      if (savedVol !== null) {
+        const parsed = parseInt(savedVol, 10);
+        if (Number.isFinite(parsed)) {
+          const normalized = Math.max(0, Math.min(100, parsed)) / 100;
+          this.setVolume(normalized);
+          return this.getVolume();
+        }
+      }
+      const savedMute =
+        localStorage.getItem("lkrillion-muted") === "1" ||
+        localStorage.getItem("krillion-muted") === "1";
+      this.setVolume(savedMute ? 0 : 1);
+    } catch {}
+    return this.getVolume();
+  }
+
+  setMuted(muted: boolean) {
+    if (muted) {
+      this.setVolume(0);
+    } else {
+      this.setVolume(this.lastNonZeroVolume > 0 ? this.lastNonZeroVolume : 1);
+    }
   }
 
   isMuted(): boolean {
-    return this.muted;
+    return this.muted || this.volume === 0;
   }
 
   setWeatherSoundsEnabled(enabled: boolean) {
@@ -168,7 +238,10 @@ class DescentAudio {
       try {
         this.ac = new Ctx();
         this.sfxGain = this.ac.createGain();
-        this.sfxGain.gain.value = this.muted ? 0 : AUDIO_CONFIG.MASTER_GAIN;
+        this.sfxGain.gain.value =
+          this.muted || this.volume === 0
+            ? 0
+            : AUDIO_CONFIG.MASTER_GAIN * this.volume;
         this.sfxGain.connect(this.ac.destination);
 
         this.weatherGain = this.ac.createGain();
@@ -235,17 +308,17 @@ class DescentAudio {
 
     if (this.weatherGain) {
       const targetW =
-        this.muted || !this.weatherSoundsEnabled || this.isUnderwater
+        this.muted || this.volume === 0 || !this.weatherSoundsEnabled || this.isUnderwater
           ? 0
-          : weatherBase;
+          : weatherBase * this.volume;
       this.weatherGain.gain.setTargetAtTime(targetW, now, 0.35);
     }
 
     if (this.underwaterGain && this.underwaterFilter) {
       const targetU =
-        this.muted || !this.ambientSoundsEnabled || !this.isUnderwater
+        this.muted || this.volume === 0 || !this.ambientSoundsEnabled || !this.isUnderwater
           ? 0
-          : 0.12;
+          : 0.12 * this.volume;
       this.underwaterGain.gain.setTargetAtTime(targetU, now, 0.35);
       // Deeper water -> darker, lower-frequency hydrophone rumble
       const cutoff = Math.max(120, 360 - this.currentDepth * 0.08);

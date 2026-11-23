@@ -11,6 +11,7 @@ import OceanCanvas, { DescendingAnswerVisual } from "./OceanCanvas";
 import ResultsLog, { RevealLogItem } from "./ResultsLog";
 import SettingsModal, { LKrillionSettings } from "./SettingsModal";
 import { NotificationBell } from "./NotificationBell";
+import VolumeControl from "./VolumeControl";
 
 interface PromptItem {
   id: string;
@@ -97,7 +98,6 @@ export default function KrillionGame({
     "idle" | "descending" | "ascending"
   >("idle");
   const [lastTier, setLastTier] = useState<TierId | null>(null);
-  const [muted, setMuted] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<LKrillionSettings>(DEFAULT_SETTINGS);
@@ -197,9 +197,7 @@ export default function KrillionGame({
       } else if (localStorage.getItem("krillion-contrast") === "1") {
         setSettings((prev) => ({ ...prev, colorblind: true }));
       }
-      const savedMute = localStorage.getItem("lkrillion-muted") === "1";
-      setMuted(savedMute);
-      getDescentAudio().setMuted(savedMute);
+      getDescentAudio().loadSavedVolume();
     } catch {
       // ignore
     }
@@ -538,19 +536,6 @@ export default function KrillionGame({
     }
   };
 
-  const toggleMute = () => {
-    setMuted((prev) => {
-      const next = !prev;
-      getDescentAudio().setMuted(next);
-      try {
-        localStorage.setItem("lkrillion-muted", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
-
   const handleToggleSetting = (key: keyof LKrillionSettings) => {
     setSettings((prev) => {
       const next = { ...prev, [key]: !prev[key] };
@@ -682,32 +667,7 @@ export default function KrillionGame({
       </button>
 
       <div className="fixed top-4 right-4 z-50 flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={toggleMute}
-          aria-label={muted ? t("game.unmuteAria") : t("game.muteAria")}
-          className="w-9 h-9 bg-[#2c3b50]/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
-        >
-          {muted ? (
-            <svg
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              shapeRendering="crispEdges"
-              className="w-5 h-5"
-            >
-              <path d="M3 7h4l5-4v14l-5-4H3V7zm11 0h2v2h-2V7zm4 0h2v2h-2V7zm-2 2h2v2h-2V9zm-2 2h2v2h-2v-2zm4 0h2v2h-2v-2z" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              shapeRendering="crispEdges"
-              className="w-5 h-5"
-            >
-              <path d="M3 7h4l5-4v14l-5-4H3V7zm11 2h2v2h-2V9zm3-3h2v8h-2V6z" />
-            </svg>
-          )}
-        </button>
+        <VolumeControl ariaLabel={t("game.muteAria")} />
 
         <NotificationBell isLoggedIn={isLoggedIn} />
 

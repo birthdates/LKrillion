@@ -10,6 +10,7 @@ import {
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import KrillionSelect from "./KrillionSelect";
 import PixelGoogleIcon from "./PixelGoogleIcon";
+import { PixelVolumeSlider, useAudioVolume } from "./VolumeControl";
 
 export interface LKrillionSettings {
   lowPower: boolean;
@@ -74,6 +75,8 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const { t, preference, browserLocale, setLocalePreference, isSwitching } =
     useI18n();
+  const { percent: volumePercent, setPercent: setVolumePercent, toggleMute } =
+    useAudioVolume();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -205,6 +208,28 @@ export default function SettingsModal({
                   badge: code.toUpperCase(),
                 })),
               ]}
+            />
+          </div>
+
+          {/* Master Volume Slider */}
+          <div className="flex flex-col gap-2.5 pb-4 border-b border-line-light/40">
+            <div className="min-w-0">
+              <div
+                className={`text-lg tracking-[0.15em] ${
+                  volumePercent > 0 ? "text-lumen-cyan" : "text-foam"
+                }`}
+              >
+                VOLUME
+              </div>
+              <p className="text-base text-drift leading-snug mt-0.5">
+                Master volume for sound effects and ambience. Set to 0 to mute.
+              </p>
+            </div>
+            <PixelVolumeSlider
+              percent={volumePercent}
+              onChange={setVolumePercent}
+              onToggleMute={toggleMute}
+              ariaLabel="Master volume"
             />
           </div>
 
