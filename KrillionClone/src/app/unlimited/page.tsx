@@ -448,7 +448,7 @@ export default function UnlimitedPage() {
           (remainingMs - GAME_CONFIG.PROMPT_DURATION_MS) / 1000
         );
         setDescentCountdown((prev) => {
-          if (prev !== dSec && dSec > 0 && dSec <= 12) {
+          if (prev !== dSec && dSec > 0 && dSec <= 3) {
             playSfx("countdown_ping");
           }
           return dSec;

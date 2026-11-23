@@ -2177,17 +2177,29 @@ export default function OceanCanvas({
               ctx.restore();
             }
 
-            // Tier creature sprite + label right next to YOU text (Image 1)
+            // Tier creature sprite + label right next to YOU text (Image 1 & 3)
+            // Note: Labels vary in width (e.g. "RARE" is short, "DEEP CUT" / "LKRILLION" are long).
+            // Drawing right-aligned against rulerX - 60 guarantees zero overlap with the "YOU" marker.
             ctx.save();
-            ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.78 : 0.65;
-            if (tm.img.complete) {
-              ctx.drawImage(tm.img, rulerX - 92, ty - 14, 18, 18);
-            }
-            ctx.font = '15px "VT323", monospace';
-            ctx.textAlign = "left";
+            ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.85 : 0.65;
+            ctx.font = '16px "VT323", monospace';
+            ctx.textAlign = "right";
             ctx.textBaseline = "bottom";
             ctx.fillStyle = isTargetLanded || isPassed ? tm.color : "rgba(180, 205, 240, 0.7)";
-            ctx.fillText(tm.label, rulerX - 70, ty - 1);
+            ctx.fillText(tm.label, rulerX - 60, ty - 2);
+
+            const textWidth = ctx.measureText(tm.label).width;
+            // High-clarity, crisp 24x24 creature sprite with bioluminescent glow
+            if (tm.img.complete) {
+              const iconSize = 24;
+              const iconX = rulerX - 60 - textWidth - iconSize - 6;
+              const iconY = ty - iconSize + 3;
+              if (isTargetLanded) {
+                ctx.shadowColor = tm.color;
+                ctx.shadowBlur = 8;
+              }
+              ctx.drawImage(tm.img, iconX, iconY, iconSize, iconSize);
+            }
             ctx.restore();
           }
         }

@@ -164,6 +164,29 @@ export default function ResultsLog({
     "idle" | "saving" | "saved" | "auth" | "error"
   >("idle");
   const [expandedRound, setExpandedRound] = useState<number | null>(null);
+  const [catchTab, setCatchTab] = useState<"today" | "yesterday">("today");
+  const [yesterdayData, setYesterdayData] = useState<{
+    hasYesterday: boolean;
+    date: string | null;
+    dayNumber: number | null;
+    prompts?: { id: string; roundIndex: number; text: string }[];
+    results: ResultLogItem[];
+    revealed: RevealLogItem[];
+  } | null>(null);
+  const [loadingYesterday, setLoadingYesterday] = useState(false);
+
+  useEffect(() => {
+    if (catchTab === "yesterday" && !yesterdayData && !loadingYesterday) {
+      setLoadingYesterday(true);
+      fetch("/api/dive/yesterday")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) setYesterdayData(data);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingYesterday(false));
+    }
+  }, [catchTab, yesterdayData, loadingYesterday]);
   const [countdown, setCountdown] = useState<string>("");
   const [distribution, setDistribution] = useState<{
     percentile: number;
@@ -826,180 +849,254 @@ export default function ResultsLog({
 
       {/* SECTION 3 (Image 1 & Image 4): THE CATCH */}
       <div className="pt-2">
-        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
-          <span className="text-[#e8f1ff]">THE CATCH</span>
-          <span>TAP A ROUND FOR EVERY ANSWER</span>
-          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8]">
+            <span className="text-[#e8f1ff]">THE CATCH</span>
+            <span>TAP A ROUND FOR EVERY ANSWER</span>
+          </div>
+
+          {/* Daily Dive Only: TODAY & YESTERDAY Tabs */}
+          {mode === "daily" && !isSharedView && (
+            <div className="flex items-center bg-[#060d1b] border border-[#2a3c5a] p-0.5 text-xs tracking-widest font-mono">
+              <button
+                type="button"
+                onClick={() => {
+                  setCatchTab("today");
+                  setExpandedRound(null);
+                }}
+                className={`px-3 py-1 cursor-pointer transition-colors ${
+                  catchTab === "today"
+                    ? "bg-[#4de3ff] text-[#050a14] font-bold"
+                    : "text-[#7d93b8] hover:text-[#e8f1ff]"
+                }`}
+              >
+                TODAY
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatchTab("yesterday");
+                  setExpandedRound(null);
+                }}
+                className={`px-3 py-1 cursor-pointer transition-colors ${
+                  catchTab === "yesterday"
+                    ? "bg-[#4de3ff] text-[#050a14] font-bold"
+                    : "text-[#7d93b8] hover:text-[#e8f1ff]"
+                }`}
+              >
+                YESTERDAY
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-col divide-y divide-[#2a3c5a]/60">
-          {results.map((r, idx) => {
-            const isExpanded = expandedRound === idx;
-            const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
-            const tierColor = tierInfo ? tierInfo.cssVar : "#7d93b8";
-            const icon = tierIconSrc(r.tier);
-            const promptLabel =
-              r.promptText ??
-              prompts?.[idx]?.text ??
-              revealed?.[idx]?.text ??
-              `Round ${idx + 1}`;
-            const displayAnswer =
-              r.matchedCanonical ?? (r.submittedAnswer || "—");
-            const rev = revealed?.[idx];
-            const othersCount = estimateOtherPlayers(r.tier, displayAnswer);
+        {catchTab === "yesterday" && loadingYesterday ? (
+          <div className="py-8 text-center text-sm text-[#7d93b8] tracking-widest animate-pulse">
+            LOADING YESTERDAY&apos;S DIVE &amp; TOP ANSWERS...
+          </div>
+        ) : catchTab === "yesterday" && yesterdayData && !yesterdayData.hasYesterday ? (
+          <div className="py-8 text-center text-sm text-[#7d93b8] tracking-widest">
+            NO RECORDED DIVE PRIOR TO TODAY.
+          </div>
+        ) : (
+          <div className="flex flex-col divide-y divide-[#2a3c5a]/60">
+            {(() => {
+              const activeResults: ResultLogItem[] =
+                catchTab === "yesterday" && yesterdayData
+                  ? yesterdayData.results.length > 0
+                    ? yesterdayData.results
+                    : (yesterdayData.prompts ?? []).map((p, i) => ({
+                        promptId: p.id,
+                        roundIndex: i,
+                        submittedAnswer: "—",
+                        matchedCanonical: null,
+                        tier: "miss" as TierId,
+                        score: 0,
+                        promptText: p.text,
+                      }))
+                  : results;
 
-            const tierBuckets: {
-              key: string;
-              label: string;
-              icon: string;
-              color: string;
-              items: RevealAnswerEntry[];
-            }[] = rev
-              ? [
-                  {
-                    key: "krillion",
-                    label: "ONE IN A LKRILLION",
-                    icon: ASSETS.tiers.krillionGold,
-                    color: TIERS.krillion.cssVar,
-                    items: (rev.krillionGems ?? []).slice(0, 1),
-                  },
-                  {
-                    key: "deepcut",
-                    label: "DEEP CUT",
-                    icon: ASSETS.tiers.deepcut,
-                    color: TIERS.deepcut.cssVar,
-                    items: (rev.deepCuts ?? []).slice(0, 5),
-                  },
-                  {
-                    key: "rare",
-                    label: "RARE",
-                    icon: ASSETS.tiers.rare,
-                    color: TIERS.rare.cssVar,
-                    items: (rev.rare ?? []).slice(0, 5),
-                  },
-                  {
-                    key: "schooler",
-                    label: "SCHOOLER",
-                    icon: ASSETS.tiers.schooler,
-                    color: TIERS.schooler.cssVar,
-                    items: (rev.schooler ?? []).slice(0, 5),
-                  },
-                  {
-                    key: "plankton",
-                    label: "PLANKTON",
-                    icon: ASSETS.tiers.fossil,
-                    color: TIERS.plankton.cssVar,
-                    items: (rev.plankton ?? []).slice(0, 5),
-                  },
-                ]
-              : [];
+              const activeRevealed =
+                catchTab === "yesterday" && yesterdayData
+                  ? yesterdayData.revealed
+                  : revealed;
 
-            return (
-              <div key={r.promptId} className="flex flex-col">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedRound((prev) => (prev === idx ? null : idx))
-                  }
-                  className={`w-full text-left px-3 py-3 flex items-center gap-3 transition-colors cursor-pointer border ${
-                    isExpanded
-                      ? "border-[#4de3ff] bg-[#7d93b8]/15"
-                      : "border-transparent hover:bg-[#7d93b8]/15"
-                  }`}
-                >
-                  <span className="w-4 text-sm text-[#7d93b8] shrink-0">
-                    {idx + 1}
-                  </span>
-                  {icon ? (
-                    <img
-                      src={icon}
-                      alt={r.tier}
-                      className="w-6 h-6 shrink-0"
-                    />
-                  ) : (
-                    <span className="w-6 text-center text-sm shrink-0">⬛</span>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs tracking-[0.16em] text-[#7d93b8] uppercase truncate">
-                      {promptLabel}
-                    </div>
-                    <div className="text-xl text-[#e8f1ff] truncate">
-                      {displayAnswer}
-                    </div>
-                    <div
-                      className="text-xs tracking-wide"
-                      style={{ color: tierColor }}
+              const activePrompts =
+                catchTab === "yesterday" && yesterdayData
+                  ? yesterdayData.prompts
+                  : prompts;
+
+              return activeResults.map((r, idx) => {
+                const isExpanded = expandedRound === idx;
+                const tierInfo = r.tier === "miss" ? null : TIERS[r.tier];
+                const tierColor = tierInfo ? tierInfo.cssVar : "#7d93b8";
+                const icon = tierIconSrc(r.tier);
+                const promptLabel =
+                  r.promptText ??
+                  activePrompts?.[idx]?.text ??
+                  activeRevealed?.[idx]?.text ??
+                  `Round ${idx + 1}`;
+                const displayAnswer =
+                  r.matchedCanonical ?? (r.submittedAnswer || "—");
+                const rev = activeRevealed?.[idx];
+                const othersCount = estimateOtherPlayers(r.tier, displayAnswer);
+
+                const tierBuckets: {
+                  key: string;
+                  label: string;
+                  icon: string;
+                  color: string;
+                  items: RevealAnswerEntry[];
+                }[] = rev
+                  ? [
+                      {
+                        key: "krillion",
+                        label: "ONE IN A LKRILLION",
+                        icon: ASSETS.tiers.krillionGold,
+                        color: TIERS.krillion.cssVar,
+                        items: (rev.krillionGems ?? []).slice(0, 1),
+                      },
+                      {
+                        key: "deepcut",
+                        label: "DEEP CUT",
+                        icon: ASSETS.tiers.deepcut,
+                        color: TIERS.deepcut.cssVar,
+                        items: (rev.deepCuts ?? []).slice(0, 5),
+                      },
+                      {
+                        key: "rare",
+                        label: "RARE",
+                        icon: ASSETS.tiers.rare,
+                        color: TIERS.rare.cssVar,
+                        items: (rev.rare ?? []).slice(0, 5),
+                      },
+                      {
+                        key: "schooler",
+                        label: "SCHOOLER",
+                        icon: ASSETS.tiers.schooler,
+                        color: TIERS.schooler.cssVar,
+                        items: (rev.schooler ?? []).slice(0, 5),
+                      },
+                      {
+                        key: "plankton",
+                        label: "PLANKTON",
+                        icon: ASSETS.tiers.fossil,
+                        color: TIERS.plankton.cssVar,
+                        items: (rev.plankton ?? []).slice(0, 5),
+                      },
+                    ]
+                  : [];
+
+                return (
+                  <div key={r.promptId} className="flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedRound((prev) => (prev === idx ? null : idx))
+                      }
+                      className={`w-full text-left px-3 py-3 flex items-center gap-3 transition-colors cursor-pointer border ${
+                        isExpanded
+                          ? "border-[#4de3ff] bg-[#7d93b8]/15"
+                          : "border-transparent hover:bg-[#7d93b8]/15"
+                      }`}
                     >
-                      {r.tier === "miss" ? (
-                        <span className="text-[#7d93b8]">
-                          the clock beat you to it.
-                        </span>
+                      <span className="w-4 text-sm text-[#7d93b8] shrink-0">
+                        {idx + 1}
+                      </span>
+                      {icon ? (
+                        <img
+                          src={icon}
+                          alt={r.tier}
+                          className="w-6 h-6 shrink-0"
+                        />
                       ) : (
-                        <>
-                          {othersCount.toLocaleString()}{" "}
-                          <span className="text-[#7d93b8]">
-                            other players chose this
-                          </span>
-                        </>
+                        <span className="w-6 text-center text-sm shrink-0">⬛</span>
                       )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className="text-xl tracking-wider"
-                      style={{ color: tierColor }}
-                    >
-                      {r.score}
-                    </span>
-                    <span className="text-lg text-[#7d93b8]">
-                      {isExpanded ? "−" : "+"}
-                    </span>
-                  </div>
-                </button>
-
-                {isExpanded && (
-                  <div className="bg-[#060d1b]/95 border-x border-b border-[#2a3c5a] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
-                    {tierBuckets.some((b) => b.items.length > 0) ? (
-                      tierBuckets.map((bucket) =>
-                        bucket.items.map((item) => (
-                          <div
-                            key={`${bucket.key}-${item.canonical}`}
-                            className="flex items-center justify-between gap-3 py-1 border-b border-[#2a3c5a]/40 last:border-b-0"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <img
-                                src={bucket.icon}
-                                alt={bucket.label}
-                                className="w-4 h-4 shrink-0"
-                              />
-                              <span className="text-lg text-[#e8f1ff] truncate">
-                                {item.canonical}
-                              </span>
-                            </div>
-                            <span
-                              className="text-base shrink-0 tracking-wider"
-                              style={{ color: bucket.color }}
-                            >
-                              +{item.score}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs tracking-[0.16em] text-[#7d93b8] uppercase truncate">
+                          {promptLabel}
+                        </div>
+                        <div className="text-xl text-[#e8f1ff] truncate">
+                          {displayAnswer}
+                        </div>
+                        <div
+                          className="text-xs tracking-wide"
+                          style={{ color: tierColor }}
+                        >
+                          {r.tier === "miss" ? (
+                            <span className="text-[#7d93b8]">
+                              {catchTab === "yesterday" && r.submittedAnswer === "—"
+                                ? "unanswered"
+                                : "the clock beat you to it."}
                             </span>
-                          </div>
-                        ))
-                      )
-                    ) : (
-                      <p className="text-sm text-[#7d93b8]">
-                        {isSharedView
-                          ? "Shared links only include the player's own answers and rarities."
-                          : mode === "daily"
-                            ? "Top 5 answers per rarity unlock once today's daily dive rotates."
-                            : "Answer breakdown unavailable for this round."}
-                      </p>
+                          ) : (
+                            <>
+                              {othersCount.toLocaleString()}{" "}
+                              <span className="text-[#7d93b8]">
+                                other players chose this
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span
+                          className="text-xl tracking-wider"
+                          style={{ color: tierColor }}
+                        >
+                          {r.score}
+                        </span>
+                        <span className="text-lg text-[#7d93b8]">
+                          {isExpanded ? "−" : "+"}
+                        </span>
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="bg-[#060d1b]/95 border-x border-b border-[#2a3c5a] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
+                        {tierBuckets.some((b) => b.items.length > 0) ? (
+                          tierBuckets.map((bucket) =>
+                            bucket.items.map((item) => (
+                              <div
+                                key={`${bucket.key}-${item.canonical}`}
+                                className="flex items-center justify-between gap-3 py-1 border-b border-[#2a3c5a]/40 last:border-b-0"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <img
+                                    src={bucket.icon}
+                                    alt={bucket.label}
+                                    className="w-4 h-4 shrink-0"
+                                  />
+                                  <span className="text-lg text-[#e8f1ff] truncate">
+                                    {item.canonical}
+                                  </span>
+                                </div>
+                                <span
+                                  className="text-base shrink-0 tracking-wider"
+                                  style={{ color: bucket.color }}
+                                >
+                                  +{item.score}
+                                </span>
+                              </div>
+                            ))
+                          )
+                        ) : (
+                          <p className="text-sm text-[#7d93b8]">
+                            {isSharedView
+                              ? "Shared links only include the player's own answers and rarities."
+                              : mode === "daily" && catchTab === "today"
+                                ? "Top 5 answers per rarity unlock once today's daily dive rotates (or switch to YESTERDAY tab above)."
+                                : "Answer breakdown unavailable for this round."}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              });
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Duel Challenge Popover Modal */}
