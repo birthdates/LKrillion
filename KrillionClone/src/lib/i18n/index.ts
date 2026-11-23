@@ -42,6 +42,17 @@ export function interpolate(template: string, vars?: TranslationVars): string {
   });
 }
 
+/**
+ * Creates a typed `t(key, vars)` translator function bound to a `LocaleMessages` dictionary.
+ *
+ * Resolves dot-delimited keys (e.g. `"game.promptProgress"`) and interpolates
+ * `{placeholder}` variables. Falls back to returning the raw key string if a
+ * lookup path is missing.
+ *
+ * Note: Both `useI18n()` (Client Components) and `resolveServerI18n()` (Server
+ * Components) already return a pre-bound `t` function, so you only need to call
+ * `createTranslator(messages)` directly when working with a standalone `messages` object.
+ */
 export function createTranslator(messages: LocaleMessages) {
   return function t(key: TranslationKey, vars?: TranslationVars): string {
     const raw = getMessageByPath(messages, key);

@@ -18,6 +18,23 @@ export interface ServerI18n {
   formatter: I18nFormatter;
 }
 
+/**
+ * Server-side async helper for resolving i18n in Next.js Server Components and Route Handlers.
+ *
+ * Reads the `lkrillion-locale` cookie (falling back to the `Accept-Language` header
+ * when set to `"auto"`), dynamically imports only that locale's message bundle, and
+ * returns `{ locale, preference, messages, t, formatter }`.
+ *
+ * Note: `t` and `formatter` are already pre-bound in the returned object, so you
+ * do not need to call `createTranslator(messages)` separately unless you want to
+ * build a standalone translator from a `messages` object. For Client Components,
+ * use {@link useI18n} instead.
+ *
+ * @example
+ * ```tsx
+ * const { messages, t, formatter } = await resolveServerI18n();
+ * ```
+ */
 export async function resolveServerI18n(): Promise<ServerI18n> {
   const cookieStore = await cookies();
   const headerStore = await headers();

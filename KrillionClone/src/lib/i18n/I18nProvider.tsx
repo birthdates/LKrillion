@@ -138,6 +138,19 @@ export function I18nProvider({
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
+/**
+ * Client-side React hook for accessing the active i18n context.
+ *
+ * Use this inside `"use client"` components instead of {@link resolveServerI18n}.
+ * Returns the resolved `locale`, raw `messages`, `t(key, vars)` translator,
+ * locale-aware `formatter`, and `setLocalePreference` (which dynamically loads
+ * only the selected locale chunk and updates `localStorage` + cookie).
+ *
+ * @example
+ * ```tsx
+ * const { t, formatter } = useI18n();
+ * ```
+ */
 export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);
   if (!ctx) {
