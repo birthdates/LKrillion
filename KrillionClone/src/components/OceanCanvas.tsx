@@ -594,28 +594,65 @@ export default function OceanCanvas({
 
     const drawPixelMoon = (mx: number, my: number, phase: number) => {
       const r = 34;
-      const step = 4;
+      const step = 2; // Crisp pixel radius
 
+      // Soft lunar atmospheric glow
       const glow = ctx.createRadialGradient(mx, my, 18, mx, my, 130);
-      glow.addColorStop(0, "rgba(210, 230, 255, 0.38)");
-      glow.addColorStop(0.5, "rgba(150, 190, 240, 0.12)");
-      glow.addColorStop(1, "rgba(150, 190, 240, 0)");
+      glow.addColorStop(0, "rgba(220, 238, 255, 0.42)");
+      glow.addColorStop(0.5, "rgba(160, 200, 245, 0.14)");
+      glow.addColorStop(1, "rgba(160, 200, 245, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(mx, my, 130, 0, Math.PI * 2);
       ctx.fill();
 
+      // Astronomical lunar illumination:
+      // In orthographic projection of a sphere illuminated by the sun:
+      // angle = phase * 2 * PI
+      // When waxing (0 <= phase <= 0.5): illuminated limb is on the right (+x).
+      // The terminator is an elliptical arc x = cos(angle) * sqrt(r^2 - y^2).
+      // Points with nx >= cos(angle) are sunlit.
+      // When waning (0.5 < phase < 1.0): illuminated limb is on the left (-x).
+      // Points with nx <= -cos(angle) are sunlit.
       const angle = phase * Math.PI * 2;
       const waxing = phase <= 0.5;
       const cosPhase = Math.cos(angle);
 
+      // Lunar Maria (dark basaltic volcanic plains)
+      const maria = [
+        { cx: -8, cy: -10, rx: 9, ry: 7 }, // Mare Imbrium
+        { cx: 8, cy: -6, rx: 7, ry: 6 }, // Mare Serenitatis
+        { cx: 12, cy: 3, rx: 8, ry: 7 }, // Mare Tranquillitatis
+        { cx: -14, cy: 2, rx: 11, ry: 10 }, // Oceanus Procellarum
+        { cx: 2, cy: 12, rx: 7, ry: 6 }, // Mare Nubium
+      ];
+
+      const isMare = (px: number, py: number) => {
+        for (let i = 0; i < maria.length; i++) {
+          const m = maria[i];
+          const dx = (px - m.cx) / m.rx;
+          const dy = (py - m.cy) / m.ry;
+          if (dx * dx + dy * dy <= 1) return true;
+        }
+        return false;
+      };
+
       for (let py = -r; py <= r; py += step) {
+        const span = Math.sqrt(Math.max(1, r * r - py * py));
         for (let px = -r; px <= r; px += step) {
           if (px * px + py * py > r * r) continue;
-          const nx = px / Math.sqrt(Math.max(1, r * r - py * py));
-          const lit = waxing ? nx >= -cosPhase : nx <= cosPhase;
-          ctx.fillStyle = lit ? "#eef5ff" : "rgba(18, 32, 58, 0.72)";
-          ctx.fillRect(mx + px, my + py, step, step);
+          const nx = px / span;
+          const lit = waxing ? nx >= cosPhase : nx <= -cosPhase;
+
+          if (lit) {
+            // Sunlit lunar surface: bright highlands (#f4f8ff) vs basalt maria (#ccd7e6)
+            ctx.fillStyle = isMare(px, py) ? "#ccd7e6" : "#f4f8ff";
+            ctx.fillRect(mx + px, my + py, step, step);
+          } else {
+            // Earthshine (unlit side faintly visible in dark night sky)
+            ctx.fillStyle = "rgba(10, 20, 36, 0.85)";
+            ctx.fillRect(mx + px, my + py, step, step);
+          }
         }
       }
     };
@@ -638,14 +675,14 @@ export default function OceanCanvas({
       const ribbons = [
         // Ribbon 1: High background sweeping veil (deep emerald into violet tips)
         {
-          yBaseRatio: 0.10,
-          baseHeight: 95,
+          yBaseRatio: 0.18,
+          baseHeight: 90,
           waveFreq1: 0.0035,
           waveSpeed1: 0.28,
-          waveAmp1: 32,
+          waveAmp1: 26,
           waveFreq2: 0.0085,
           waveSpeed2: -0.18,
-          waveAmp2: 18,
+          waveAmp2: 15,
           fluteFreq: 0.016,
           fluteSpeed: 0.45,
           shimmerSpeed: 0.9,
@@ -656,14 +693,14 @@ export default function OceanCanvas({
         },
         // Ribbon 2: Foreground energetic folding curtain (neon mint/cyan with vivid magenta pleats)
         {
-          yBaseRatio: 0.22,
-          baseHeight: 120,
+          yBaseRatio: 0.30,
+          baseHeight: 110,
           waveFreq1: 0.0042,
           waveSpeed1: 0.38,
-          waveAmp1: 38,
+          waveAmp1: 30,
           waveFreq2: 0.011,
           waveSpeed2: 0.22,
-          waveAmp2: 22,
+          waveAmp2: 18,
           fluteFreq: 0.022,
           fluteSpeed: 0.65,
           shimmerSpeed: 1.4,
@@ -674,7 +711,7 @@ export default function OceanCanvas({
         },
       ];
 
-      const step = 4; // 4px smooth vertical ray flutes (fine retro resolution without chunky gaps)
+      const step = 4; // 4px smooth vertical ray flutes
 
       for (const r of ribbons) {
         const yBase = skyH * r.yBaseRatio;
@@ -683,15 +720,19 @@ export default function OceanCanvas({
           // Compound sinusoidal waves simulating magnetic curtain drift & folding
           const w1 = Math.sin(x * r.waveFreq1 - t * r.waveSpeed1) * r.waveAmp1;
           const w2 = Math.sin(x * r.waveFreq2 + t * r.waveSpeed2) * r.waveAmp2;
-          const w3 = Math.cos(x * 0.0018 - t * 0.12) * 12;
-          const bottomY = yBase + w1 + w2 + w3 + 50;
+          const w3 = Math.cos(x * 0.0018 - t * 0.12) * 10;
+          const bottomY = yBase + w1 + w2 + w3 + 30;
 
           // Variable curtain height with breathing swells
           const heightMod =
-            Math.sin(x * 0.0055 - t * 0.25) * 28 +
-            Math.cos(x * 0.013 + t * 0.35) * 16;
-          const curtainH = Math.max(40, r.baseHeight + heightMod);
-          const topY = bottomY - curtainH;
+            Math.sin(x * 0.0055 - t * 0.25) * 20 +
+            Math.cos(x * 0.013 + t * 0.35) * 12;
+          const curtainH = Math.max(35, r.baseHeight + heightMod);
+          const rawTopY = bottomY - curtainH;
+          // Ensure smooth top margin so rays fade completely before the viewport top boundary
+          const topY = Math.max(0, rawTopY);
+          const effectiveH = bottomY - topY;
+          if (effectiveH <= 4) continue;
 
           // Ray pleats / vertical magnetic flux fluting
           const flute =
@@ -712,7 +753,7 @@ export default function OceanCanvas({
           rayGrad.addColorStop(1, `${r.colorTop}0)`);
 
           ctx.fillStyle = rayGrad;
-          ctx.fillRect(x, topY, step + 1, curtainH);
+          ctx.fillRect(x, topY, step + 1, effectiveH);
         }
       }
 
