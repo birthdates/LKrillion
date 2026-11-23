@@ -2130,17 +2130,17 @@ export default function OceanCanvas({
               ctx.restore();
             }
 
-            // Tier creature sprite + label on the right of the line (Image 2)
+            // Tier creature sprite + label right next to YOU text (Image 1)
             ctx.save();
             ctx.globalAlpha = isTargetLanded ? 1 : isPassed ? 0.78 : 0.65;
             if (tm.img.complete) {
-              ctx.drawImage(tm.img, rulerX - 134, ty - 14, 18, 18);
+              ctx.drawImage(tm.img, rulerX - 92, ty - 14, 18, 18);
             }
-            ctx.font = '14px "VT323", monospace';
+            ctx.font = '15px "VT323", monospace';
             ctx.textAlign = "left";
             ctx.textBaseline = "bottom";
             ctx.fillStyle = isTargetLanded || isPassed ? tm.color : "rgba(180, 205, 240, 0.7)";
-            ctx.fillText(tm.label, rulerX - 110, ty - 2);
+            ctx.fillText(tm.label, rulerX - 70, ty - 1);
             ctx.restore();
           }
         }

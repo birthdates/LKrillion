@@ -111,3 +111,16 @@ body::-webkit-scrollbar {
 .animate-echo-pulse {
   animation: echoPulse 0.4s ease-out;
 }
+
+@keyframes floatBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-bob {
+  animation: floatBob 3.2s ease-in-out infinite;
+}

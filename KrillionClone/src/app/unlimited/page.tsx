@@ -758,9 +758,9 @@ export default function UnlimitedPage() {
                 <>
                   <div className="relative flex flex-col items-center mb-1">
                     <div
-                      className="w-32 h-32 rounded-full flex items-center justify-center relative"
+                      className="w-40 h-40 rounded-full flex items-center justify-center relative"
                       style={{
-                        background: `radial-gradient(circle, ${info ? info.color : "#7d93b8"}48 0%, ${info ? info.color : "#7d93b8"}18 48%, rgba(5,10,20,0) 74%)`,
+                        background: `radial-gradient(circle, ${info ? info.color : "#7d93b8"}55 0%, ${info ? info.color : "#7d93b8"}22 45%, rgba(5,10,20,0) 72%)`,
                       }}
                     >
                       {/* Rising micro-bubbles around glowing creature */}
@@ -774,33 +774,33 @@ export default function UnlimitedPage() {
                         <img
                           src={tierSprite}
                           alt={info ? info.name : "Miss"}
-                          className="w-20 h-20 object-contain transition-transform"
+                          className="w-24 h-24 object-contain animate-float-bob"
                           style={{
-                            filter: `drop-shadow(0 0 16px ${info ? info.color : "#7d93b8"}) drop-shadow(0 0 32px ${info ? info.color : "#7d93b8"}99)`,
+                            filter: `drop-shadow(0 0 14px ${info ? info.color : "#7d93b8"}) drop-shadow(0 0 28px ${info ? info.color : "#7d93b8"}bb)`,
                           }}
                         />
                       ) : (
-                        <div className="w-5 h-5 rounded-full bg-[#3d4f6e] shadow-[0_0_14px_#3d4f6e]" />
+                        <div className="w-6 h-6 rounded-full bg-[#3d4f6e] shadow-[0_0_16px_#3d4f6e]" />
                       )}
                     </div>
                   </div>
                   <h2
-                    className="text-4xl sm:text-5xl tracking-[0.28em]"
+                    className="text-5xl sm:text-6xl tracking-[0.28em] font-bold"
                     style={{
                       color: tierColor,
-                      textShadow: `0 0 18px ${tierColor}`,
+                      textShadow: `0 0 24px ${tierColor}`,
                     }}
                   >
                     {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
                   </h2>
-                  <div className="text-2xl text-[#e8f1ff]">
+                  <div className="text-3xl text-[#e8f1ff] font-medium tracking-wide">
                     {isMiss
                       ? r.submittedAnswer?.trim()
                         ? `“${r.submittedAnswer.trim()}”`
                         : "—"
                       : `“${r.matchedCanonical ?? r.submittedAnswer}”`}
                   </div>
-                  <div className="text-xl tracking-wider">
+                  <div className="text-2xl tracking-wider">
                     <span style={{ color: tierColor }}>+{r.score} PTS</span>
                     {!isMiss && (
                       <span className="text-[#9eb4d4]">
@@ -809,11 +809,11 @@ export default function UnlimitedPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-base text-[#dbe5f5] tracking-wide">
+                  <p className="text-lg sm:text-xl text-[#dbe5f5] tracking-wide">
                     {feedback.motivation}
                   </p>
                   {!isMiss && (
-                    <p className="text-sm text-[#7d93b8] tracking-wide max-w-md">
+                    <p className="text-base text-[#7d93b8] tracking-wide max-w-lg">
                       {feedback.fact}
                     </p>
                   )}
