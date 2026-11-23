@@ -526,7 +526,9 @@ export default function OceanCanvas({
     let isKrillHovered = false;
 
     const handleWindowMouseMove = (e: MouseEvent) => {
-      if (isLandingRef.current) {
+      // Don't show cursor or track on landing or vertical phone displays (width < 640 && height > width)
+      const isVerticalPhone = width < 640 && height >= width;
+      if (isLandingRef.current || isVerticalPhone) {
         if (isKrillHovered) {
           document.body.style.cursor = "";
           isKrillHovered = false;
@@ -544,7 +546,8 @@ export default function OceanCanvas({
     window.addEventListener("mousemove", handleWindowMouseMove, { passive: true });
 
     const handleWindowClick = (e: MouseEvent | TouchEvent) => {
-      if (isLandingRef.current) return;
+      const isVerticalPhone = width < 640 && height >= width;
+      if (isLandingRef.current || isVerticalPhone) return;
       const clientX = "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
       const clientY = "touches" in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
       const dx = clientX - krillX;
@@ -1912,7 +1915,9 @@ export default function OceanCanvas({
       }
 
       // 7. Roaming / Descending / Ascending Krill buddy (turns into Golden Krill when player gets a Krillion)
-      if (!isLandingRef.current && (krillImg.complete || krillGoldImg.complete)) {
+      // On vertical phone displays (portrait orientation with width < 640 && height >= width), omit the floating krillion
+      const isVerticalPhone = width < 640 && height >= width;
+      if (!isVerticalPhone && !isLandingRef.current && (krillImg.complete || krillGoldImg.complete)) {
         const activeImg = isGoldKrill && krillGoldImg.complete ? krillGoldImg : krillImg;
         const motion = krillMotionRef.current;
 
