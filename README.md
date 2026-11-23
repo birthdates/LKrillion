@@ -23,7 +23,6 @@ Krillion/
 │   └── drizzle/             # Drizzle ORM schema migrations
 ├── previews/                # UI & gameplay preview images
 ├── PREVIEWS.md              # Full visual showcase gallery
-└── ROADMAP.md               # Remaining roadmap & expansion items
 ```
 
 ---
@@ -152,8 +151,8 @@ Located in [`KrillionClone/`](./KrillionClone/), this is a full-featured clone o
 - **Framework:** [Next.js 16](https://nextjs.org/) & React 19
 - **Language:** TypeScript 5.7 (strict typing, no `any` shims)
 - **Styling:** Tailwind CSS 3.4
-- **Database:** [PostgreSQL 16](https://www.postgresql.org/) with [Drizzle ORM 0.45](https://orm.drizzle.team/)
-- **Cache & Rate Limiter:** [Redis 7](https://redis.io/) (`ioredis`) for sliding-window rate limiting, 15-minute auto-jails, and sub-millisecond leaderboard caching
+- **Database:** [PostgreSQL](https://www.postgresql.org/) with [Drizzle ORM](https://orm.drizzle.team/)
+- **Cache & Rate Limiter:** [Redis](https://redis.io/) (`ioredis`) for sliding-window rate limiting, 15-minute auto-jails, and sub-millisecond leaderboard caching
 - **Authentication:** Google OAuth 2.0 with cryptographically signed HMAC player cookies
 - **AI Generator & Evaluator:** Google Gemini API (`@google/genai` / REST) for automated midnight dive creation, dataset enrichment, and answer matching
 - **Graphics:** HTML5 Canvas 2D engine running at 60 FPS with pixel-art trench biomes, pixel clouds/sun, dynamic weather, and particle physics
@@ -466,27 +465,6 @@ Located in [`src/lib/security/rate-limit.ts`](./KrillionClone/src/lib/security/r
 - **Leaderboard Cache Invalidation:**
   - Daily leaderboards are cached in Redis for high-concurrency read efficiency.
   - Caches are automatically purged upon dive completion or display name updates.
-
----
-
-### API Reference
-
-| Endpoint | Method | Description |
-| :--- | :--- | :--- |
-| `/api/today` | `GET` | Returns today's active daily dive metadata, prompt IDs, and round configs |
-| `/api/next-dive` | `GET` | Returns seconds and timestamp remaining until midnight (12:00 AM EST) |
-| `/api/dive/start` | `POST` | Initializes an active daily dive session for the current player |
-| `/api/check-answer` | `POST` | Validates submitted answer, matches canonical form, and calculates tier score |
-| `/api/reveal` | `GET` | Retrieves full tier answer breakdown and gem unlocks for completed rounds |
-| `/api/leaderboards` | `GET` | Returns top daily and all-time player rankings (cached in Redis) |
-| `/api/account` | `GET` | Returns player profile, total dives, average score, and display name history |
-| `/api/account/display-name` | `POST` | Updates player display name (enforces 30-day cooldown) |
-| `/api/auth/google` | `GET` | Initiates Google OAuth 2.0 authorization flow |
-| `/api/auth/google/callback` | `GET` | Handles OAuth redirect, creates/updates user, and sets signed session cookie |
-| `/api/auth/logout` | `POST` | Clears player session cookies |
-| `/api/unlimited/start` | `POST` | Generates a new unranked unlimited session |
-| `/api/unlimited/check-answer`| `POST` | Evaluates answers for unlimited mode |
-| `/api/unlimited/reveal` | `GET` | Reveals answers for unlimited mode |
 
 ---
 
