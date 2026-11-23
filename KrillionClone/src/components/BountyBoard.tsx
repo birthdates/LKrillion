@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { UserBountyItem } from "@/lib/game/bounties";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface BountyBoardProps {
   bounties: UserBountyItem[];
@@ -20,6 +21,7 @@ export default function BountyBoard({
   onReroll,
   loadingReroll,
 }: BountyBoardProps) {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
 
   const completedCount = bounties.filter((b) => b.isCompleted).length;
@@ -31,22 +33,22 @@ export default function BountyBoard({
         <div className="flex items-center gap-2">
           <span className="text-lumen-cyan text-xl">🎯</span>
           <span className="text-lg tracking-[0.2em] text-foam">
-            BOUNTY BOARD
+            {t("bounty.title")}
           </span>
           <span className="text-xs px-2 py-0.5 bg-lumen-cyan/20 text-lumen-cyan border border-lumen-cyan/30 tracking-wider">
-            {completedCount}/3 COMPLETED
+            {t("bounty.completedCount", { done: completedCount })}
           </span>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs tracking-widest text-drift">
-            LIFETIME: <strong className="text-krillion">{lifetimeBounties}</strong>
+            {t("bounty.lifetime")} <strong className="text-krillion">{lifetimeBounties}</strong>
           </span>
           <button
             type="button"
             onClick={() => setCollapsed(!collapsed)}
             className="text-xs px-2 py-0.5 border border-line-light text-drift hover:text-lumen-cyan hover:border-lumen-cyan transition-colors"
           >
-            {collapsed ? "EXPAND ▼" : "COLLAPSE ▲"}
+            {collapsed ? t("bounty.expand") : t("bounty.collapse")}
           </button>
         </div>
       </div>
@@ -84,7 +86,7 @@ export default function BountyBoard({
                       </span>
                       {b.isRerolled && (
                         <span className="text-[10px] text-krillion tracking-wider uppercase border border-krillion/40 px-1 py-0.2">
-                          Rerolled
+                          {t("bounty.rerolled")}
                         </span>
                       )}
                     </div>
@@ -97,7 +99,7 @@ export default function BountyBoard({
                   <div className="flex items-center gap-2 shrink-0">
                     {isDone ? (
                       <span className="text-xs font-bold px-2 py-1 bg-lumen-cyan/20 text-lumen-cyan border border-lumen-cyan">
-                        ✓ CLAIMED
+                        {t("bounty.claimed")}
                       </span>
                     ) : (
                       <>
@@ -110,9 +112,9 @@ export default function BountyBoard({
                             disabled={loadingReroll === b.bountyIndex}
                             onClick={() => onReroll(b.bountyIndex)}
                             className="text-[11px] px-2 py-1 bg-shallow border border-line-light hover:border-krillion hover:text-krillion text-drift transition-colors cursor-pointer disabled:opacity-40"
-                            title="Reroll this contract for today (1 free per day)"
+                            title={t("bounty.rerollTitle")}
                           >
-                            {loadingReroll === b.bountyIndex ? "..." : "REROLL ⟳"}
+                            {loadingReroll === b.bountyIndex ? "..." : t("bounty.reroll")}
                           </button>
                         )}
                       </>
@@ -134,9 +136,11 @@ export default function BountyBoard({
           })}
 
           <div className="flex items-center justify-between text-[11px] text-drift/70 pt-1 tracking-wider">
-            <span>Progress updates live in Unlimited Dives</span>
+            <span>{t("bounty.progressLive")}</span>
             <span>
-              {hasRerolledToday ? "Daily reroll used" : "1 free reroll available"}
+              {hasRerolledToday
+                ? t("bounty.dailyRerollUsed")
+                : t("bounty.freeRerollAvailable")}
             </span>
           </div>
         </div>

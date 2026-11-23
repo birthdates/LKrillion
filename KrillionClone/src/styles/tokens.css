@@ -7,8 +7,8 @@
 }
 
 :root {
-  --font-display: "VT323", monospace;
-  --font-mono-ui: "VT323", monospace;
+  --font-display: "VT323", ui-monospace, "SFMono-Regular", "Hiragino Sans", "Noto Sans JP", "Malgun Gothic", "PingFang SC", "Microsoft YaHei", "Segoe UI", Tahoma, sans-serif;
+  --font-mono-ui: "VT323", ui-monospace, "SFMono-Regular", "Hiragino Sans", "Noto Sans JP", "Malgun Gothic", "PingFang SC", "Microsoft YaHei", "Segoe UI", Tahoma, sans-serif;
 
   /* Core Ocean & Surface Palette */
   --color-abyss: #050a14;

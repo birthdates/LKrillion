@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import {
+  LOCALE_META,
+  LocalePreference,
+  SUPPORTED_LOCALES,
+} from "@/lib/i18n/config";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import PixelGoogleIcon from "./PixelGoogleIcon";
 
 export interface LKrillionSettings {
@@ -65,6 +71,8 @@ export default function SettingsModal({
   onToggle,
   isLoggedIn,
 }: SettingsModalProps) {
+  const { t, preference, browserLocale, setLocalePreference, isSwitching } =
+    useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -91,43 +99,43 @@ export default function SettingsModal({
   }[] = [
     {
       key: "lowPower",
-      title: "LOW-POWER MODE",
-      desc: "Lighter graphics and fewer background animations.",
+      title: t("settings.lowPowerTitle"),
+      desc: t("settings.lowPowerDesc"),
     },
     {
       key: "colorblind",
-      title: "COLORBLIND MODE",
-      desc: "Brighter text and more separated tier colors.",
+      title: t("settings.colorblindTitle"),
+      desc: t("settings.colorblindDesc"),
     },
     {
       key: "answerCorrections",
-      title: "ANSWER CORRECTIONS",
-      desc: "Preview corrected answers before scoring. Off accepts them immediately.",
+      title: t("settings.answerCorrectionsTitle"),
+      desc: t("settings.answerCorrectionsDesc"),
     },
     {
       key: "clearRejected",
-      title: "CLEAR REJECTED ENTRIES",
-      desc: "Empty the answer box after a failed attempt.",
+      title: t("settings.clearRejectedTitle"),
+      desc: t("settings.clearRejectedDesc"),
     },
     {
       key: "shareLink",
-      title: "SHARE LINK",
-      desc: "Add an lkrillion.io link under shared results.",
+      title: t("settings.shareLinkTitle"),
+      desc: t("settings.shareLinkDesc"),
     },
     {
       key: "weatherSounds",
-      title: "WEATHER SOUNDS",
-      desc: "Dynamic surface rain, wind, and storm atmosphere.",
+      title: t("settings.weatherSoundsTitle"),
+      desc: t("settings.weatherSoundsDesc"),
     },
     {
       key: "ambientSounds",
-      title: "AMBIENT SOUNDS",
-      desc: "Deep ocean hydrophone rumble and water atmosphere.",
+      title: t("settings.ambientSoundsTitle"),
+      desc: t("settings.ambientSoundsDesc"),
     },
     {
       key: "keyboardSounds",
-      title: "KEYBOARD SOUNDS",
-      desc: "Tactile acoustic click on keystrokes and typing.",
+      title: t("settings.keyboardSoundsTitle"),
+      desc: t("settings.keyboardSoundsDesc"),
     },
   ];
 
@@ -152,12 +160,12 @@ export default function SettingsModal({
       >
         <div className="flex items-center justify-between mb-5 border-b border-line-light/70 pb-3">
           <span className="text-xl tracking-[0.22em] text-foam">
-            SETTINGS
+            {t("settings.title")}
           </span>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label={t("settings.closeAria")}
             className="w-8 h-8 border border-line-light bg-[#0c182c] text-drift hover:text-foam hover:border-lumen-cyan text-lg flex items-center justify-center cursor-pointer transition-colors"
           >
             ✕
@@ -165,6 +173,38 @@ export default function SettingsModal({
         </div>
 
         <div className="flex flex-col gap-5">
+          {/* Language Selector */}
+          <div className="flex items-start justify-between gap-4 pb-4 border-b border-line-light/40">
+            <div className="min-w-0">
+              <div className="text-lg tracking-[0.15em] text-lumen-cyan">
+                {t("settings.languageTitle")}
+              </div>
+              <p className="text-base text-drift leading-snug mt-0.5">
+                {t("settings.languageDesc")}
+              </p>
+            </div>
+            <select
+              aria-label={t("settings.languageTitle")}
+              value={preference}
+              disabled={isSwitching}
+              onChange={(e) => {
+                void setLocalePreference(e.target.value as LocalePreference);
+              }}
+              className="bg-abyss border border-line-light hover:border-lumen-cyan focus:border-lumen-cyan focus:outline-none text-foam text-base px-2.5 py-1.5 cursor-pointer shrink-0 max-w-[155px] disabled:opacity-60"
+            >
+              <option value="auto">
+                {t("settings.languageAuto", {
+                  lang: LOCALE_META[browserLocale].nativeName,
+                })}
+              </option>
+              {SUPPORTED_LOCALES.map((code) => (
+                <option key={code} value={code}>
+                  {LOCALE_META[code].nativeName}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {rows.map((row) => {
             const active = settings[row.key];
             return (
@@ -203,10 +243,10 @@ export default function SettingsModal({
                 aria-disabled="true"
                 className="w-full py-2.5 bg-[#060c16] border border-[#1b2537] text-center text-base tracking-[0.2em] text-[#4d5f7a] cursor-not-allowed select-none opacity-60"
               >
-                LEADERBOARDS →
+                {t("nav.leaderboards")} →
               </button>
               <p className="text-sm text-drift text-center tracking-wide">
-                You must login to view leaderboards.
+                {t("settings.mustLoginLeaderboards")}
               </p>
             </div>
           ) : (
@@ -215,12 +255,12 @@ export default function SettingsModal({
               onClick={onClose}
               className="block w-full py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-center text-base tracking-[0.2em] text-lumen-cyan transition-colors"
             >
-              LEADERBOARDS →
+              {t("nav.leaderboards")} →
             </Link>
           )}
 
           <p className="text-xs tracking-[0.2em] text-drift pt-1">
-            ACCOUNT &amp; PURCHASES
+            {t("settings.accountAndPurchases")}
           </p>
 
           {!isLoggedIn ? (
@@ -229,7 +269,7 @@ export default function SettingsModal({
               className="group w-full py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink hover:bg-line text-center text-lg tracking-[0.2em] text-foam inline-flex items-center justify-center gap-2.5 transition-colors"
             >
               <PixelGoogleIcon size={18} color="currentColor" className="text-lumen-cyan group-hover:text-lumen-pink transition-colors" />
-              <span>LOGIN WITH GOOGLE →</span>
+              <span>{t("settings.loginWithGoogle")}</span>
             </a>
           ) : (
             <>
@@ -238,7 +278,7 @@ export default function SettingsModal({
                 onClick={onClose}
                 className="block w-full py-3 bg-shallow border border-line-light hover:border-lumen-cyan text-center text-lg tracking-[0.2em] text-foam"
               >
-                MY LKRILLION →
+                {t("nav.myLkrillion")}
               </Link>
 
               {!confirmDelete ? (
@@ -247,13 +287,12 @@ export default function SettingsModal({
                   onClick={() => setConfirmDelete(true)}
                   className="w-full py-2.5 bg-[#1a0b14] border border-lumen-pink/50 hover:border-lumen-pink text-sm tracking-[0.2em] text-lumen-pink cursor-pointer"
                 >
-                  DELETE ACCOUNT &amp; DATA
+                  {t("settings.deleteAccount")}
                 </button>
               ) : (
                 <div className="border border-lumen-pink bg-[#1a0b14] p-3 flex flex-col gap-2">
                   <p className="text-sm text-foam text-center">
-                    Permanently delete your profile, Daily &amp; Unlimited
-                    history?
+                    {t("settings.confirmDeletePrompt")}
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -262,14 +301,14 @@ export default function SettingsModal({
                       onClick={handleDeleteAccount}
                       className="flex-1 py-2 bg-lumen-pink text-abyss text-sm tracking-[0.18em] cursor-pointer disabled:opacity-50"
                     >
-                      {deleting ? "DELETING..." : "CONFIRM DELETE"}
+                      {deleting ? t("settings.deleting") : t("settings.confirmDelete")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
                       className="flex-1 py-2 bg-shallow border border-line-light text-drift text-sm tracking-[0.18em] cursor-pointer"
                     >
-                      CANCEL
+                      {t("common.cancel")}
                     </button>
                   </div>
                 </div>
@@ -283,7 +322,7 @@ export default function SettingsModal({
               onClick={onClose}
               className="text-xs tracking-[0.2em] text-drift hover:text-lumen-cyan transition-colors"
             >
-              PRIVACY POLICY
+              {t("nav.privacyPolicy")}
             </Link>
           </div>
         </div>

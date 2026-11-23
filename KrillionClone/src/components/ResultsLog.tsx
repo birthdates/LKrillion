@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import PixelGoogleIcon from "./PixelGoogleIcon";
 import {
   ASSETS,
@@ -156,6 +157,7 @@ export default function ResultsLog({
   hasPlayedToday = false,
   playerId = null,
 }: ResultsLogProps) {
+  const { t, messages, formatter } = useI18n();
   const isOwn = isOwnGame ?? !isSharedView;
   const canArchiveAndRank = isOwn && Boolean(isLoggedIn);
   const showPlayTodaysDive = isSharedView && !hasPlayedToday;
@@ -398,12 +400,20 @@ export default function ResultsLog({
 
   const handleShare = async () => {
     const url = buildShareUrl();
-    const depthText =
-      totalDepth > 0 ? `-${totalDepth.toLocaleString()}m` : "0m";
+    const depthText = formatter.depth(totalDepth, true);
     const namePrefix = activeCallsign ? `[${activeCallsign}] ` : "";
     const headline = displayName
-      ? `${namePrefix}${displayName} scored ${totalScore} points (${depthText}) on LKrillion ${titleLabel}!`
-      : `I scored ${totalScore}/700 (${depthText}) on LKrillion ${titleLabel}!`;
+      ? t("results.shareHeadlineNamed", {
+          name: `${namePrefix}${displayName}`,
+          score: totalScore,
+          depth: depthText,
+          title: titleLabel,
+        })
+      : t("results.shareHeadlineAnon", {
+          score: totalScore,
+          depth: depthText,
+          title: titleLabel,
+        });
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
@@ -449,7 +459,7 @@ export default function ResultsLog({
       {/* Next Dive Countdown (Image 1) */}
       {mode === "daily" && countdown && (
         <div className="w-full text-center py-2 px-3 bg-[#060d1b] border border-line-light text-sm tracking-[0.24em] text-drift">
-          NEXT DIVE IN <span className="text-lumen-cyan font-bold">{countdown} #{currentDive + 1}</span>
+          {t("results.nextDiveIn")} <span className="text-lumen-cyan font-bold">{countdown} #{currentDive + 1}</span>
         </div>
       )}
 
@@ -460,11 +470,11 @@ export default function ResultsLog({
             className="text-2xl tracking-[0.18em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
-            LKRILLION
+            {t("common.appName")}
           </span>
           {mode === "unlimited" && (
             <span className="text-xs px-2 py-0.5 border border-lumen-cyan/60 text-lumen-cyan tracking-[0.16em]">
-              UNLIMITED ∞ · UNRANKED
+              {t("results.unlimitedUnranked")}
             </span>
           )}
         </div>
@@ -482,7 +492,7 @@ export default function ResultsLog({
                 : `DAILY ${titleLabel}`
               : titleLabel}
           </span>{" "}
-          COMPLETED
+          {t("common.completed")}
         </span>
       </div>
 
@@ -494,7 +504,7 @@ export default function ResultsLog({
               {totalScore}
             </span>
             <span className="text-lg text-lumen-cyan">
-              {totalDepth > 0 ? `${totalDepth.toLocaleString()}m` : "0m"}
+              {formatter.depth(totalDepth)}
             </span>
           </div>
 
@@ -595,21 +605,23 @@ export default function ResultsLog({
             fontSize="12"
             fontWeight="bold"
           >
-            YOU
+            {t("common.you")}
           </text>
         </svg>
 
         <p className="text-sm tracking-[0.2em] text-lumen-cyan mt-1">
-          BETTER THAN {percentile}% OF{" "}
-          {mode === "daily" ? "TODAY'S PLAYERS" : "PLAYERS"}
+          {t("results.betterThan", {
+            pct: percentile,
+            pool: mode === "daily" ? t("results.todaysPlayers") : t("results.allPlayers"),
+          })}
         </p>
       </div>
 
       {/* 7-Round Visual Dive Log Plot */}
       <div className="pt-2">
         <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift mb-2">
-          <span className="text-foam">DIVE LOG</span>
-          <span>DEEPER = RARER</span>
+          <span className="text-foam">{t("results.diveLog")}</span>
+          <span>{t("results.deeperRarer")}</span>
           <span className="flex-1 border-b border-dashed border-line-light" />
         </div>
 
@@ -687,7 +699,7 @@ export default function ResultsLog({
       {/* SECTION 2 (Image 3): THE BEARING & Action Buttons */}
       <div className="pt-1">
         <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift mb-3">
-          <span className="text-foam">THE BEARING</span>
+          <span className="text-foam">{t("results.theBearing")}</span>
           <span className="flex-1 border-b border-dashed border-line-light" />
         </div>
 
@@ -705,7 +717,7 @@ export default function ResultsLog({
               >
                 <img
                   src={bandIconSrc(b.tier)}
-                  alt={b.tier}
+                  alt={messages.tiers[b.tier].name}
                   className={`w-5 h-5 shrink-0 ${active ? "opacity-100" : "opacity-55"}`}
                 />
                 <span
@@ -714,7 +726,7 @@ export default function ResultsLog({
                 >
                   {b.range}
                 </span>
-                <span className="flex-1">{b.verdict}</span>
+                <span className="flex-1">{messages.tiers[b.tier].bandVerdict}</span>
               </div>
             );
           })}
@@ -728,14 +740,14 @@ export default function ResultsLog({
               onClick={handleCopyResult}
               className="flex-1 py-3 bg-lumen-pink border-b-4 border-[#9e274f] text-abyss text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
             >
-              {copied ? "COPIED LINK ✓" : "COPY LINK"}
+              {copied ? t("common.copiedLink") : t("results.copyLink")}
             </button>
             <button
               type="button"
               onClick={handleShare}
               className="px-5 py-3 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.18em] text-foam cursor-pointer"
             >
-              SHARE...
+              {t("results.shareButton")}
             </button>
           </div>
 
@@ -752,7 +764,7 @@ export default function ResultsLog({
               href="/unlimited"
               className="w-full py-3 bg-lumen-cyan border-b-4 border-[#1b7a91] hover:bg-lumen-pink hover:border-[#9e274f] text-abyss text-xl tracking-[0.22em] transition-colors text-center block"
             >
-              KEEP DIVING ∞
+              {t("results.keepDiving")}
             </Link>
           )}
 
@@ -765,8 +777,8 @@ export default function ResultsLog({
                 disabled={isCreatingDuel || !isLoggedIn}
                 title={
                   !isLoggedIn
-                    ? "You must login first in settings to create duel challenges"
-                    : "Challenge a friend to a head-to-head duel on this dive"
+                    ? t("results.mustLoginChallenge")
+                    : t("results.challengeTooltip")
                 }
                 className={
                   !isLoggedIn
@@ -777,15 +789,15 @@ export default function ResultsLog({
                 <span>⚔</span>
                 <span>
                   {isCreatingDuel
-                    ? "GENERATING CHALLENGE..."
+                    ? t("results.generatingChallenge")
                     : duelLink
-                    ? "CHALLENGE LINK ACTIVE ⚔"
-                    : "CHALLENGE A FRIEND ⚔"}
+                    ? t("results.challengeLinkActive")
+                    : t("results.challengeFriend")}
                 </span>
               </button>
               {!isLoggedIn && (
                 <span className="text-xs tracking-[0.16em] text-drift">
-                  YOU MUST LOGIN FIRST IN SETTINGS ⚙
+                  {t("results.loginInSettings")}
                 </span>
               )}
             </div>
@@ -800,15 +812,15 @@ export default function ResultsLog({
                     <button
                       type="button"
                       onClick={handleArchiveSave}
-                      title="Saves this completed dive to your account logbook (up to 100 dives)"
+                      title={t("results.saveToHistory")}
                       disabled={archiveStatus === "saving" || archiveStatus === "saved"}
                       className="px-5 py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.2em] text-foam cursor-pointer disabled:opacity-70 transition-colors"
                     >
                       {archiveStatus === "saving"
-                        ? "SAVING..."
+                        ? t("results.saving")
                         : archiveStatus === "saved"
-                          ? "ARCHIVED ✓"
-                          : "ARCHIVE ⟲"}
+                          ? t("results.archived")
+                          : t("results.archiveButton")}
                     </button>
                     {archiveStatus === "auth" ? (
                       <Link
@@ -816,19 +828,19 @@ export default function ResultsLog({
                         className="text-xs text-[#ff9f43] underline tracking-wide inline-flex items-center gap-1 hover:text-[#ffb775]"
                       >
                         <PixelGoogleIcon size={12} />
-                        <span>Login to save to your 100-game archive →</span>
+                        <span>{t("results.loginToArchive")}</span>
                       </Link>
                     ) : archiveStatus === "error" ? (
                       <p className="text-xs text-lumen-pink tracking-wide">
-                        Could not save game. Try again.
+                        {t("results.couldNotSave")}
                       </p>
                     ) : archiveStatus === "saved" ? (
                       <p className="text-xs text-lumen-cyan tracking-wide">
-                        Saved to your account archive ✓
+                        {t("results.savedToArchive")}
                       </p>
                     ) : (
                       <p className="text-xs text-drift tracking-wide">
-                        Save dive to your account history.
+                        {t("results.saveToHistory")}
                       </p>
                     )}
                   </div>
@@ -837,13 +849,13 @@ export default function ResultsLog({
                     <div className="flex flex-col items-start gap-1">
                       <Link
                         href="/leaderboards"
-                        title="View daily and all-time leaderboards"
+                        title={t("results.viewRankings")}
                         className="px-5 py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.2em] text-lumen-cyan transition-colors"
                       >
-                        LEADERBOARDS
+                        {t("nav.leaderboards")}
                       </Link>
                       <p className="text-xs text-drift tracking-wide">
-                        View today&apos;s dive rankings.
+                        {t("results.viewRankings")}
                       </p>
                     </div>
                   )}
@@ -859,7 +871,7 @@ export default function ResultsLog({
                       : "w-full py-3 bg-lumen-cyan border-b-4 border-[#1b7a91] hover:bg-lumen-pink hover:border-[#9e274f] text-abyss text-xl tracking-[0.22em] transition-colors text-center block"
                   }
                 >
-                  PLAY TODAY&apos;S DIVE →
+                  {t("results.playTodaysDive")}
                 </Link>
               )}
             </div>
@@ -871,8 +883,8 @@ export default function ResultsLog({
       <div className="pt-2">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift">
-            <span className="text-foam">THE CATCH</span>
-            <span>TAP A ROUND FOR EVERY ANSWER</span>
+            <span className="text-foam">{t("results.theCatch")}</span>
+            <span>{t("results.tapRound")}</span>
           </div>
 
           {/* Daily Dive Only: TODAY & YESTERDAY Tabs */}
@@ -890,7 +902,7 @@ export default function ResultsLog({
                     : "text-drift hover:text-foam"
                 }`}
               >
-                TODAY
+                {t("results.today")}
               </button>
               {(() => {
                 const isPlayedYesterday = yesterdayData?.hasPlayedYesterday ?? false;
@@ -902,8 +914,8 @@ export default function ResultsLog({
                     disabled={isYesterdayUnavailable}
                     title={
                       isYesterdayUnavailable
-                        ? "You did not participate in yesterday's dive."
-                        : "View your answers and revealed breakdown from yesterday"
+                        ? t("results.didNotParticipateYesterday")
+                        : t("results.viewYesterdayTooltip")
                     }
                     onClick={() => {
                       if (isYesterdayUnavailable) return;
@@ -918,7 +930,7 @@ export default function ResultsLog({
                           : "text-drift hover:text-foam cursor-pointer"
                     }`}
                   >
-                    YESTERDAY
+                    {t("results.yesterday")}
                   </button>
                 );
               })()}
@@ -928,11 +940,11 @@ export default function ResultsLog({
 
         {catchTab === "yesterday" && loadingYesterday ? (
           <div className="py-8 text-center text-sm text-drift tracking-widest animate-pulse">
-            LOADING YESTERDAY&apos;S DIVE &amp; TOP ANSWERS...
+            {t("results.loadingYesterday")}
           </div>
         ) : catchTab === "yesterday" && yesterdayData && !yesterdayData.hasYesterday ? (
           <div className="py-8 text-center text-sm text-drift tracking-widest">
-            NO RECORDED DIVE PRIOR TO TODAY.
+            {t("results.noPriorDive")}
           </div>
         ) : (
           <div className="flex flex-col divide-y divide-line-light/60">
@@ -1062,14 +1074,14 @@ export default function ResultsLog({
                           {r.tier === "miss" ? (
                             <span className="text-drift">
                               {catchTab === "yesterday" && r.submittedAnswer === "—"
-                                ? "unanswered"
-                                : "the clock beat you to it."}
+                                ? t("results.unanswered")
+                                : t("results.clockBeatYou")}
                             </span>
                           ) : (
                             <>
-                              {othersCount.toLocaleString()}{" "}
+                              {formatter.number(othersCount)}{" "}
                               <span className="text-drift">
-                                other players chose this
+                                {t("results.otherPlayersChose")}
                               </span>
                             </>
                           )}
@@ -1119,10 +1131,10 @@ export default function ResultsLog({
                         ) : (
                           <p className="text-sm text-drift">
                             {isSharedView
-                              ? "Shared links only include the player's own answers and rarities."
+                              ? t("results.sharedOnlyOwn")
                               : mode === "daily" && catchTab === "today"
-                                ? "Top 5 answers per rarity unlock once today's daily dive rotates (or switch to YESTERDAY tab above)."
-                                : "Answer breakdown unavailable for this round."}
+                                ? t("results.topAnswersUnlock")
+                                : t("results.breakdownUnavailable")}
                           </p>
                         )}
                       </div>
@@ -1142,7 +1154,7 @@ export default function ResultsLog({
             <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
               <div className="text-lumen-cyan text-lg font-bold tracking-widest flex items-center gap-2">
                 <span>⚔</span>
-                <span>HEAD-TO-HEAD DUEL</span>
+                <span>{t("results.headToHeadDuel")}</span>
               </div>
               <button
                 type="button"
@@ -1154,7 +1166,7 @@ export default function ResultsLog({
             </div>
 
             <p className="text-sm text-drift leading-relaxed mb-4">
-              Send this challenge link to a friend. When they enter the trench, they'll race against your holographic ghost submarine in real-time!
+              {t("results.duelDesc")}
             </p>
 
             {duelError && (
@@ -1176,13 +1188,13 @@ export default function ResultsLog({
                 }}
                 className="px-3 py-1.5 bg-lumen-cyan hover:bg-lumen-pink text-abyss text-xs font-bold tracking-wider shrink-0 transition-colors cursor-pointer"
               >
-                {duelCopied ? "COPIED! ✓" : "COPY"}
+                {duelCopied ? t("common.copied") : t("common.copy")}
               </button>
             </div>
 
             <div className="flex items-center justify-between text-[11px] text-dusk pt-2 border-t border-line">
-              <span>⏱ LINK EXPIRES IN 12 HOURS</span>
-              <span>INDEPENDENT STREAK SAFE</span>
+              <span>{t("results.duelExpires")}</span>
+              <span>{t("results.independentStreakSafe")}</span>
             </div>
           </div>
         </div>

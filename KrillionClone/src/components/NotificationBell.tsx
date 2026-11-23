@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { playSfx } from "@/lib/media/sfx";
 
 interface NotificationItem {
@@ -20,6 +21,7 @@ interface NotificationBellProps {
 }
 
 export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
+  const { t, formatter } = useI18n();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -50,12 +52,10 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
     if (!isLoggedIn) return;
     fetchNotifications();
 
-    // Poll every 45s for live transmissions
     const timer = setInterval(fetchNotifications, 45000);
     return () => clearInterval(timer);
   }, [isLoggedIn]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -116,11 +116,10 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
           setIsOpen(!isOpen);
           if (!isOpen) fetchNotifications();
         }}
-        title="Transmissions"
-        aria-label="Transmissions & Notifications"
+        title={t("notifications.title")}
+        aria-label={t("notifications.ariaLabel")}
         className="w-9 h-9 rounded bg-surface/90 border border-line hover:border-lumen-cyan flex items-center justify-center transition-colors relative group focus:outline-none focus:ring-1 focus:ring-lumen-cyan"
       >
-        {/* Pixel Bell SVG */}
         <svg
           className="w-4 h-4 text-drift group-hover:text-lumen-cyan transition-colors"
           viewBox="0 0 24 24"
@@ -129,7 +128,6 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
           <path d="M12 2a2 2 0 0 0-2 2c0 .34.07.67.2.96C6.54 6.08 4 9.75 4 14v4l-2 2v1h20v-1l-2-2v-4c0-4.25-2.54-7.92-6.2-9.04.13-.29.2-.62.2-.96a2 2 0 0 0-2-2zm-2 20a2 2 0 0 0 4 0h-4z" />
         </svg>
 
-        {/* Unread badge count */}
         {unreadCount > 0 && (
           <span className="w-4 h-4 rounded-full bg-lumen-pink text-[10px] text-black font-mono font-bold flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-[0_0_8px_#ff5d8f] animate-pulse">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -137,14 +135,12 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
         )}
       </button>
 
-      {/* Retro CRT Dropdown Menu */}
       {isOpen && (
         <div className="absolute right-0 mt-2 w-80 md:w-96 bg-surface/95 backdrop-blur-md border border-line rounded shadow-[0_8px_32px_rgba(0,0,0,0.85)] z-50 overflow-hidden text-left font-mono animate-in fade-in slide-in-from-top-2 duration-150">
-          {/* Header */}
           <div className="px-3 py-2.5 bg-[#0a172a] border-b border-line flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs text-lumen-cyan tracking-widest font-semibold uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-lumen-cyan animate-ping" />
-              Transmissions
+              {t("notifications.title")}
             </div>
             {unreadCount > 0 && (
               <button
@@ -152,30 +148,26 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                 disabled={isLoading}
                 className="text-[10px] text-drift hover:text-lumen-cyan underline uppercase tracking-wider transition-colors disabled:opacity-50"
               >
-                Mark all read
+                {t("notifications.markAllRead")}
               </button>
             )}
           </div>
 
-          {/* Notifications List */}
           <div className="max-h-80 overflow-y-auto divide-y divide-line/50 scrollbar-thin scrollbar-thumb-line">
             {notifications.length === 0 ? (
               <div className="py-8 px-4 text-center">
                 <div className="text-dusk text-2xl mb-2">📡</div>
                 <div className="text-[11px] text-drift uppercase tracking-wider">
-                  No transmissions
+                  {t("notifications.noTransmissions")}
                 </div>
                 <div className="text-[10px] text-dusk mt-1">
-                  All quiet in the trench.
+                  {t("notifications.allQuiet")}
                 </div>
               </div>
             ) : (
               notifications.map((n) => {
                 const isUnread = !n.readAt;
-                const formattedTime = new Date(n.createdAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
+                const formattedTime = formatter.time(n.createdAt);
 
                 const content = (
                   <div
@@ -184,7 +176,6 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                       isUnread ? "bg-[#0b1b36]/40" : "bg-transparent opacity-75"
                     }`}
                   >
-                    {/* Icon */}
                     <div className="text-sm mt-0.5 shrink-0">
                       {n.type === "duel_challenge" && "⚔"}
                       {n.type === "duel_completed" && "🏆"}
@@ -192,7 +183,6 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                       {!["duel_challenge", "duel_completed", "duel_expired"].includes(n.type) && "⚡"}
                     </div>
 
-                    {/* Body */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
                         <span
@@ -211,7 +201,6 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                       </p>
                     </div>
 
-                    {/* Unread dot */}
                     {isUnread && (
                       <span className="w-1.5 h-1.5 rounded-full bg-lumen-pink shrink-0 mt-1.5 shadow-[0_0_4px_#ff5d8f]" />
                     )}

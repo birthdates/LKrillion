@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ASSETS, GAME_CONFIG, TIERS, TierId, getRevealFeedback } from "@/lib/game/constants";
+import { ASSETS, GAME_CONFIG, TIERS, TierId } from "@/lib/game/constants";
+import { getLocalizedRevealFeedback } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { getDescentAudio, playSfx, playTierSfx } from "@/lib/media/sfx";
 import { DailyWeather, getDailyWeather } from "@/lib/media/weather";
 import OceanCanvas, { DescendingAnswerVisual } from "./OceanCanvas";
@@ -60,6 +62,7 @@ export default function KrillionGame({
 }: {
   initialDate?: string;
 } = {}) {
+  const { t, messages, formatter } = useI18n();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -585,11 +588,7 @@ export default function KrillionGame({
     return (
       <main className="flex-1 flex flex-col items-center justify-center bg-abyss p-6 text-center">
         <p className="text-2xl text-lumen-pink mb-2">{error}</p>
-        <p className="text-lg text-drift">
-          Run{" "}
-          <code className="text-lumen-cyan">npm run db:push && npm run seed</code>{" "}
-          to initialize SQLite.
-        </p>
+        <p className="text-lg text-drift">{t("game.loadErrorHint")}</p>
       </main>
     );
   }
@@ -668,7 +667,7 @@ export default function KrillionGame({
       {/* Top Corner Pixel Controls */}
       <button
         type="button"
-        aria-label="Open menu"
+        aria-label={t("game.openMenuAria")}
         onClick={() => setSettingsOpen(true)}
         className="fixed top-4 left-4 z-50 w-9 h-9 bg-[#2c3b50]/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
       >
@@ -686,7 +685,7 @@ export default function KrillionGame({
         <button
           type="button"
           onClick={toggleMute}
-          aria-label={muted ? "Unmute sound" : "Mute sound"}
+          aria-label={muted ? t("game.unmuteAria") : t("game.muteAria")}
           className="w-9 h-9 bg-[#2c3b50]/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
         >
           {muted ? (
@@ -715,7 +714,7 @@ export default function KrillionGame({
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          aria-label="Open settings"
+          aria-label={t("game.openSettingsAria")}
           className="w-9 h-9 bg-[#2c3b50]/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
         >
           <svg
@@ -742,7 +741,7 @@ export default function KrillionGame({
                 textShadow: "-3px 0 0 #4de3ff, 3px 0 0 #ff5d8f",
               }}
             >
-              LKRILLION
+              {t("common.appName")}
             </h1>
             <p
               className={`text-2xl sm:text-3xl tracking-[0.28em] mt-3 ${
@@ -753,7 +752,7 @@ export default function KrillionGame({
                     : "text-[#2892b5]"
               }`}
             >
-              THE DAILY DIVE
+              {t("landing.dailyDiveTitle")}
             </p>
             <p
               className={`text-lg sm:text-xl mt-2 tracking-wide ${
@@ -764,7 +763,7 @@ export default function KrillionGame({
                     : "text-line"
               }`}
             >
-              7 prompts · 25 seconds each · rarer answers sink deeper
+              {t("landing.subtitle")}
             </p>
           </div>
 
@@ -775,20 +774,18 @@ export default function KrillionGame({
                 onClick={() => setHowToPlayOpen((v) => !v)}
                 className="px-3 py-1 bg-abyss/75 border border-line text-sm tracking-[0.2em] text-foam hover:border-lumen-cyan cursor-pointer"
               >
-                {howToPlayOpen ? "▾ HOW TO PLAY" : "▸ HOW TO PLAY"}
+                {howToPlayOpen ? t("landing.howToPlayOpen") : t("landing.howToPlayClosed")}
               </button>
               <Link
                 href="/privacy"
                 className="px-3 py-1 bg-abyss/75 border border-line text-sm tracking-[0.2em] text-drift hover:text-foam hover:border-lumen-cyan"
               >
-                PRIVACY
+                {t("nav.privacy")}
               </Link>
             </div>
             {howToPlayOpen && (
               <div className="mt-1 bg-surface/95 border border-line p-4 text-base text-drift-colorblind leading-relaxed">
-                Answer 7 daily prompts with 25 seconds each. Obvious answers
-                score low (Plankton, 10 pts) while obscure valid answers sink
-                you deeper—up to 100 pts for a One in a LKrillion gem.
+                {t("landing.howToPlayBody")}
               </div>
             )}
 
@@ -798,12 +795,12 @@ export default function KrillionGame({
               disabled={loading || isInitialDescending}
               className="w-full py-5 bg-surface/90 border-2 border-lumen-pink hover:border-lumen-cyan text-2xl sm:text-3xl tracking-[0.28em] text-lumen-pink hover:text-foam hover:bg-shallow shadow-[0_0_24px_rgba(255,93,143,0.35)] hover:shadow-[0_0_28px_rgba(77,227,255,0.4)] cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
             >
-              {loading ? "PREPARING DIVE..." : "▼ BEGIN DESCENT ▼"}
+              {loading ? t("landing.preparingDive") : t("landing.beginDescent")}
             </button>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <span className="text-sm tracking-[0.2em] text-drift-light">
-                DAILY DIVE <span className="text-lumen-cyan drop-shadow-[0_0_8px_rgba(77,227,255,0.45)]">#{dayNumber}</span>
+                {t("landing.dailyDiveLabel")} <span className="text-lumen-cyan drop-shadow-[0_0_8px_rgba(77,227,255,0.45)]">#{dayNumber}</span>
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {isLoggedIn ? (
@@ -811,35 +808,35 @@ export default function KrillionGame({
                     href="/leaderboards"
                     className="px-3.5 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.18em] text-[#93a7c8] hover:text-foam"
                   >
-                    LEADERBOARDS
+                    {t("nav.leaderboards")}
                   </Link>
                 ) : (
                   <button
                     type="button"
                     disabled
-                    title="You must login to view leaderboards"
+                    title={t("landing.loginForLeaderboards")}
                     className="px-3.5 py-1.5 bg-[#060c16]/80 border border-[#1b2537] text-sm tracking-[0.18em] text-[#4d5f7a] cursor-not-allowed opacity-50"
                   >
-                    LEADERBOARDS
+                    {t("nav.leaderboards")}
                   </button>
                 )}
                 <Link
                   href="/archive"
                   className="px-3.5 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.18em] text-[#93a7c8] hover:text-foam"
                 >
-                  ARCHIVE ⟲
+                  {t("nav.archive")}
                 </Link>
                 <Link
                   href="/unlimited"
                   className="px-3.5 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.18em] text-[#93a7c8] hover:text-foam"
                 >
-                  UNLIMITED ∞
+                  {t("nav.unlimited")}
                 </Link>
                 <Link
                   href="/crew"
                   className="px-3.5 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.18em] text-[#93a7c8] hover:text-foam"
                 >
-                  FLOTILLA ⚓
+                  {t("nav.flotilla")}
                 </Link>
               </div>
             </div>
@@ -854,10 +851,10 @@ export default function KrillionGame({
           <header className="w-full flex items-start justify-between px-10">
             <div className="bg-surface/90 border border-line px-4 py-1.5">
               <div className="text-xs uppercase tracking-widest text-drift">
-                DEPTH
+                {t("game.depth")}
               </div>
               <div className="text-2xl text-lumen-cyan leading-none">
-                {displayDepth > 0 ? `${displayDepth.toLocaleString()}m` : "0m"}
+                {formatter.depth(displayDepth)}
               </div>
             </div>
 
@@ -895,14 +892,17 @@ export default function KrillionGame({
               </div>
               <div className="text-xs tracking-[0.2em] text-drift">
                 {pendingReveal?.isFinal
-                  ? "DIVE COMPLETE"
-                  : `PROMPT ${(session?.currentRound ?? 0) + 1} OF ${prompts.length}`}
+                  ? t("game.diveComplete")
+                  : t("game.promptProgress", {
+                      current: (session?.currentRound ?? 0) + 1,
+                      total: prompts.length,
+                    })}
               </div>
             </div>
 
             <div className="bg-surface/90 border border-line px-4 py-1.5 text-right">
               <div className="text-xs uppercase tracking-widest text-drift">
-                SCORE
+                {t("game.score")}
               </div>
               <div className="text-2xl text-lumen-pink leading-none flex items-center justify-end gap-2">
                 <span>{totalScore}</span>
@@ -923,7 +923,7 @@ export default function KrillionGame({
             ) : isSurfacing ? (
               <div className="flex flex-col items-center justify-center py-16 gap-6 pointer-events-none">
                 <div className="text-sm tracking-[0.35em] text-drift-light uppercase animate-pulse font-mono">
-                  CHECKING YOUR RESULT...
+                  {t("game.checkingResult")}
                 </div>
                 <div className="relative w-16 h-16 flex items-center justify-center">
                   <div className="absolute inset-0 rounded-full bg-lumen-pink/20 blur-xl animate-ping" />
@@ -942,7 +942,8 @@ export default function KrillionGame({
                   const isMiss = r.tier === "miss";
                   const info = r.tier === "miss" ? null : TIERS[r.tier];
                   const tierColor = info ? info.cssVar : "#7d93b8";
-                  const feedback = getRevealFeedback(
+                  const feedback = getLocalizedRevealFeedback(
+                    messages,
                     r.tier,
                     r.matchedCanonical ?? r.submittedAnswer
                   );
@@ -980,7 +981,7 @@ export default function KrillionGame({
                           {tierSprite ? (
                             <img
                               src={tierSprite}
-                              alt={info ? info.name : "Miss"}
+                              alt={messages.tiers[r.tier].name}
                               className="w-24 h-24 object-contain animate-float-bob"
                               style={{
                                 filter: `drop-shadow(0 0 14px ${info ? info.color : "#7d93b8"}) drop-shadow(0 0 28px ${info ? info.color : "#7d93b8"}bb)`,
@@ -999,7 +1000,7 @@ export default function KrillionGame({
                           textShadow: `0 0 24px ${tierColor}`,
                         }}
                       >
-                        {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
+                        {isMiss ? t("game.nothingLanded") : messages.tiers[r.tier].name.toUpperCase()}
                       </h2>
 
                       <div className="text-3xl text-foam font-medium tracking-wide">
@@ -1012,12 +1013,12 @@ export default function KrillionGame({
 
                       <div className="text-2xl tracking-wider">
                         <span style={{ color: tierColor }}>
-                          +{r.score} PTS
+                          +{r.score} {t("game.pointsSuffix")}
                         </span>
                         {!isMiss && (
                           <span className="text-drift-light">
                             {" "}
-                            · sink {(r.score * 10).toLocaleString()}m
+                            · {t("game.sinkMeters", { meters: formatter.number(r.score * 10) })}
                           </span>
                         )}
                       </div>
@@ -1040,7 +1041,7 @@ export default function KrillionGame({
                             : "mt-4 px-10 py-3 bg-surface/90 border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.25em] text-foam hover:bg-shallow shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
                         }
                       >
-                        {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
+                        {pendingReveal.isFinal ? t("game.surface") : t("game.descend")}
                       </button>
                     </>
                   );
@@ -1051,7 +1052,10 @@ export default function KrillionGame({
                 <div className="bg-surface/90 border border-line p-6 text-center">
                   <div className="flex items-center justify-center gap-3 mb-2 flex-wrap">
                     <p className="text-sm tracking-[0.25em] text-lumen-pink">
-                      PROMPT {session.currentRound + 1} OF {prompts.length}
+                      {t("game.promptProgress", {
+                        current: session.currentRound + 1,
+                        total: prompts.length,
+                      })}
                     </p>
                     {currentPrompt.category && (
                       <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-lumen-cyan/40 bg-lumen-cyan/10 text-lumen-cyan">
@@ -1063,14 +1067,14 @@ export default function KrillionGame({
                     {currentPrompt.text}
                   </h1>
                   <p className="text-sm text-drift mt-3 tracking-widest">
-                    ▼ rarer answers sink deeper ▼
+                    {t("game.rarerSinkDeeper")}
                   </p>
                 </div>
 
                 {descentCountdown > 0 ? (
                   <div className="flex items-center justify-center py-6">
                     <div className="bg-surface/95 border border-line px-7 py-3 text-xl tracking-[0.18em] text-drift-light shadow-[0_0_24px_rgba(0,0,0,0.65)]">
-                      descending · the clock starts in{" "}
+                      {t("game.descendingClockStarts")}{" "}
                       <span className="text-lumen-cyan text-2xl font-bold">
                         {descentCountdown}
                       </span>
@@ -1081,7 +1085,7 @@ export default function KrillionGame({
 
                 {rejectedGuess && !pendingConfirmation && (
                   <div className="text-center text-lg text-lumen-pink tracking-wide animate-shake select-none">
-                    &ldquo;{rejectedGuess}&rdquo;: no echo. try again
+                    {t("game.noEcho", { guess: rejectedGuess })}
                   </div>
                 )}
 
@@ -1093,7 +1097,7 @@ export default function KrillionGame({
                       <span className="text-lumen-cyan font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
                     </div>
                     <div className="text-xs sm:text-sm tracking-[0.2em] text-drift mt-0.5 font-mono-ui">
-                      submit again to confirm · or edit
+                      {t("game.submitToConfirm")}
                     </div>
                   </div>
                 )}
@@ -1133,7 +1137,7 @@ export default function KrillionGame({
                             setPendingConfirmation(null);
                           }
                         }}
-                        placeholder={isEchoing ? "echoing..." : "type one answer..."}
+                        placeholder={isEchoing ? t("game.echoing") : t("game.typeOneAnswer")}
                         className={`flex-1 bg-abyss/90 border-2 px-4 py-3 text-2xl text-foam placeholder:text-drift/60 focus:outline-none transition-all ${
                           isEchoing
                             ? "border-white animate-echo-pulse text-lumen-cyan"
@@ -1149,7 +1153,7 @@ export default function KrillionGame({
                             : "bg-lumen-pink hover:opacity-90 disabled:opacity-50"
                         }`}
                       >
-                        {isEchoing ? "ECHO..." : "DIVE"}
+                        {isEchoing ? t("game.echoButton") : t("game.diveButton")}
                       </button>
                     </div>
                     <div className="w-full h-1 bg-shallow overflow-hidden">
@@ -1167,7 +1171,7 @@ export default function KrillionGame({
           </section>
 
           <footer className="text-sm text-drift/70 tracking-widest">
-            one in a lkrillion
+            {t("common.tagline")}
           </footer>
         </div>
       )}
@@ -1201,7 +1205,7 @@ export default function KrillionGame({
               }}
             />
             <footer className="text-center text-sm text-drift/70 tracking-widest mt-6">
-              one in a lkrillion
+              {t("common.tagline")}
             </footer>
           </div>
         </div>
