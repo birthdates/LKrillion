@@ -178,7 +178,7 @@ export default function KrillionSelect<T extends string = string>({
                 </span>
                 {opt.badge && (
                   <span
-                    className={`font-mono text-[10px] tracking-widest uppercase px-1.5 py-0.5 border shrink-0 ${
+                    className={`text-[10px] tracking-widest uppercase px-1.5 py-0.5 border shrink-0 ${
                       isSelected
                         ? "border-lumen-cyan/50 text-lumen-cyan bg-lumen-cyan/10"
                         : "border-line text-drift"

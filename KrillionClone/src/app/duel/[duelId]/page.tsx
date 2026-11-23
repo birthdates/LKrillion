@@ -336,7 +336,7 @@ export default function DuelGamePage({
     .reduce((acc, r) => acc + r.score * 10, 0);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-abyss text-foam font-mono select-none flex flex-col items-center justify-between p-4">
+    <main className="relative w-screen h-screen overflow-hidden bg-abyss text-foam select-none flex flex-col items-center justify-between p-4">
       {/* Background Ocean & Holographic Ghost */}
       <OceanCanvas
         targetDepth={myDepth}

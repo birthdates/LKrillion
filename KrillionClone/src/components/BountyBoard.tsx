@@ -74,7 +74,7 @@ export default function BountyBoard({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-drift font-mono">
+                      <span className="text-xs text-drift">
                         [{b.bountyIndex + 1}]
                       </span>
                       <span
@@ -103,7 +103,7 @@ export default function BountyBoard({
                       </span>
                     ) : (
                       <>
-                        <span className="text-xs font-mono text-drift">
+                        <span className="text-xs text-drift">
                           {b.currentValue}/{b.targetValue}
                         </span>
                         {isLoggedIn && !hasRerolledToday && onReroll && (

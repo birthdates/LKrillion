@@ -232,7 +232,7 @@ export default function LeaderboardsPage() {
             {/* Timeframe Selector for all leaderboards */}
             {tab !== "crew" && (
               <div className="flex items-center justify-between bg-surface border border-line p-2.5 px-4">
-                <span className="text-xs text-drift uppercase tracking-wider font-mono">
+                <span className="text-xs text-drift uppercase tracking-wider">
                   {messages.leaderboards.timeframeLabel}{" "}
                   <span className="text-lumen-cyan font-bold">{timeframeLabel}</span>
                 </span>
@@ -303,7 +303,7 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
+                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
@@ -352,7 +352,7 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
+                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
@@ -411,7 +411,7 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
+                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
@@ -478,7 +478,7 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
+                                  <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}

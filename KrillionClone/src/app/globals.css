@@ -34,10 +34,6 @@ body::-webkit-scrollbar {
   height: 0 !important;
 }
 
-.font-mono-ui {
-  font-family: var(--font-mono-ui);
-}
-
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none !important;

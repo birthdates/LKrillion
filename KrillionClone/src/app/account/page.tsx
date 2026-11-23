@@ -388,7 +388,7 @@ export default function AccountPage() {
                         <span className="text-xs text-drift block">
                           {messages.account.equippedCallsign}
                         </span>
-                        <span className="text-lg font-bold font-mono text-krillion">
+                        <span className="text-lg font-bold text-krillion">
                           {callsignsData?.activeCallsign
                             ? `[${callsignsData.activeCallsign}]`
                             : messages.account.noneDefault}
@@ -424,7 +424,7 @@ export default function AccountPage() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className="font-mono text-sm font-bold"
+                                  className="text-sm font-bold"
                                   style={{ color: c.color }}
                                 >
                                   [{c.name}]

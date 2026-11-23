@@ -129,14 +129,14 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
         </svg>
 
         {unreadCount > 0 && (
-          <span className="w-4 h-4 rounded-full bg-lumen-pink text-[10px] text-black font-mono font-bold flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-[0_0_8px_#ff5d8f] animate-pulse">
+          <span className="w-4 h-4 rounded-full bg-lumen-pink text-[10px] text-black font-bold flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-[0_0_8px_#ff5d8f] animate-pulse">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 md:w-96 bg-surface/95 backdrop-blur-md border border-line rounded shadow-[0_8px_32px_rgba(0,0,0,0.85)] z-50 overflow-hidden text-left font-mono animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 mt-2 w-80 md:w-96 bg-surface/95 backdrop-blur-md border border-line rounded shadow-[0_8px_32px_rgba(0,0,0,0.85)] z-50 overflow-hidden text-left animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="px-3 py-2.5 bg-[#0a172a] border-b border-line flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs text-lumen-cyan tracking-widest font-semibold uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-lumen-cyan animate-ping" />

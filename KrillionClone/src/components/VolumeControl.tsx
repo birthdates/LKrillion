@@ -134,7 +134,7 @@ export function PixelVolumeSlider({
       </div>
 
       <span
-        className={`shrink-0 font-mono-ui text-right tracking-wider ${
+        className={`shrink-0 text-right tracking-wider ${
           compact ? "w-10 text-xs" : "w-11 text-sm"
         } ${isMuted ? "text-drift" : "text-lumen-cyan"}`}
       >

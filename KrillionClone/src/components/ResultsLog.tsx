@@ -475,7 +475,7 @@ export default function ResultsLog({
         </div>
         <span className="text-sm tracking-[0.22em] text-drift-light text-right">
           {activeCallsign ? (
-            <span className="font-mono text-xs text-lumen-cyan tracking-wider mr-1">
+            <span className="text-xs text-lumen-cyan tracking-wider mr-1">
               [{activeCallsign}]
             </span>
           ) : null}
@@ -884,7 +884,7 @@ export default function ResultsLog({
 
           {/* Daily Dive Only: TODAY & YESTERDAY Tabs */}
           {mode === "daily" && !isSharedView && (
-            <div className="flex items-center bg-[#060d1b] border border-line-light p-0.5 text-xs tracking-widest font-mono">
+            <div className="flex items-center bg-[#060d1b] border border-line-light p-0.5 text-xs tracking-widest">
               <button
                 type="button"
                 onClick={() => {
@@ -1145,7 +1145,7 @@ export default function ResultsLog({
       {/* Duel Challenge Popover Modal */}
       {duelModalOpen && (
         <div className="fixed inset-0 z-50 bg-abyss/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-surface border-2 border-lumen-cyan shadow-[0_0_32px_rgba(77,227,255,0.3)] p-6 font-mono text-left animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-md bg-surface border-2 border-lumen-cyan shadow-[0_0_32px_rgba(77,227,255,0.3)] p-6 text-left animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
               <div className="text-lumen-cyan text-lg font-bold tracking-widest flex items-center gap-2">
                 <span>⚔</span>

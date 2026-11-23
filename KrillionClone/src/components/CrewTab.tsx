@@ -347,7 +347,7 @@ export default function CrewTab() {
               type="text"
               readOnly
               value={duelLinkResult.url}
-              className="flex-1 bg-abyss border border-line px-3 py-1.5 text-xs font-mono text-drift"
+              className="flex-1 bg-abyss border border-line px-3 py-1.5 text-xs text-drift"
             />
             <button
               type="button"
@@ -390,7 +390,7 @@ export default function CrewTab() {
             <button
               type="button"
               onClick={copyInviteCode}
-              className="px-3 py-1.5 bg-shallow border border-lumen-cyan hover:bg-line text-xs text-lumen-cyan tracking-wider font-mono cursor-pointer transition-colors"
+              className="px-3 py-1.5 bg-shallow border border-lumen-cyan hover:bg-line text-xs text-lumen-cyan tracking-wider cursor-pointer transition-colors"
               title={messages.crew.copyCodeTitle}
             >
               {copiedCode
@@ -504,10 +504,10 @@ export default function CrewTab() {
                   <div className="text-[10px] tracking-wider uppercase font-bold">
                     T{formatter.number(m.tier)} · {m.name}
                   </div>
-                  <div className="text-xs font-mono mt-0.5">
+                  <div className="text-xs mt-0.5">
                     -{formatter.number(m.depth / 1000)}k m
                   </div>
-                  <div className="text-[10px] text-krillion mt-1 font-mono truncate">
+                  <div className="text-[10px] text-krillion mt-1 truncate">
                     [{m.callsignKey}]
                   </div>
                   <div className="text-[10px] mt-0.5 font-bold">
@@ -557,7 +557,7 @@ export default function CrewTab() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 truncate">
                     {member.activeCallsign && (
-                      <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
+                      <span className="text-xs text-lumen-cyan tracking-wider shrink-0">
                         [{member.activeCallsign}]
                       </span>
                     )}
@@ -574,7 +574,7 @@ export default function CrewTab() {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-drift font-mono">
+                  <div className="text-xs text-drift">
                     {member.hasCompletedToday ? (
                       <span className="text-lumen-cyan">
                         {formatter.depth(member.todayDepth, true)} ({formatter.number(member.todayScore)} {messages.leaderboards.ptsLabel})

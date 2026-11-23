@@ -896,7 +896,7 @@ export default function UnlimitedPage() {
                     })}
                   </p>
                   {currentPrompt.category && (
-                    <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-lumen-cyan/40 bg-lumen-cyan/10 text-lumen-cyan">
+                    <span className="px-2.5 py-0.5 text-xs tracking-[0.15em] uppercase rounded border border-lumen-cyan/40 bg-lumen-cyan/10 text-lumen-cyan">
                       {currentPrompt.category}
                     </span>
                   )}
@@ -930,7 +930,7 @@ export default function UnlimitedPage() {
                         <span className="text-drift mx-2.5">→</span>
                         <span className="text-lumen-cyan font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
                       </div>
-                      <div className="text-xs sm:text-sm tracking-[0.2em] text-drift mt-0.5 font-mono-ui">
+                      <div className="text-xs sm:text-sm tracking-[0.2em] text-drift mt-0.5">
                         {messages.game.submitToConfirm}
                       </div>
                     </div>
