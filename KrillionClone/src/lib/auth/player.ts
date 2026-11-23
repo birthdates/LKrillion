@@ -1,17 +1,13 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getAuthenticatedUser } from "./auth";
+import { getAuthenticatedUser, getCookieSigningSecret } from "./auth";
 
 const COOKIE_NAME = "krillion_player";
-const DEV_FALLBACK_SECRET = "krillion-local-dev-secret-change-in-prod";
-
-function getSecret(): string {
-  return process.env.PLAYER_COOKIE_SECRET ?? DEV_FALLBACK_SECRET;
-}
+const PLAYER_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 function sign(playerId: string): string {
   return crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", getCookieSigningSecret())
     .update(playerId)
     .digest("hex")
     .slice(0, 24);
@@ -65,8 +61,9 @@ export function buildPlayerCookie(playerId: string) {
     name: COOKIE_NAME,
     value: `${playerId}.${sign(playerId)}`,
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: PLAYER_COOKIE_MAX_AGE_SECONDS,
   };
 }

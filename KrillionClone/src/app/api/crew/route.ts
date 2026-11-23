@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   crewMembers,
@@ -94,19 +94,22 @@ export async function GET() {
 
   // Today's daily dive scores for members
   const memberIds = members.map((m) => m.userId);
-  const todayRuns = await db
-    .select({
-      playerId: diveSessions.playerId,
-      score: diveSessions.totalScore,
-      status: diveSessions.status,
-    })
-    .from(diveSessions)
-    .where(
-      and(
-        eq(diveSessions.date, easternDate),
-        sql`${diveSessions.playerId} IN ${memberIds}`
-      )
-    );
+  const todayRuns =
+    memberIds.length > 0
+      ? await db
+          .select({
+            playerId: diveSessions.playerId,
+            score: diveSessions.totalScore,
+            status: diveSessions.status,
+          })
+          .from(diveSessions)
+          .where(
+            and(
+              eq(diveSessions.date, easternDate),
+              inArray(diveSessions.playerId, memberIds)
+            )
+          )
+      : [];
 
   const todayRunMap = new Map(todayRuns.map((r) => [r.playerId, r]));
 

@@ -11,16 +11,27 @@ import {
 } from "@/lib/db/schema";
 
 export const AUTH_COOKIE_NAME = "lkrillion_session";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
 const DEV_FALLBACK_SECRET = "krillion-local-dev-secret-change-in-prod";
 
-function getSecret(): string {
-  return process.env.PLAYER_COOKIE_SECRET ?? DEV_FALLBACK_SECRET;
+export function getCookieSigningSecret(): string {
+  const secret = process.env.PLAYER_COOKIE_SECRET?.trim();
+  if (secret) return secret;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error(
+      "PLAYER_COOKIE_SECRET environment variable must be set in production."
+    );
+  }
+  return DEV_FALLBACK_SECRET;
 }
 
 function signSession(sessionId: string): string {
   return crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", getCookieSigningSecret())
     .update(sessionId)
     .digest("hex")
     .slice(0, 24);
@@ -44,9 +55,10 @@ export function buildAuthCookie(sessionId: string) {
     name: AUTH_COOKIE_NAME,
     value: `${sessionId}.${signSession(sessionId)}`,
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: SESSION_TTL_SECONDS,
   };
 }
 
@@ -62,6 +74,9 @@ export async function getAuthenticatedUser() {
       userId: users.id,
       email: users.email,
       name: users.name,
+      displayName: users.displayName,
+      displayNameUpdatedAt: users.displayNameUpdatedAt,
+      activeCallsign: users.activeCallsign,
       avatarUrl: users.avatarUrl,
       createdAt: users.createdAt,
     })

@@ -91,28 +91,9 @@ export async function GET(req: Request) {
       )
     : 0;
 
-  let userRecord: {
-    displayName: string | null;
-    displayNameUpdatedAt: number | null;
-    activeCallsign: string | null;
-  } | null = null;
-
-  if (authUser) {
-    const userRows = await db
-      .select({
-        displayName: users.displayName,
-        displayNameUpdatedAt: users.displayNameUpdatedAt,
-        activeCallsign: users.activeCallsign,
-      })
-      .from(users)
-      .where(eq(users.id, authUser.userId))
-      .limit(1);
-    userRecord = userRows[0] ?? null;
-  }
-
   const now = Date.now();
   const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
-  const lastUpdated = userRecord?.displayNameUpdatedAt ?? null;
+  const lastUpdated = authUser?.displayNameUpdatedAt ?? null;
   const isCooldown = Boolean(lastUpdated && now - lastUpdated < COOLDOWN_MS);
   const remainingDays = isCooldown && lastUpdated
     ? Math.ceil((COOLDOWN_MS - (now - lastUpdated)) / (24 * 60 * 60 * 1000))
@@ -143,8 +124,8 @@ export async function GET(req: Request) {
           id: authUser.userId,
           email: authUser.email,
           name: authUser.name,
-          displayName: userRecord?.displayName ?? null,
-          activeCallsign: userRecord?.activeCallsign ?? null,
+          displayName: authUser.displayName ?? null,
+          activeCallsign: authUser.activeCallsign ?? null,
           displayNameUpdatedAt: lastUpdated,
           displayNameCanChange: !isCooldown,
           displayNameRemainingDays: remainingDays,
@@ -209,6 +190,13 @@ export async function DELETE(req: Request) {
 
   const authUser = await getAuthenticatedUser();
   const guestId = await getGuestCookiePlayerId();
+
+  if (!authUser && !guestId) {
+    return NextResponse.json(
+      { error: "No active account or guest session found." },
+      { status: 401 }
+    );
+  }
 
   const idsToDelete = new Set<string>();
   if (authUser) idsToDelete.add(authUser.userId);

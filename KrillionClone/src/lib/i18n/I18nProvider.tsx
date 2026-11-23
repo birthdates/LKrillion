@@ -92,6 +92,7 @@ export function I18nProvider({
   useEffect(() => {
     const detected = detectBrowserLocale();
     setBrowserLocale(detected);
+    console.info("Detecthed language from browser with code", detected);
     applyHtmlAttributes(initialLocale);
 
     let savedPref: LocalePreference | null = null;

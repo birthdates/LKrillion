@@ -1,15 +1,16 @@
 export function getClientIp(req: Request): string {
+  // Prefer proxy-overwritten single-IP headers over client-spoofable x-forwarded-for
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp) return normalizeIp(cfIp.trim());
+
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp) return normalizeIp(realIp.trim());
+
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0].trim();
     if (first) return normalizeIp(first);
   }
-
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return normalizeIp(realIp.trim());
-
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) return normalizeIp(cfIp.trim());
 
   return "127.0.0.1";
 }

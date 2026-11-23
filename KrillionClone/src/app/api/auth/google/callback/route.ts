@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
@@ -17,7 +18,18 @@ export async function GET(req: Request) {
   const cookieStore = await cookies();
   const savedState = cookieStore.get("lkrillion_oauth_state")?.value;
 
-  if (!code || !state || !savedState || state !== savedState) {
+  if (!code || !state || !savedState) {
+    return NextResponse.redirect(
+      new URL("/account?error=invalid_oauth_state", appUrl)
+    );
+  }
+
+  const stateBuf = Buffer.from(state);
+  const savedStateBuf = Buffer.from(savedState);
+  if (
+    stateBuf.length !== savedStateBuf.length ||
+    !crypto.timingSafeEqual(stateBuf, savedStateBuf)
+  ) {
     return NextResponse.redirect(
       new URL("/account?error=invalid_oauth_state", appUrl)
     );
@@ -73,11 +85,12 @@ export async function GET(req: Request) {
 
   const profile = (await userRes.json()) as {
     email?: string;
+    email_verified?: boolean;
     name?: string;
     picture?: string;
   };
 
-  if (!profile.email) {
+  if (!profile.email || profile.email_verified === false) {
     return NextResponse.redirect(
       new URL("/account?error=missing_email", appUrl)
     );
