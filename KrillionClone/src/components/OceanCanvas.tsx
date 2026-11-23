@@ -5,6 +5,7 @@ import { ASSETS, TIERS, TierId } from "@/lib/game/constants";
 import {
   createInitialClouds,
   drawPixelCloudSprite,
+  drawPixelSun,
   getCloudPalette,
   getCloudPixelWidth,
   type PixelCloud,
@@ -1221,26 +1222,7 @@ export default function OceanCanvas({
         if (weather.isNight) {
           drawPixelMoon(orbX, orbY, weather.moonPhase);
         } else if (!isStorm) {
-          const sunGlow = ctx.createRadialGradient(
-            orbX,
-            orbY,
-            20,
-            orbX,
-            orbY,
-            125
-          );
-          sunGlow.addColorStop(
-            0,
-            weather.isGoldenHour
-              ? "rgba(255, 195, 100, 0.96)"
-              : "rgba(255, 224, 130, 0.94)"
-          );
-          sunGlow.addColorStop(0.45, "rgba(255, 200, 120, 0.3)");
-          sunGlow.addColorStop(1, "rgba(255, 224, 130, 0)");
-          ctx.fillStyle = sunGlow;
-          ctx.beginPath();
-          ctx.arc(orbX, orbY, 125, 0, Math.PI * 2);
-          ctx.fill();
+          drawPixelSun(ctx, orbX, orbY, weather.isGoldenHour);
         }
 
         const cloudWeatherFlags = {

@@ -30,6 +30,23 @@ export interface CloudPalette {
 }
 
 const CLOUD_CELL_SIZE = 7;
+const SUN_CELL_SIZE = 7;
+const SUN_GLOW_RADIUS = 118;
+
+const RAW_SUN_PATTERN: readonly string[] = [
+  "....1111....",
+  "..11222211..",
+  ".1222222221.",
+  ".1222222221.",
+  "122222222221",
+  "122222222221",
+  "122222222221",
+  "122222222221",
+  ".1222222221.",
+  ".1222222221.",
+  "..11222211..",
+  "....1111....",
+];
 
 // 7 distinct pixel-art cloud shapes:
 // '3' = sunlit highlight, '2' = main body midtone, '1' = underside/valley shadow
@@ -135,6 +152,71 @@ function compileCloudSprite(rows: readonly string[]): CompiledCloudSprite {
 
 export const CLOUD_SPRITES: readonly CompiledCloudSprite[] =
   RAW_CLOUD_PATTERNS.map(compileCloudSprite);
+
+const SUN_SPRITE: CompiledCloudSprite = compileCloudSprite(RAW_SUN_PATTERN);
+
+export function drawPixelSun(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  isGoldenHour: boolean
+): void {
+  const sx = Math.round(cx);
+  const sy = Math.round(cy);
+
+  // Soft atmospheric halo behind the pixel disc
+  const sunGlow = ctx.createRadialGradient(
+    sx,
+    sy,
+    SUN_CELL_SIZE * 4,
+    sx,
+    sy,
+    SUN_GLOW_RADIUS
+  );
+  sunGlow.addColorStop(
+    0,
+    isGoldenHour ? "rgba(255, 195, 110, 0.56)" : "rgba(255, 240, 175, 0.52)"
+  );
+  sunGlow.addColorStop(
+    0.5,
+    isGoldenHour ? "rgba(255, 175, 100, 0.2)" : "rgba(255, 232, 155, 0.18)"
+  );
+  sunGlow.addColorStop(1, "rgba(255, 224, 130, 0)");
+  ctx.fillStyle = sunGlow;
+  ctx.beginPath();
+  ctx.arc(sx, sy, SUN_GLOW_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+
+  const originX = Math.round(sx - (SUN_SPRITE.cols * SUN_CELL_SIZE) / 2);
+  const originY = Math.round(sy - (SUN_SPRITE.rows * SUN_CELL_SIZE) / 2);
+
+  const rimColor = isGoldenHour ? "#ffad5c" : "#f7d983";
+  const coreColor = isGoldenHour ? "#ffd68a" : "#fff0b5";
+
+  ctx.fillStyle = rimColor;
+  for (const span of SUN_SPRITE.spans) {
+    if (span.tone === 1) {
+      ctx.fillRect(
+        originX + span.x * SUN_CELL_SIZE,
+        originY + span.y * SUN_CELL_SIZE,
+        span.w * SUN_CELL_SIZE,
+        SUN_CELL_SIZE
+      );
+    }
+  }
+
+  ctx.fillStyle = coreColor;
+  for (const span of SUN_SPRITE.spans) {
+    if (span.tone === 2) {
+      ctx.fillRect(
+        originX + span.x * SUN_CELL_SIZE,
+        originY + span.y * SUN_CELL_SIZE,
+        span.w * SUN_CELL_SIZE,
+        SUN_CELL_SIZE
+      );
+    }
+  }
+}
 
 export function getCloudPixelWidth(cloud: PixelCloud): number {
   const sprite = CLOUD_SPRITES[cloud.variant % CLOUD_SPRITES.length];
