@@ -17,6 +17,7 @@ import { GAME_CONFIG } from "@/lib/game/constants";
 import { getClientIp } from "@/lib/security/ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { formatShortDate, MS_PER_DAY } from "@/lib/time";
+import { resolveServerI18n } from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -29,8 +30,11 @@ export async function GET(req: Request) {
     return rateLimitResponse(rl);
   }
 
-  const authUser = await getAuthenticatedUser();
-  const guestId = await getGuestCookiePlayerId();
+  const [{ locale }, authUser, guestId] = await Promise.all([
+    resolveServerI18n(),
+    getAuthenticatedUser(),
+    getGuestCookiePlayerId(),
+  ]);
   const playerId = authUser?.userId ?? guestId;
 
   const dailyRuns = playerId
@@ -99,9 +103,8 @@ export async function GET(req: Request) {
     ? Math.ceil((COOLDOWN_MS - (now - lastUpdated)) / MS_PER_DAY)
     : 0;
   const nextAllowedDate = isCooldown && lastUpdated
-    ? formatShortDate(lastUpdated + COOLDOWN_MS)
+    ? formatShortDate(lastUpdated + COOLDOWN_MS, locale)
     : null;
-
 
   return NextResponse.json({
     googleConfigured: Boolean(

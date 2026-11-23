@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BuddyAvatar from "@/components/BuddyAvatar";
 import PixelGoogleIcon from "@/components/PixelGoogleIcon";
 import { ASSETS } from "@/lib/game/constants";
@@ -9,6 +9,9 @@ import { validateDisplayNameLocal } from "@/lib/auth/display-name";
 import { encodeResultToken, PackedResultPayload } from "@/lib/game/result-codec";
 import { formatCallsignLabel } from "@/lib/game/callsigns";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import { formatShortDate, MS_PER_DAY } from "@/lib/time";
+
+const DISPLAY_NAME_COOLDOWN_MS = 30 * MS_PER_DAY;
 
 const SAVED_ARCHIVE_PAGE_SIZE = 10;
 const DISPLAY_NAME_MAX_LENGTH = 16;
@@ -141,7 +144,7 @@ interface CallsignItem {
 }
 
 export default function AccountPage() {
-  const { messages, t, formatter } = useI18n();
+  const { locale, messages, t, formatter } = useI18n();
   const [data, setData] = useState<AccountData | null>(null);
   const [duelsData, setDuelsData] = useState<{
     summary: DuelSummary;
@@ -278,6 +281,16 @@ export default function AccountPage() {
     }
   };
 
+  const lastUpdated = data?.user?.displayNameUpdatedAt ?? null;
+  const isCooldown = Boolean(data?.user && !data.user.displayNameCanChange);
+  const nextAllowedDate = useMemo(
+    () =>
+      isCooldown && lastUpdated
+        ? formatShortDate(lastUpdated + DISPLAY_NAME_COOLDOWN_MS, locale)
+        : data?.user?.displayNameNextChangeDate ?? null,
+    [isCooldown, lastUpdated, locale, data?.user?.displayNameNextChangeDate]
+  );
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     await fetchAccount();
@@ -398,7 +411,7 @@ export default function AccountPage() {
                                 ),
                               }
                             ),
-                            date: data.user.displayNameNextChangeDate ?? "",
+                            date: nextAllowedDate ?? "",
                           })}
                         </span>
                         <span className="text-[10px] text-drift uppercase">
