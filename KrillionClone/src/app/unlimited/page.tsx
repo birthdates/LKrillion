@@ -38,7 +38,7 @@ interface UnlimitedSession {
 }
 
 export default function UnlimitedPage() {
-  const { messages } = useI18n();
+  const { messages, t, formatter } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
@@ -598,12 +598,12 @@ export default function UnlimitedPage() {
       {/* Bounty Completion Toast */}
       {bountyToast && (
         <div className="fixed top-16 z-50 animate-bounce bg-surface/95 border-2 border-lumen-cyan px-6 py-3 text-lg text-lumen-cyan font-bold shadow-[0_0_30px_rgba(77,227,255,0.6)]">
-          🎯 BOUNTY COMPLETED: {bountyToast.title}!
+          {t("unlimited.bountyCompletedToast", { title: bountyToast.title })}
         </div>
       )}
       {callsignToast && (
         <div className="fixed top-28 z-50 animate-pulse bg-surface/95 border-2 border-krillion px-6 py-3 text-lg text-krillion font-bold shadow-[0_0_30px_rgba(255,209,102,0.6)]">
-          🌟 CALLSIGN UNLOCKED: [{callsignToast}]! Equip in /account
+          {t("unlimited.callsignUnlockedToast", { callsign: callsignToast })}
         </div>
       )}
       <OceanCanvas
@@ -636,24 +636,24 @@ export default function UnlimitedPage() {
           href="/"
           className="px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
         >
-          ← DAILY
+          {messages.unlimited.backDaily}
         </Link>
         <div className="text-center">
           <div
             className="text-3xl tracking-[0.2em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
-            LKRILLION ∞
+            {messages.nav.unlimited}
           </div>
           <div className="text-sm text-drift tracking-widest">
-            UNLIMITED MODE · UNRANKED
+            {messages.unlimited.subtitle}
           </div>
         </div>
         <div className="bg-surface/90 border border-line px-4 py-1.5 text-right">
-          <div className="text-xs text-drift">DEPTH / SCORE</div>
+          <div className="text-xs text-drift">{messages.unlimited.depthScore}</div>
           <div className="text-xl text-lumen-cyan leading-none">
-            {displayDepth > 0 ? `-${displayDepth.toLocaleString()}m` : "0m"} ·{" "}
-            <span className="text-lumen-pink">{totalScore}</span>
+            {displayDepth > 0 ? formatter.depth(displayDepth, true) : formatter.depth(0)} ·{" "}
+            <span className="text-lumen-pink">{formatter.number(totalScore)}</span>
           </div>
         </div>
       </header>
@@ -662,20 +662,18 @@ export default function UnlimitedPage() {
         {!session && !isInitialDescending && (
           <div className="bg-surface/90 border-2 border-lumen-cyan p-8 text-center">
             <h1 className="text-3xl text-foam tracking-[0.2em] mb-2">
-              ENDLESS TRENCH
+              {messages.unlimited.endlessTrench}
             </h1>
             <p className="text-lg text-drift mb-3">
-              Random 7-prompt dives pooled across players. Your last 1,000 games
-              never repeat.
+              {messages.unlimited.endlessDesc}
             </p>
             <p className="text-sm text-lumen-cyan border border-lumen-cyan/40 bg-abyss/80 px-3 py-2 mb-6 tracking-wide">
-              Note: Unlimited dives are unranked and do not count toward Daily
-              Leaderboards or Streaks.
+              {messages.unlimited.unrankedNote}
             </p>
             {error && <p className="text-base text-lumen-pink mb-4">{error}</p>}
             {!authChecked ? (
               <div className="w-full py-4 bg-shallow border-2 border-line text-xl tracking-[0.25em] text-drift">
-                CHECKING ACCOUNT...
+                {messages.unlimited.checkingAccount}
               </div>
             ) : !isLoggedIn ? (
               <a
@@ -683,7 +681,7 @@ export default function UnlimitedPage() {
                 className="w-full py-4 bg-shallow border-2 border-lumen-pink text-2xl tracking-[0.2em] text-foam hover:bg-line inline-flex items-center justify-center gap-3 transition-colors"
               >
                 <PixelGoogleIcon size={24} />
-                <span>LOGIN WITH GOOGLE TO PLAY ∞</span>
+                <span>{messages.unlimited.loginGoogle}</span>
               </a>
             ) : (
               <button
@@ -692,7 +690,7 @@ export default function UnlimitedPage() {
                 onClick={() => void startUnlimited(false)}
                 className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-2xl tracking-[0.25em] text-foam hover:bg-line shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all active:scale-[0.98]"
               >
-                {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
+                {loading ? messages.unlimited.generatingPool : messages.unlimited.beginDive}
               </button>
             )}
 
@@ -715,7 +713,7 @@ export default function UnlimitedPage() {
         {isInitialDescending && (
           <div className="flex items-center justify-center py-20 pointer-events-none">
             <div className="bg-surface/95 border-2 border-lumen-cyan px-8 py-4 text-2xl tracking-[0.25em] text-foam shadow-[0_0_30px_rgba(77,227,255,0.35)] animate-pulse">
-              DESCENDING TO PROMPT 1... ▼
+              {messages.unlimited.descendingPrompt1}
             </div>
           </div>
         )}
@@ -723,7 +721,7 @@ export default function UnlimitedPage() {
         {isIntermissionDescending && (
           <div className="flex items-center justify-center py-20 pointer-events-none">
             <div className="bg-surface/90 border border-lumen-cyan/60 px-8 py-3 text-xl tracking-[0.25em] text-lumen-cyan shadow-[0_0_24px_rgba(77,227,255,0.25)] animate-pulse">
-              DESCENDING 50m... ▼
+              {messages.unlimited.descending50m}
             </div>
           </div>
         )}
@@ -740,7 +738,7 @@ export default function UnlimitedPage() {
                 />
               </div>
               <div className="bg-surface/95 border-2 border-lumen-pink px-8 py-3 text-2xl tracking-[0.25em] text-lumen-pink shadow-[0_0_30px_rgba(255,93,143,0.35)] animate-pulse">
-                CHECKING YOUR RESULT...
+                {messages.game.checkingResult}
               </div>
             </div>
           </div>
@@ -810,7 +808,9 @@ export default function UnlimitedPage() {
                       textShadow: `0 0 24px ${tierColor}`,
                     }}
                   >
-                    {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
+                    {isMiss
+                      ? messages.game.nothingLanded
+                      : messages.tiers[r.tier].name.toUpperCase()}
                   </h2>
                   <div className="text-3xl text-foam font-medium tracking-wide">
                     {isMiss
@@ -820,11 +820,13 @@ export default function UnlimitedPage() {
                       : `“${r.matchedCanonical ?? r.submittedAnswer}”`}
                   </div>
                   <div className="text-2xl tracking-wider">
-                    <span style={{ color: tierColor }}>+{r.score} PTS</span>
+                    <span style={{ color: tierColor }}>
+                      +{formatter.number(r.score)} {messages.game.pointsSuffix}
+                    </span>
                     {!isMiss && (
                       <span className="text-drift-light">
                         {" "}
-                        · sink {(r.score * 10).toLocaleString()}m
+                        · {t("game.sinkMeters", { meters: formatter.number(r.score * 10) })}
                       </span>
                     )}
                   </div>
@@ -845,7 +847,7 @@ export default function UnlimitedPage() {
                         : "mt-4 px-10 py-3 bg-surface/90 border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.25em] text-foam hover:bg-shallow shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
                     }
                   >
-                    {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
+                    {pendingReveal.isFinal ? messages.game.surface : messages.game.descend}
                   </button>
                 </>
               );
@@ -888,7 +890,10 @@ export default function UnlimitedPage() {
               <div className="bg-surface/90 border border-line p-6 text-center">
                 <div className="flex items-center justify-center gap-3 mb-2 flex-wrap">
                   <p className="text-sm tracking-[0.25em] text-lumen-pink">
-                    PROMPT {session.currentRound + 1} OF {prompts.length}
+                    {t("game.promptProgress", {
+                      current: formatter.number(session.currentRound + 1),
+                      total: formatter.number(prompts.length),
+                    })}
                   </p>
                   {currentPrompt.category && (
                     <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-lumen-cyan/40 bg-lumen-cyan/10 text-lumen-cyan">
@@ -904,9 +909,9 @@ export default function UnlimitedPage() {
               {descentCountdown > 0 ? (
                 <div className="flex items-center justify-center py-6">
                   <div className="bg-surface/95 border border-line px-7 py-3 text-xl tracking-[0.18em] text-drift-light shadow-[0_0_24px_rgba(0,0,0,0.65)]">
-                    descending · the clock starts in{" "}
+                    {messages.game.descendingClockStarts}{" "}
                     <span className="text-lumen-cyan text-2xl font-bold">
-                      {descentCountdown}
+                      {formatter.number(descentCountdown)}
                     </span>
                   </div>
                 </div>
@@ -914,7 +919,7 @@ export default function UnlimitedPage() {
                 <>
                   {rejectedGuess && !pendingConfirmation && (
                     <div className="text-center text-lg text-lumen-pink tracking-wide animate-shake select-none">
-                      &ldquo;{rejectedGuess}&rdquo;: no echo. try again
+                      {t("game.noEcho", { guess: rejectedGuess })}
                     </div>
                   )}
 
@@ -926,7 +931,7 @@ export default function UnlimitedPage() {
                         <span className="text-lumen-cyan font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
                       </div>
                       <div className="text-xs sm:text-sm tracking-[0.2em] text-drift mt-0.5 font-mono-ui">
-                        submit again to confirm · or edit
+                        {messages.game.submitToConfirm}
                       </div>
                     </div>
                   )}
@@ -945,7 +950,7 @@ export default function UnlimitedPage() {
                           : "border-lumen-cyan text-lumen-cyan"
                       } bg-abyss/90`}
                     >
-                      {secondsLeft}
+                      {formatter.number(secondsLeft)}
                     </div>
                     <div className="flex-1 flex flex-col gap-1.5">
                       <div className="flex items-center gap-2">
@@ -966,7 +971,7 @@ export default function UnlimitedPage() {
                               setPendingConfirmation(null);
                             }
                           }}
-                          placeholder={isEchoing ? "echoing..." : "type one answer..."}
+                          placeholder={isEchoing ? messages.game.echoing : messages.game.typeOneAnswer}
                           className={`flex-1 bg-abyss/90 border-2 px-4 py-3 text-2xl text-foam placeholder:text-drift/60 focus:outline-none transition-all ${
                             isEchoing
                               ? "border-white animate-echo-pulse text-lumen-cyan"
@@ -982,7 +987,7 @@ export default function UnlimitedPage() {
                               : "bg-lumen-pink hover:opacity-90 disabled:opacity-50"
                           }`}
                         >
-                          {isEchoing ? "ECHO..." : "DIVE"}
+                          {isEchoing ? messages.game.echoButton : messages.game.diveButton}
                         </button>
                       </div>
                       <div className="w-full h-1 bg-shallow overflow-hidden">
@@ -1005,7 +1010,7 @@ export default function UnlimitedPage() {
           <div className="w-full max-w-2xl my-auto animate-slide-up-fade">
             <ResultsLog
               mode="unlimited"
-              titleLabel="UNLIMITED ∞"
+              titleLabel={messages.nav.unlimited}
               displayName={displayName}
               activeCallsign={activeCallsign}
               totalScore={totalScore}
@@ -1016,18 +1021,18 @@ export default function UnlimitedPage() {
               isLoggedIn={isLoggedIn}
               isOwnGame={true}
               onPlayAgain={() => void startUnlimited(true)}
-              playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
+              playAgainLabel={loading ? messages.common.loading : messages.unlimited.playAgain}
             />
             <footer className="flex items-center justify-center gap-4 text-sm text-drift/70 tracking-widest mt-6">
-              <span>one in a lkrillion · unlimited pool</span>
+              <span>{messages.unlimited.footerTagline}</span>
               <Link href="/leaderboards" className="hover:text-lumen-cyan">
-                LEADERBOARDS
+                {messages.nav.leaderboards}
               </Link>
               <Link href="/crew" className="hover:text-lumen-cyan">
-                FLOTILLA ⚓
+                {messages.nav.flotilla}
               </Link>
               <Link href="/account" className="hover:text-lumen-cyan">
-                MY LKRILLION
+                {messages.nav.myLkrillion}
               </Link>
             </footer>
           </div>
@@ -1036,15 +1041,15 @@ export default function UnlimitedPage() {
 
       {!isResultsShown && (
         <footer className="flex items-center gap-4 text-sm text-drift/70 tracking-widest z-10">
-          <span>one in a lkrillion · unlimited pool</span>
+          <span>{messages.unlimited.footerTagline}</span>
           <Link href="/leaderboards" className="hover:text-lumen-cyan">
-            LEADERBOARDS
+            {messages.nav.leaderboards}
           </Link>
           <Link href="/crew" className="hover:text-lumen-cyan">
-            FLOTILLA ⚓
+            {messages.nav.flotilla}
           </Link>
           <Link href="/account" className="hover:text-lumen-cyan">
-            MY LKRILLION
+            {messages.nav.myLkrillion}
           </Link>
         </footer>
       )}
