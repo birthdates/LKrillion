@@ -41,15 +41,15 @@ function PixelToggle({
       onClick={onClick}
       className={`w-16 h-8 p-0.5 border flex items-center cursor-pointer transition-colors shrink-0 ${
         checked
-          ? "border-[#4de3ff] bg-[#081726] justify-end shadow-[0_0_10px_rgba(77,227,255,0.28)]"
-          : "border-[#2a3c5a] bg-[#050a14] justify-start"
+          ? "border-lumen-cyan bg-[#081726] justify-end shadow-[0_0_10px_rgba(77,227,255,0.28)]"
+          : "border-line-light bg-abyss justify-start"
       }`}
     >
       <span
         className={`w-7 h-full flex items-center justify-center text-sm tracking-wider ${
           checked
-            ? "bg-[#4de3ff] text-[#050a14]"
-            : "bg-[#93a7c8] text-[#050a14]"
+            ? "bg-lumen-cyan text-abyss"
+            : "bg-[#93a7c8] text-abyss"
         }`}
       >
         {checked ? "ON" : "OFF"}
@@ -147,18 +147,18 @@ export default function SettingsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md my-auto bg-[#081120]/95 border border-[#2a3c5a] p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.9)] backdrop-blur-md"
+        className="w-full max-w-md my-auto bg-surface/95 border border-line-light p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.9)] backdrop-blur-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-5 border-b border-[#2a3c5a]/70 pb-3">
-          <span className="text-xl tracking-[0.22em] text-[#e8f1ff]">
+        <div className="flex items-center justify-between mb-5 border-b border-line-light/70 pb-3">
+          <span className="text-xl tracking-[0.22em] text-foam">
             SETTINGS
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="w-8 h-8 border border-[#2a3c5a] bg-[#0c182c] text-[#7d93b8] hover:text-[#e8f1ff] hover:border-[#4de3ff] text-lg flex items-center justify-center cursor-pointer transition-colors"
+            className="w-8 h-8 border border-line-light bg-[#0c182c] text-drift hover:text-foam hover:border-lumen-cyan text-lg flex items-center justify-center cursor-pointer transition-colors"
           >
             ✕
           </button>
@@ -175,12 +175,12 @@ export default function SettingsModal({
                 <div className="min-w-0">
                   <div
                     className={`text-lg tracking-[0.15em] ${
-                      active ? "text-[#4de3ff]" : "text-[#e8f1ff]"
+                      active ? "text-lumen-cyan" : "text-foam"
                     }`}
                   >
                     {row.title}
                   </div>
-                  <p className="text-base text-[#7d93b8] leading-snug mt-0.5">
+                  <p className="text-base text-drift leading-snug mt-0.5">
                     {row.desc}
                   </p>
                 </div>
@@ -194,7 +194,7 @@ export default function SettingsModal({
           })}
         </div>
 
-        <div className="mt-7 pt-4 border-t border-dashed border-[#2a3c5a] flex flex-col gap-3">
+        <div className="mt-7 pt-4 border-t border-dashed border-line-light flex flex-col gap-3">
           {!isLoggedIn ? (
             <div className="flex flex-col gap-1.5">
               <button
@@ -205,7 +205,7 @@ export default function SettingsModal({
               >
                 LEADERBOARDS →
               </button>
-              <p className="text-sm text-[#7d93b8] text-center tracking-wide">
+              <p className="text-sm text-drift text-center tracking-wide">
                 You must login to view leaderboards.
               </p>
             </div>
@@ -213,22 +213,22 @@ export default function SettingsModal({
             <Link
               href="/leaderboards"
               onClick={onClose}
-              className="block w-full py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-center text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
+              className="block w-full py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-center text-base tracking-[0.2em] text-lumen-cyan transition-colors"
             >
               LEADERBOARDS →
             </Link>
           )}
 
-          <p className="text-xs tracking-[0.2em] text-[#7d93b8] pt-1">
+          <p className="text-xs tracking-[0.2em] text-drift pt-1">
             ACCOUNT &amp; PURCHASES
           </p>
 
           {!isLoggedIn ? (
             <a
               href="/api/auth/google"
-              className="group w-full py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] hover:bg-[#1b2c47] text-center text-lg tracking-[0.2em] text-[#e8f1ff] inline-flex items-center justify-center gap-2.5 transition-colors"
+              className="group w-full py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink hover:bg-line text-center text-lg tracking-[0.2em] text-foam inline-flex items-center justify-center gap-2.5 transition-colors"
             >
-              <PixelGoogleIcon size={18} color="currentColor" className="text-[#4de3ff] group-hover:text-[#ff5d8f] transition-colors" />
+              <PixelGoogleIcon size={18} color="currentColor" className="text-lumen-cyan group-hover:text-lumen-pink transition-colors" />
               <span>LOGIN WITH GOOGLE →</span>
             </a>
           ) : (
@@ -236,7 +236,7 @@ export default function SettingsModal({
               <Link
                 href="/account"
                 onClick={onClose}
-                className="block w-full py-3 bg-[#101d33] border border-[#2a3c5a] hover:border-[#4de3ff] text-center text-lg tracking-[0.2em] text-[#e8f1ff]"
+                className="block w-full py-3 bg-shallow border border-line-light hover:border-lumen-cyan text-center text-lg tracking-[0.2em] text-foam"
               >
                 MY LKRILLION →
               </Link>
@@ -245,13 +245,13 @@ export default function SettingsModal({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="w-full py-2.5 bg-[#1a0b14] border border-[#ff5d8f]/50 hover:border-[#ff5d8f] text-sm tracking-[0.2em] text-[#ff5d8f] cursor-pointer"
+                  className="w-full py-2.5 bg-[#1a0b14] border border-lumen-pink/50 hover:border-lumen-pink text-sm tracking-[0.2em] text-lumen-pink cursor-pointer"
                 >
                   DELETE ACCOUNT &amp; DATA
                 </button>
               ) : (
-                <div className="border border-[#ff5d8f] bg-[#1a0b14] p-3 flex flex-col gap-2">
-                  <p className="text-sm text-[#e8f1ff] text-center">
+                <div className="border border-lumen-pink bg-[#1a0b14] p-3 flex flex-col gap-2">
+                  <p className="text-sm text-foam text-center">
                     Permanently delete your profile, Daily &amp; Unlimited
                     history?
                   </p>
@@ -260,14 +260,14 @@ export default function SettingsModal({
                       type="button"
                       disabled={deleting}
                       onClick={handleDeleteAccount}
-                      className="flex-1 py-2 bg-[#ff5d8f] text-[#050a14] text-sm tracking-[0.18em] cursor-pointer disabled:opacity-50"
+                      className="flex-1 py-2 bg-lumen-pink text-abyss text-sm tracking-[0.18em] cursor-pointer disabled:opacity-50"
                     >
                       {deleting ? "DELETING..." : "CONFIRM DELETE"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
-                      className="flex-1 py-2 bg-[#101d33] border border-[#2a3c5a] text-[#7d93b8] text-sm tracking-[0.18em] cursor-pointer"
+                      className="flex-1 py-2 bg-shallow border border-line-light text-drift text-sm tracking-[0.18em] cursor-pointer"
                     >
                       CANCEL
                     </button>
@@ -277,11 +277,11 @@ export default function SettingsModal({
             </>
           )}
 
-          <div className="pt-2 text-center border-t border-[#1b2c47]/50 mt-1">
+          <div className="pt-2 text-center border-t border-line/50 mt-1">
             <Link
               href="/policy"
               onClick={onClose}
-              className="text-xs tracking-[0.2em] text-[#7d93b8] hover:text-[#4de3ff] transition-colors"
+              className="text-xs tracking-[0.2em] text-drift hover:text-lumen-cyan transition-colors"
             >
               PRIVACY POLICY
             </Link>

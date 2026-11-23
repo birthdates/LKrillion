@@ -207,19 +207,19 @@ export default function AccountPage() {
   };
 
   return (
-    <main className="flex-1 flex flex-col items-center min-h-screen bg-[#050a14] px-4 py-8 relative">
+    <main className="flex-1 flex flex-col items-center min-h-screen bg-abyss px-4 py-8 relative">
       <div className="crt-scanlines fixed inset-0 z-40" />
 
       <div className="w-full max-w-2xl flex flex-col gap-6 z-10">
-        <header className="flex items-center justify-between border-b border-[#1b2c47] pb-4">
+        <header className="flex items-center justify-between border-b border-line pb-4">
           <Link
             href="/"
-            className="px-3 py-1.5 bg-[#101d33] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+            className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
             ← DAILY DIVE
           </Link>
           <h1
-            className="text-3xl tracking-[0.22em] text-[#e8f1ff]"
+            className="text-3xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
             MY LKRILLION
@@ -227,13 +227,13 @@ export default function AccountPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/leaderboards"
-              className="px-3 py-1.5 bg-[#101d33] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#4de3ff]"
+              className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-lumen-cyan"
             >
               LEADERBOARDS
             </Link>
             <Link
               href="/unlimited"
-              className="px-3 py-1.5 bg-[#101d33] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+              className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
             >
               UNLIMITED ∞
             </Link>
@@ -241,13 +241,13 @@ export default function AccountPage() {
         </header>
 
         {loading ? (
-          <div className="py-20 text-center text-2xl text-[#7d93b8]">
+          <div className="py-20 text-center text-2xl text-drift">
             loading profile...
           </div>
         ) : (
           <>
             {/* Profile / Google Login Card */}
-            <section className="bg-[#081120] border border-[#2a3b59] p-6">
+            <section className="bg-surface border border-line-muted p-6">
               {data?.user ? (
                 <div className="flex flex-col gap-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -256,7 +256,7 @@ export default function AccountPage() {
                         <img
                           src={data.user.avatarUrl}
                           alt={data.user.name ?? "Avatar"}
-                          className="w-14 h-14 border-2 border-[#4de3ff]"
+                          className="w-14 h-14 border-2 border-lumen-cyan"
                         />
                       ) : (
                         <img
@@ -266,13 +266,13 @@ export default function AccountPage() {
                         />
                       )}
                       <div>
-                        <div className="text-2xl text-[#e8f1ff]">
+                        <div className="text-2xl text-foam">
                           {data.user.displayName ?? data.user.name ?? "Diver"}
                         </div>
-                        <div className="text-base text-[#4de3ff]">
+                        <div className="text-base text-lumen-cyan">
                           {data.user.email}
                         </div>
-                        <div className="text-xs text-[#7d93b8] mt-1 tracking-wider">
+                        <div className="text-xs text-drift mt-1 tracking-wider">
                           ID: {data.user.id} · Single active session enforced
                         </div>
                       </div>
@@ -280,7 +280,7 @@ export default function AccountPage() {
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="px-4 py-2 bg-[#101d33] border border-[#ff5d8f]/60 hover:border-[#ff5d8f] text-sm tracking-[0.2em] text-[#ff5d8f] cursor-pointer"
+                      className="px-4 py-2 bg-shallow border border-lumen-pink/60 hover:border-lumen-pink text-sm tracking-[0.2em] text-lumen-pink cursor-pointer"
                     >
                       SIGN OUT
                     </button>
@@ -289,22 +289,22 @@ export default function AccountPage() {
                   {/* Leaderboard Display Name Form */}
                   <form
                     onSubmit={handleSaveDisplayName}
-                    className="border-t border-[#1b2c47] pt-4 flex flex-col gap-2"
+                    className="border-t border-line pt-4 flex flex-col gap-2"
                   >
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="displayNameInput"
-                        className="text-sm tracking-[0.18em] text-[#ffd166]"
+                        className="text-sm tracking-[0.18em] text-krillion"
                       >
                         LEADERBOARD DISPLAY NAME
                       </label>
-                      <span className="text-xs text-[#7d93b8]">
+                      <span className="text-xs text-drift">
                         3–16 chars · unique · once every 30 days
                       </span>
                     </div>
 
                     {!data.user.displayNameCanChange && (
-                      <div className="px-3 py-2 bg-[#101d33] border border-[#ffd166]/40 text-xs tracking-wider text-[#ffd166] flex items-center justify-between">
+                      <div className="px-3 py-2 bg-shallow border border-krillion/40 text-xs tracking-wider text-krillion flex items-center justify-between">
                         <span>
                           NAME LOCKED: next change in{" "}
                           <strong>
@@ -315,7 +315,7 @@ export default function AccountPage() {
                           </strong>{" "}
                           ({data.user.displayNameNextChangeDate})
                         </span>
-                        <span className="text-[10px] text-[#7d93b8] uppercase">
+                        <span className="text-[10px] text-drift uppercase">
                           30-day cooldown
                         </span>
                       </div>
@@ -334,12 +334,12 @@ export default function AccountPage() {
                         }}
                         maxLength={24}
                         placeholder="e.g. ABYSSAL_KRILL"
-                        className="flex-1 bg-[#050a14] border border-[#2a3b59] focus:border-[#4de3ff] px-3 py-2 text-lg text-[#e8f1ff] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex-1 bg-abyss border border-line-muted focus:border-lumen-cyan px-3 py-2 text-lg text-foam focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                       />
                       <button
                         type="submit"
                         disabled={savingName || !data.user.displayNameCanChange}
-                        className="px-5 py-2 bg-[#101d33] border border-[#4de3ff] hover:bg-[#1b2c47] text-base tracking-[0.18em] text-[#e8f1ff] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#101d33]"
+                        className="px-5 py-2 bg-shallow border border-lumen-cyan hover:bg-line text-base tracking-[0.18em] text-foam cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-shallow"
                       >
                         {savingName
                           ? "CHECKING..."
@@ -349,17 +349,17 @@ export default function AccountPage() {
                       </button>
                     </div>
                     {displayNameError && (
-                      <p className="text-sm text-[#ff5d8f]">
+                      <p className="text-sm text-lumen-pink">
                         {displayNameError}
                       </p>
                     )}
                     {displayNameSuccess && (
-                      <p className="text-sm text-[#4de3ff]">
+                      <p className="text-sm text-lumen-cyan">
                         {displayNameSuccess}
                       </p>
                     )}
                     {!data.user.displayName && !displayNameError && (
-                      <p className="text-xs text-[#7d93b8]">
+                      <p className="text-xs text-drift">
                         You must set a display name to appear on Daily
                         Leaderboards. (Once set, it is locked for 30 days).
                       </p>
@@ -367,20 +367,20 @@ export default function AccountPage() {
                   </form>
 
                   {/* Diver Callsign Selector */}
-                  <div className="border-t border-[#1b2c47] pt-4 flex flex-col gap-3">
+                  <div className="border-t border-line pt-4 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm tracking-[0.18em] text-[#4de3ff]">
+                      <span className="text-sm tracking-[0.18em] text-lumen-cyan">
                         DIVER CALLSIGN &amp; TITLES
                       </span>
-                      <span className="text-xs text-[#7d93b8]">
+                      <span className="text-xs text-drift">
                         Earned via Bounty Board &amp; Flotilla Depth
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] p-3">
+                    <div className="flex items-center justify-between bg-abyss border border-line p-3">
                       <div>
-                        <span className="text-xs text-[#7d93b8] block">EQUIPPED CALLSIGN:</span>
-                        <span className="text-lg font-bold font-mono text-[#ffd166]">
+                        <span className="text-xs text-drift block">EQUIPPED CALLSIGN:</span>
+                        <span className="text-lg font-bold font-mono text-krillion">
                           {callsignsData?.activeCallsign ? `[${callsignsData.activeCallsign}]` : "NONE (DEFAULT)"}
                         </span>
                       </div>
@@ -389,7 +389,7 @@ export default function AccountPage() {
                           type="button"
                           disabled={equippingCallsign}
                           onClick={() => handleEquipCallsign(null)}
-                          className="px-3 py-1 bg-[#101d33] border border-[#ff5d8f] text-[#ff5d8f] text-xs cursor-pointer hover:bg-[#1b2c47]"
+                          className="px-3 py-1 bg-shallow border border-lumen-pink text-lumen-pink text-xs cursor-pointer hover:bg-line"
                         >
                           UNEQUIP
                         </button>
@@ -405,10 +405,10 @@ export default function AccountPage() {
                             key={c.key}
                             className={`p-2.5 border flex items-center justify-between gap-2 transition-colors ${
                               isEquipped
-                                ? "bg-[#0b2133] border-[#4de3ff]"
+                                ? "bg-[#0b2133] border-lumen-cyan"
                                 : c.unlocked
-                                ? "bg-[#050a14] border-[#1b2c47] hover:border-[#2a3b59]"
-                                : "bg-[#050a14]/50 border-[#1b2c47]/40 opacity-50"
+                                ? "bg-abyss border-line hover:border-line-muted"
+                                : "bg-abyss/50 border-line/40 opacity-50"
                             }`}
                           >
                             <div className="min-w-0">
@@ -420,12 +420,12 @@ export default function AccountPage() {
                                   [{c.name}]
                                 </span>
                                 {isEquipped && (
-                                  <span className="text-[10px] bg-[#4de3ff]/20 text-[#4de3ff] px-1 py-0.2 border border-[#4de3ff]/40">
+                                  <span className="text-[10px] bg-lumen-cyan/20 text-lumen-cyan px-1 py-0.2 border border-lumen-cyan/40">
                                     ACTIVE
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-[#7d93b8] truncate mt-0.5">
+                              <p className="text-[11px] text-drift truncate mt-0.5">
                                 {c.unlocked ? c.description : `Locked: ${c.description}`}
                               </p>
                             </div>
@@ -435,7 +435,7 @@ export default function AccountPage() {
                                 type="button"
                                 disabled={equippingCallsign}
                                 onClick={() => handleEquipCallsign(c.key)}
-                                className="px-2.5 py-1 bg-[#101d33] border border-[#4de3ff] text-[#4de3ff] text-xs hover:bg-[#1b2c47] cursor-pointer shrink-0"
+                                className="px-2.5 py-1 bg-shallow border border-lumen-cyan text-lumen-cyan text-xs hover:bg-line cursor-pointer shrink-0"
                               >
                                 EQUIP
                               </button>
@@ -449,10 +449,10 @@ export default function AccountPage() {
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <div className="text-2xl text-[#e8f1ff]">
+                    <div className="text-2xl text-foam">
                       GUEST DIVER
                     </div>
-                    <p className="text-base text-[#7d93b8] mt-1">
+                    <p className="text-base text-drift mt-1">
                       Sign in with Google to save your Daily &amp; Unlimited
                       records under a permanent ID. Logging in signs out any
                       other active session for that email.
@@ -466,7 +466,7 @@ export default function AccountPage() {
                   </div>
                   <a
                     href="/api/auth/google"
-                    className="shrink-0 px-5 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-lg tracking-[0.18em] text-[#e8f1ff] hover:bg-[#1b2c47] text-center inline-flex items-center justify-center gap-2.5 transition-colors"
+                    className="shrink-0 px-5 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-lg tracking-[0.18em] text-foam hover:bg-line text-center inline-flex items-center justify-center gap-2.5 transition-colors"
                   >
                     <PixelGoogleIcon size={18} />
                     <span>LOGIN WITH GOOGLE</span>
@@ -478,34 +478,34 @@ export default function AccountPage() {
             {/* Two Separate Records: Daily vs Unlimited */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Daily Dive Record */}
-              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
-                  <h2 className="text-xl tracking-[0.2em] text-[#4de3ff]">
+              <section className="bg-surface border border-line-muted p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-lumen-cyan">
                     DAILY DIVES
                   </h2>
-                  <span className="text-sm text-[#7d93b8]">
+                  <span className="text-sm text-drift">
                     {data?.dailyStats.played ?? 0} completed
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">BEST</div>
-                    <div className="text-2xl text-[#ffd166]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">BEST</div>
+                    <div className="text-2xl text-krillion">
                       {data?.dailyStats.bestScore ?? 0}
                     </div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">MAX DEPTH</div>
-                    <div className="text-2xl text-[#4de3ff]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">MAX DEPTH</div>
+                    <div className="text-2xl text-lumen-cyan">
                       {data?.dailyStats.bestDepth
                         ? `-${data.dailyStats.bestDepth.toLocaleString()}m`
                         : "0m"}
                     </div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">AVG</div>
-                    <div className="text-2xl text-[#e8f1ff]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">AVG</div>
+                    <div className="text-2xl text-foam">
                       {data?.dailyStats.avgScore ?? 0}
                     </div>
                   </div>
@@ -518,54 +518,54 @@ export default function AccountPage() {
                         key={r.runId}
                         className="flex justify-between border-b border-[#7d93b825] pb-1"
                       >
-                        <span className="text-[#7d93b8]">{r.date}</span>
-                        <span className="text-[#e8f1ff]">
+                        <span className="text-drift">{r.date}</span>
+                        <span className="text-foam">
                           {r.score} pts (
                           {r.depth > 0 ? `-${r.depth.toLocaleString()}m` : "0m"})
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-[#7d93b8]">No daily dives recorded yet.</p>
+                    <p className="text-drift">No daily dives recorded yet.</p>
                   )}
                 </div>
               </section>
 
               {/* Unlimited Dive Record */}
-              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
-                  <h2 className="text-xl tracking-[0.2em] text-[#ff5d8f]">
+              <section className="bg-surface border border-line-muted p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-lumen-pink">
                     UNLIMITED ∞
                   </h2>
-                  <span className="text-sm text-[#7d93b8]">
+                  <span className="text-sm text-drift">
                     {data?.unlimitedStats.played ?? 0} completed
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">BEST</div>
-                    <div className="text-2xl text-[#ffd166]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">BEST</div>
+                    <div className="text-2xl text-krillion">
                       {data?.unlimitedStats.bestScore ?? 0}
                     </div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">MAX DEPTH</div>
-                    <div className="text-2xl text-[#4de3ff]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">MAX DEPTH</div>
+                    <div className="text-2xl text-lumen-cyan">
                       {data?.unlimitedStats.bestDepth
                         ? `-${data.unlimitedStats.bestDepth.toLocaleString()}m`
                         : "0m"}
                     </div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2">
-                    <div className="text-xs text-[#7d93b8]">AVG</div>
-                    <div className="text-2xl text-[#e8f1ff]">
+                  <div className="bg-abyss border border-line p-2">
+                    <div className="text-xs text-drift">AVG</div>
+                    <div className="text-2xl text-foam">
                       {data?.unlimitedStats.avgScore ?? 0}
                     </div>
                   </div>
                 </div>
 
-                <div className="text-xs text-[#7d93b8] tracking-wider flex justify-between bg-[#050a14] border border-[#1b2c47] px-3 py-1.5">
+                <div className="text-xs text-drift tracking-wider flex justify-between bg-abyss border border-line px-3 py-1.5">
                   <span>
                     HISTORY: {data?.unlimitedStats.historyCount ?? 0} /{" "}
                     {data?.unlimitedStats.maxHistory ?? 1000}
@@ -582,17 +582,17 @@ export default function AccountPage() {
                         key={r.runId}
                         className="flex justify-between border-b border-[#7d93b825] pb-1"
                       >
-                        <span className="text-[#7d93b8]">
+                        <span className="text-drift">
                           Run #{idx + 1} ({r.status})
                         </span>
-                        <span className="text-[#e8f1ff]">
+                        <span className="text-foam">
                           {r.score} pts (
                           {r.depth > 0 ? `-${r.depth.toLocaleString()}m` : "0m"})
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-[#7d93b8]">
+                    <p className="text-drift">
                       No unlimited dives recorded yet.
                     </p>
                   )}
@@ -602,12 +602,12 @@ export default function AccountPage() {
 
             {/* Saved Game Archive (Max 100 FIFO) */}
             {data?.user && (
-              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
-                  <h2 className="text-xl tracking-[0.2em] text-[#ffd166]">
+              <section className="bg-surface border border-line-muted p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-krillion">
                     SAVED ARCHIVE
                   </h2>
-                  <span className="text-sm text-[#7d93b8]">
+                  <span className="text-sm text-drift">
                     {data.savedArchive?.length ?? 0} / 100 saved
                   </span>
                 </div>
@@ -619,12 +619,12 @@ export default function AccountPage() {
                         <Link
                           key={g.id}
                           href={`/result?r=${encodeURIComponent(token)}`}
-                          className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] hover:border-[#4de3ff] px-3 py-2"
+                          className="flex items-center justify-between bg-abyss border border-line hover:border-lumen-cyan px-3 py-2"
                         >
-                          <span className="text-[#e8f1ff] tracking-wider">
+                          <span className="text-foam tracking-wider">
                             {g.titleLabel}
                           </span>
-                          <span className="text-[#4de3ff]">
+                          <span className="text-lumen-cyan">
                             {g.totalScore} pts (–{g.depth.toLocaleString()}m)
                           </span>
                         </Link>
@@ -632,7 +632,7 @@ export default function AccountPage() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-sm text-[#7d93b8]">
+                  <p className="text-sm text-drift">
                     No games archived yet. Press ARCHIVE ⟲ on any completed
                     end screen to save up to 100 dives.
                   </p>
@@ -642,13 +642,13 @@ export default function AccountPage() {
 
             {/* Duel Record & History */}
             {data?.user && (
-              <section className="bg-[#081120] border border-[#2a3b59] p-5 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
-                  <h2 className="text-xl tracking-[0.2em] text-[#4de3ff] flex items-center gap-2">
+              <section className="bg-surface border border-line-muted p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <h2 className="text-xl tracking-[0.2em] text-lumen-cyan flex items-center gap-2">
                     <span>⚔</span>
                     <span>DUEL RECORD</span>
                   </h2>
-                  <span className="text-sm text-[#7d93b8]">
+                  <span className="text-sm text-drift">
                     {duelsData?.summary.wins ?? 0}W – {duelsData?.summary.losses ?? 0}L
                     {(duelsData?.summary.ties ?? 0) > 0 && ` – ${duelsData?.summary.ties}T`}
                     {" "}({duelsData?.summary.winRate ?? 0}% WIN RATE)
@@ -657,21 +657,21 @@ export default function AccountPage() {
 
                 {/* Summary Grid */}
                 <div className="grid grid-cols-4 gap-2 text-center">
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
-                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Matches</div>
-                    <div className="text-lg text-[#e8f1ff] font-bold mt-0.5">{duelsData?.summary.total ?? 0}</div>
+                  <div className="bg-abyss border border-line p-2.5">
+                    <div className="text-[10px] text-drift uppercase tracking-wider">Matches</div>
+                    <div className="text-lg text-foam font-bold mt-0.5">{duelsData?.summary.total ?? 0}</div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
-                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Victories</div>
-                    <div className="text-lg text-[#4de3ff] font-bold mt-0.5">{duelsData?.summary.wins ?? 0}</div>
+                  <div className="bg-abyss border border-line p-2.5">
+                    <div className="text-[10px] text-drift uppercase tracking-wider">Victories</div>
+                    <div className="text-lg text-lumen-cyan font-bold mt-0.5">{duelsData?.summary.wins ?? 0}</div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
-                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Defeats</div>
-                    <div className="text-lg text-[#ff5d8f] font-bold mt-0.5">{duelsData?.summary.losses ?? 0}</div>
+                  <div className="bg-abyss border border-line p-2.5">
+                    <div className="text-[10px] text-drift uppercase tracking-wider">Defeats</div>
+                    <div className="text-lg text-lumen-pink font-bold mt-0.5">{duelsData?.summary.losses ?? 0}</div>
                   </div>
-                  <div className="bg-[#050a14] border border-[#1b2c47] p-2.5">
-                    <div className="text-[10px] text-[#7d93b8] uppercase tracking-wider">Win Rate</div>
-                    <div className="text-lg text-[#ffd700] font-bold mt-0.5">{duelsData?.summary.winRate ?? 0}%</div>
+                  <div className="bg-abyss border border-line p-2.5">
+                    <div className="text-[10px] text-drift uppercase tracking-wider">Win Rate</div>
+                    <div className="text-lg text-gold font-bold mt-0.5">{duelsData?.summary.winRate ?? 0}%</div>
                   </div>
                 </div>
 
@@ -682,37 +682,37 @@ export default function AccountPage() {
                       <Link
                         key={d.id}
                         href={`/duel/${d.id}`}
-                        className="flex items-center justify-between bg-[#050a14] border border-[#1b2c47] hover:border-[#4de3ff] px-3 py-2 text-sm transition-colors"
+                        className="flex items-center justify-between bg-abyss border border-line hover:border-lumen-cyan px-3 py-2 text-sm transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`text-[10px] px-2 py-0.5 font-bold uppercase rounded ${
                               d.outcome === "victory"
-                                ? "bg-[#4de3ff]/20 text-[#4de3ff] border border-[#4de3ff]/40"
+                                ? "bg-lumen-cyan/20 text-lumen-cyan border border-lumen-cyan/40"
                                 : d.outcome === "defeat"
-                                ? "bg-[#ff5d8f]/20 text-[#ff5d8f] border border-[#ff5d8f]/40"
+                                ? "bg-lumen-pink/20 text-lumen-pink border border-lumen-pink/40"
                                 : d.outcome === "tie"
-                                ? "bg-[#ffd700]/20 text-[#ffd700] border border-[#ffd700]/40"
-                                : "bg-[#7d93b8]/20 text-[#7d93b8] border border-[#7d93b8]/40"
+                                ? "bg-gold/20 text-gold border border-gold/40"
+                                : "bg-drift/20 text-drift border border-drift/40"
                             }`}
                           >
                             {d.outcome}
                           </span>
-                          <span className="text-[#e8f1ff] truncate">
+                          <span className="text-foam truncate">
                             vs {d.opponent.displayName || "Unknown Diver"}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0 text-xs">
-                          <span className="text-[#7d93b8]">
+                          <span className="text-drift">
                             -{d.myDepth.toLocaleString()}m vs -{d.opponentDepth.toLocaleString()}m
                           </span>
-                          <span className="text-[#4de3ff] font-bold">→</span>
+                          <span className="text-lumen-cyan font-bold">→</span>
                         </div>
                       </Link>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-[#7d93b8]">
+                  <p className="text-sm text-drift">
                     No duels recorded yet. Challenge a friend from today's completed Daily Dive end screen!
                   </p>
                 )}

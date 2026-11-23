@@ -213,7 +213,7 @@ export default function CrewTab() {
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-[#7d93b8] tracking-widest animate-pulse">
+      <div className="py-12 text-center text-drift tracking-widest animate-pulse">
         SCANNING FLOTILLA RADAR...
       </div>
     );
@@ -222,21 +222,21 @@ export default function CrewTab() {
   // 1. Not logged in
   if (!data?.isLoggedIn) {
     return (
-      <div className="bg-[#081120] border border-[#2a3c5a] p-8 text-center flex flex-col items-center gap-4 max-w-lg mx-auto">
+      <div className="bg-surface border border-line-light p-8 text-center flex flex-col items-center gap-4 max-w-lg mx-auto">
         <span className="text-4xl">⚓</span>
-        <h2 className="text-2xl tracking-[0.2em] text-[#e8f1ff]">
+        <h2 className="text-2xl tracking-[0.2em] text-foam">
           PRIVATE CREWS (FLOTILLAS)
         </h2>
-        <p className="text-base text-[#7d93b8] leading-relaxed max-w-md">
+        <p className="text-base text-drift leading-relaxed max-w-md">
           Join or commission a 15-diver crew with a 6-character invite code.
           Compete on a private daily leaderboard, launch 1-click ghost duels, and
           pool weekly depth to unlock exclusive callsigns.
         </p>
         <a
           href="/api/auth/google"
-          className="mt-2 px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-lg tracking-[0.2em] text-[#e8f1ff] inline-flex items-center gap-2.5 transition-colors"
+          className="mt-2 px-6 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-lg tracking-[0.2em] text-foam inline-flex items-center gap-2.5 transition-colors"
         >
-          <PixelGoogleIcon size={18} color="currentColor" className="text-[#4de3ff]" />
+          <PixelGoogleIcon size={18} color="currentColor" className="text-lumen-cyan" />
           <span>LOGIN WITH GOOGLE TO JOIN</span>
         </a>
       </div>
@@ -248,18 +248,18 @@ export default function CrewTab() {
     return (
       <div className="flex flex-col gap-6 max-w-xl mx-auto">
         {actionError && (
-          <div className="bg-[#1a0b14] border border-[#ff5d8f] text-[#ff5d8f] text-sm p-3 text-center">
+          <div className="bg-[#1a0b14] border border-lumen-pink text-lumen-pink text-sm p-3 text-center">
             {actionError}
           </div>
         )}
 
         {/* Join Crew Card */}
-        <section className="bg-[#081120] border border-[#2a3c5a] p-6 flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-xl tracking-[0.2em] text-[#4de3ff]">
+        <section className="bg-surface border border-line-light p-6 flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-xl tracking-[0.2em] text-lumen-cyan">
             <span>⚓</span>
             <span>JOIN A CREW</span>
           </div>
-          <p className="text-sm text-[#7d93b8]">
+          <p className="text-sm text-drift">
             Enter the 6-character invite code shared by your Captain or friend.
           </p>
           <form onSubmit={handleJoinCrew} className="flex gap-2 mt-1">
@@ -269,12 +269,12 @@ export default function CrewTab() {
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
               placeholder="e.g. ABYSS7"
-              className="flex-1 bg-[#050a14] border-2 border-[#1b2c47] focus:border-[#4de3ff] px-4 py-2 text-xl font-mono text-[#e8f1ff] uppercase tracking-widest focus:outline-none"
+              className="flex-1 bg-abyss border-2 border-line focus:border-lumen-cyan px-4 py-2 text-xl font-mono text-foam uppercase tracking-widest focus:outline-none"
             />
             <button
               type="submit"
               disabled={submittingAction || joinCodeInput.trim().length !== 6}
-              className="px-6 py-2 bg-[#4de3ff] hover:bg-[#3ec4dd] disabled:opacity-50 text-[#050a14] font-bold text-lg tracking-wider cursor-pointer"
+              className="px-6 py-2 bg-lumen-cyan hover:bg-[#3ec4dd] disabled:opacity-50 text-abyss font-bold text-lg tracking-wider cursor-pointer"
             >
               {submittingAction ? "JOINING..." : "JOIN →"}
             </button>
@@ -282,12 +282,12 @@ export default function CrewTab() {
         </section>
 
         {/* Create Crew Card */}
-        <section className="bg-[#081120] border border-[#2a3c5a] p-6 flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-xl tracking-[0.2em] text-[#ffd166]">
+        <section className="bg-surface border border-line-light p-6 flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-xl tracking-[0.2em] text-krillion">
             <span>👑</span>
             <span>COMMISSION A NEW CREW</span>
           </div>
-          <p className="text-sm text-[#7d93b8]">
+          <p className="text-sm text-drift">
             Create a custom 15-diver crew and invite friends via a shareable code.
           </p>
           <form onSubmit={handleCreateCrew} className="flex gap-2 mt-1">
@@ -297,12 +297,12 @@ export default function CrewTab() {
               value={createNameInput}
               onChange={(e) => setCreateNameInput(e.target.value)}
               placeholder="Crew Name (3-20 chars)"
-              className="flex-1 bg-[#050a14] border-2 border-[#1b2c47] focus:border-[#ffd166] px-4 py-2 text-lg text-[#e8f1ff] tracking-wider focus:outline-none"
+              className="flex-1 bg-abyss border-2 border-line focus:border-krillion px-4 py-2 text-lg text-foam tracking-wider focus:outline-none"
             />
             <button
               type="submit"
               disabled={submittingAction || createNameInput.trim().length < 3}
-              className="px-6 py-2 bg-[#ffd166] hover:bg-[#e0b852] disabled:opacity-50 text-[#050a14] font-bold text-lg tracking-wider cursor-pointer"
+              className="px-6 py-2 bg-krillion hover:bg-[#e0b852] disabled:opacity-50 text-abyss font-bold text-lg tracking-wider cursor-pointer"
             >
               {submittingAction ? "CREATING..." : "CREATE →"}
             </button>
@@ -319,27 +319,27 @@ export default function CrewTab() {
   return (
     <div className="flex flex-col gap-6 max-w-3xl mx-auto">
       {actionError && (
-        <div className="bg-[#1a0b14] border border-[#ff5d8f] text-[#ff5d8f] text-sm p-3 text-center">
+        <div className="bg-[#1a0b14] border border-lumen-pink text-lumen-pink text-sm p-3 text-center">
           {actionError}
         </div>
       )}
 
       {/* Duel Link Popover Modal */}
       {duelLinkResult && (
-        <div className="bg-[#0b2133] border-2 border-[#4de3ff] p-4 flex flex-col gap-2 shadow-[0_0_25px_rgba(77,227,255,0.3)]">
+        <div className="bg-[#0b2133] border-2 border-lumen-cyan p-4 flex flex-col gap-2 shadow-[0_0_25px_rgba(77,227,255,0.3)]">
           <div className="flex items-center justify-between">
-            <span className="text-base text-[#4de3ff] tracking-wider font-bold">
+            <span className="text-base text-lumen-cyan tracking-wider font-bold">
               ⚔ DUEL CHALLENGE GENERATED!
             </span>
             <button
               type="button"
               onClick={() => setDuelLinkResult(null)}
-              className="text-[#7d93b8] hover:text-[#e8f1ff] text-sm"
+              className="text-drift hover:text-foam text-sm"
             >
               ✕
             </button>
           </div>
-          <p className="text-xs text-[#e8f1ff]">
+          <p className="text-xs text-foam">
             Send this 12-hour challenge link to <strong>{duelLinkResult.displayName}</strong>:
           </p>
           <div className="flex gap-2">
@@ -347,7 +347,7 @@ export default function CrewTab() {
               type="text"
               readOnly
               value={duelLinkResult.url}
-              className="flex-1 bg-[#050a14] border border-[#1b2c47] px-3 py-1.5 text-xs font-mono text-[#7d93b8]"
+              className="flex-1 bg-abyss border border-line px-3 py-1.5 text-xs font-mono text-drift"
             />
             <button
               type="button"
@@ -355,7 +355,7 @@ export default function CrewTab() {
                 navigator.clipboard.writeText(duelLinkResult.url);
                 alert("Challenge link copied to clipboard!");
               }}
-              className="px-3 py-1.5 bg-[#4de3ff] text-[#050a14] text-xs font-bold cursor-pointer hover:bg-[#3ec4dd]"
+              className="px-3 py-1.5 bg-lumen-cyan text-abyss text-xs font-bold cursor-pointer hover:bg-[#3ec4dd]"
             >
               COPY
             </button>
@@ -364,21 +364,21 @@ export default function CrewTab() {
       )}
 
       {/* Crew Overview Card */}
-      <section className="bg-[#081120] border border-[#2a3c5a] p-5 flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-4 border-b border-[#1b2c47] pb-3">
+      <section className="bg-surface border border-line-light p-5 flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-line pb-3">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="text-2xl">⚓</span>
-              <h2 className="text-2xl tracking-[0.2em] text-[#e8f1ff] font-bold">
+              <h2 className="text-2xl tracking-[0.2em] text-foam font-bold">
                 {crew.name}
               </h2>
               {crew.isCaptain && (
-                <span className="text-xs bg-[#ffd166]/20 text-[#ffd166] border border-[#ffd166]/40 px-2 py-0.5 tracking-wider">
+                <span className="text-xs bg-krillion/20 text-krillion border border-krillion/40 px-2 py-0.5 tracking-wider">
                   CAPTAIN
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#7d93b8] tracking-widest mt-1">
+            <p className="text-xs text-drift tracking-widest mt-1">
               {crew.memberCount}/{crew.maxMembers} DIVERS ACTIVE
             </p>
           </div>
@@ -387,7 +387,7 @@ export default function CrewTab() {
             <button
               type="button"
               onClick={copyInviteCode}
-              className="px-3 py-1.5 bg-[#101d33] border border-[#4de3ff] hover:bg-[#1b2c47] text-xs text-[#4de3ff] tracking-wider font-mono cursor-pointer transition-colors"
+              className="px-3 py-1.5 bg-shallow border border-lumen-cyan hover:bg-line text-xs text-lumen-cyan tracking-wider font-mono cursor-pointer transition-colors"
               title="Click to copy 6-character invite code"
             >
               {copiedCode ? "COPIED! ✓" : `CODE: ${crew.inviteCode} ⎘`}
@@ -397,7 +397,7 @@ export default function CrewTab() {
               <button
                 type="button"
                 onClick={() => setIsRenaming(true)}
-                className="px-2.5 py-1.5 bg-[#101d33] border border-[#2a3c5a] hover:border-[#ffd166] text-xs text-[#7d93b8] hover:text-[#ffd166] cursor-pointer"
+                className="px-2.5 py-1.5 bg-shallow border border-line-light hover:border-krillion text-xs text-drift hover:text-krillion cursor-pointer"
               >
                 RENAME
               </button>
@@ -407,7 +407,7 @@ export default function CrewTab() {
               <button
                 type="button"
                 onClick={() => setConfirmLeave(true)}
-                className="px-2.5 py-1.5 bg-[#1a0b14] border border-[#ff5d8f]/50 hover:border-[#ff5d8f] text-xs text-[#ff5d8f] cursor-pointer"
+                className="px-2.5 py-1.5 bg-[#1a0b14] border border-lumen-pink/50 hover:border-lumen-pink text-xs text-lumen-pink cursor-pointer"
               >
                 LEAVE
               </button>
@@ -417,14 +417,14 @@ export default function CrewTab() {
                   type="button"
                   onClick={handleLeaveCrew}
                   disabled={submittingAction}
-                  className="px-2 py-1 bg-[#ff5d8f] text-[#050a14] text-xs font-bold cursor-pointer"
+                  className="px-2 py-1 bg-lumen-pink text-abyss text-xs font-bold cursor-pointer"
                 >
                   CONFIRM LEAVE
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmLeave(false)}
-                  className="px-2 py-1 border border-[#2a3c5a] text-[#7d93b8] text-xs cursor-pointer"
+                  className="px-2 py-1 border border-line-light text-drift text-xs cursor-pointer"
                 >
                   ✕
                 </button>
@@ -435,25 +435,25 @@ export default function CrewTab() {
 
         {/* Rename Input (Captain Only) */}
         {isRenaming && (
-          <form onSubmit={handleRenameCrew} className="flex gap-2 p-2 bg-[#050a14] border border-[#ffd166]">
+          <form onSubmit={handleRenameCrew} className="flex gap-2 p-2 bg-abyss border border-krillion">
             <input
               type="text"
               maxLength={20}
               value={renameInput}
               onChange={(e) => setRenameInput(e.target.value)}
-              className="flex-1 bg-transparent px-2 text-sm text-[#e8f1ff] focus:outline-none"
+              className="flex-1 bg-transparent px-2 text-sm text-foam focus:outline-none"
             />
             <button
               type="submit"
               disabled={submittingAction || renameInput.trim().length < 3}
-              className="px-3 py-1 bg-[#ffd166] text-[#050a14] text-xs font-bold cursor-pointer"
+              className="px-3 py-1 bg-krillion text-abyss text-xs font-bold cursor-pointer"
             >
               SAVE
             </button>
             <button
               type="button"
               onClick={() => setIsRenaming(false)}
-              className="px-2 py-1 border border-[#2a3c5a] text-[#7d93b8] text-xs cursor-pointer"
+              className="px-2 py-1 border border-line-light text-drift text-xs cursor-pointer"
             >
               CANCEL
             </button>
@@ -461,21 +461,21 @@ export default function CrewTab() {
         )}
 
         {/* Weekly Collective Depth Gauge */}
-        <div className="bg-[#050a14] border border-[#1b2c47] p-4 flex flex-col gap-3">
+        <div className="bg-abyss border border-line p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs text-[#7d93b8] uppercase tracking-wider block">
+              <span className="text-xs text-drift uppercase tracking-wider block">
                 WEEKLY COLLECTIVE DEPTH
               </span>
-              <span className="text-2xl text-[#4de3ff] font-bold">
+              <span className="text-2xl text-lumen-cyan font-bold">
                 -{crew.weeklyDepthMeters.toLocaleString()}m
               </span>
             </div>
             <div className="text-right">
-              <span className="text-xs text-[#7d93b8] uppercase tracking-wider block">
+              <span className="text-xs text-drift uppercase tracking-wider block">
                 NEXT MILESTONE
               </span>
-              <span className="text-sm text-[#ffd166] font-bold">
+              <span className="text-sm text-krillion font-bold">
                 {crew.nextMilestone
                   ? `${crew.nextMilestone.name} (-${crew.nextMilestone.depth.toLocaleString()}m)`
                   : "MAX TIER REACHED ⭐"}
@@ -492,8 +492,8 @@ export default function CrewTab() {
                   key={m.tier}
                   className={`p-2 border transition-colors ${
                     reached
-                      ? "bg-[#0b2133] border-[#4de3ff] text-[#4de3ff]"
-                      : "bg-[#081120] border-[#1b2c47] text-[#7d93b8]/60"
+                      ? "bg-[#0b2133] border-lumen-cyan text-lumen-cyan"
+                      : "bg-surface border-line text-drift/60"
                   }`}
                 >
                   <div className="text-[10px] tracking-wider uppercase font-bold">
@@ -502,7 +502,7 @@ export default function CrewTab() {
                   <div className="text-xs font-mono mt-0.5">
                     -{m.depth / 1000}k m
                   </div>
-                  <div className="text-[10px] text-[#ffd166] mt-1 font-mono truncate">
+                  <div className="text-[10px] text-krillion mt-1 font-mono truncate">
                     [{m.callsignKey}]
                   </div>
                   <div className="text-[10px] mt-0.5 font-bold">
@@ -512,22 +512,22 @@ export default function CrewTab() {
               );
             })}
           </div>
-          <span className="text-[11px] text-[#7d93b8]/70 text-center tracking-wider">
+          <span className="text-[11px] text-drift/70 text-center tracking-wider">
             All crew members' Daily Dives pool together · Resets Sunday 11:59 PM EST
           </span>
         </div>
       </section>
 
       {/* Private Crew Daily Leaderboard */}
-      <section className="bg-[#081120] border border-[#2a3c5a] p-5 flex flex-col gap-3">
-        <div className="flex items-center justify-between border-b border-[#1b2c47] pb-2">
+      <section className="bg-surface border border-line-light p-5 flex flex-col gap-3">
+        <div className="flex items-center justify-between border-b border-line pb-2">
           <div className="flex items-center gap-2">
-            <span className="text-xl text-[#4de3ff]">⚔</span>
-            <span className="text-lg tracking-[0.2em] text-[#e8f1ff]">
+            <span className="text-xl text-lumen-cyan">⚔</span>
+            <span className="text-lg tracking-[0.2em] text-foam">
               TODAY'S CREW DESCENT
             </span>
           </div>
-          <span className="text-xs text-[#7d93b8]">
+          <span className="text-xs text-drift">
             {roster.filter((r) => r.hasCompletedToday).length}/{roster.length} DIVES LOGGED
           </span>
         </div>
@@ -538,41 +538,41 @@ export default function CrewTab() {
               key={member.userId}
               className={`p-3 border flex items-center justify-between gap-3 transition-colors ${
                 member.isCurrentUser
-                  ? "bg-[#0b2133]/60 border-[#4de3ff]"
-                  : "bg-[#050a14] border-[#1b2c47] hover:border-[#2a3c5a]"
+                  ? "bg-[#0b2133]/60 border-lumen-cyan"
+                  : "bg-abyss border-line hover:border-line-light"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-5 text-center text-sm font-bold text-[#7d93b8]">
+                <span className="w-5 text-center text-sm font-bold text-drift">
                   {idx + 1}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 truncate">
                     {member.activeCallsign && (
-                      <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                      <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
                         [{member.activeCallsign}]
                       </span>
                     )}
                     <span
                       className={`text-base font-bold truncate ${
-                        member.isCurrentUser ? "text-[#4de3ff]" : "text-[#e8f1ff]"
+                        member.isCurrentUser ? "text-lumen-cyan" : "text-foam"
                       }`}
                     >
                       {member.displayName}
                     </span>
                     {member.role === "captain" && (
-                      <span className="text-[10px] text-[#ffd166] shrink-0">
+                      <span className="text-[10px] text-krillion shrink-0">
                         👑
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-[#7d93b8] font-mono">
+                  <div className="text-xs text-drift font-mono">
                     {member.hasCompletedToday ? (
-                      <span className="text-[#4de3ff]">
+                      <span className="text-lumen-cyan">
                         -{member.todayDepth.toLocaleString()}m ({member.todayScore} pts)
                       </span>
                     ) : (
-                      <span className="text-[#7d93b8]/50">No dive yet today</span>
+                      <span className="text-drift/50">No dive yet today</span>
                     )}
                   </div>
                 </div>
@@ -585,7 +585,7 @@ export default function CrewTab() {
                     type="button"
                     disabled={duelCreatingFor === member.userId}
                     onClick={() => handleChallengeMember(member)}
-                    className="px-2.5 py-1 bg-[#101d33] border border-[#4de3ff]/60 hover:border-[#4de3ff] hover:bg-[#1b2c47] text-xs text-[#4de3ff] font-bold tracking-wider cursor-pointer disabled:opacity-50 transition-colors"
+                    className="px-2.5 py-1 bg-shallow border border-lumen-cyan/60 hover:border-lumen-cyan hover:bg-line text-xs text-lumen-cyan font-bold tracking-wider cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {duelCreatingFor === member.userId ? "..." : "⚔ DUEL"}
                   </button>
@@ -595,7 +595,7 @@ export default function CrewTab() {
                   <button
                     type="button"
                     onClick={() => handleKickMember(member.userId, member.displayName)}
-                    className="w-6 h-6 border border-[#2a3c5a] text-[#7d93b8] hover:text-[#ff5d8f] hover:border-[#ff5d8f] flex items-center justify-center text-xs cursor-pointer transition-colors"
+                    className="w-6 h-6 border border-line-light text-drift hover:text-lumen-pink hover:border-lumen-pink flex items-center justify-center text-xs cursor-pointer transition-colors"
                     title="Kick member from crew"
                   >
                     ✕

@@ -445,37 +445,37 @@ export default function ResultsLog({
   const currentDive: number = parseInt(titleLabel.split("#")[1])
 
   return (
-    <div className="bg-[#091222]/75 border border-[#2a3c5a] shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-md p-5 sm:p-6 flex flex-col gap-6 select-none">
+    <div className="bg-[#091222]/75 border border-line-light shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-md p-5 sm:p-6 flex flex-col gap-6 select-none">
       {/* Next Dive Countdown (Image 1) */}
       {mode === "daily" && countdown && (
-        <div className="w-full text-center py-2 px-3 bg-[#060d1b] border border-[#2a3c5a] text-sm tracking-[0.24em] text-[#7d93b8]">
-          NEXT DIVE IN <span className="text-[#4de3ff] font-bold">{countdown} #{currentDive + 1}</span>
+        <div className="w-full text-center py-2 px-3 bg-[#060d1b] border border-line-light text-sm tracking-[0.24em] text-drift">
+          NEXT DIVE IN <span className="text-lumen-cyan font-bold">{countdown} #{currentDive + 1}</span>
         </div>
       )}
 
       {/* Top Header: LKRILLION + DAILY DIVE #X COMPLETED */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#2a3c5a]/70 pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-line-light/70 pb-3">
         <div className="flex items-center gap-2.5">
           <span
-            className="text-2xl tracking-[0.18em] text-[#e8f1ff]"
+            className="text-2xl tracking-[0.18em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
             LKRILLION
           </span>
           {mode === "unlimited" && (
-            <span className="text-xs px-2 py-0.5 border border-[#4de3ff]/60 text-[#4de3ff] tracking-[0.16em]">
+            <span className="text-xs px-2 py-0.5 border border-lumen-cyan/60 text-lumen-cyan tracking-[0.16em]">
               UNLIMITED ∞ · UNRANKED
             </span>
           )}
         </div>
-        <span className="text-sm tracking-[0.22em] text-[#9eb4d4] text-right">
+        <span className="text-sm tracking-[0.22em] text-drift-light text-right">
           {activeCallsign ? (
-            <span className="font-mono text-xs text-[#4de3ff] tracking-wider mr-1">
+            <span className="font-mono text-xs text-lumen-cyan tracking-wider mr-1">
               [{activeCallsign}]
             </span>
           ) : null}
           {displayName ? `${displayName} · ` : ""}
-          <span className="text-[#4de3ff]">
+          <span className="text-lumen-cyan">
             {mode === "daily"
               ? titleLabel.startsWith("DAILY")
                 ? titleLabel
@@ -490,10 +490,10 @@ export default function ResultsLog({
       <div>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-baseline gap-3">
-            <span className="text-5xl text-[#e8f1ff] leading-none">
+            <span className="text-5xl text-foam leading-none">
               {totalScore}
             </span>
-            <span className="text-lg text-[#4de3ff]">
+            <span className="text-lg text-lumen-cyan">
               {totalDepth > 0 ? `${totalDepth.toLocaleString()}m` : "0m"}
             </span>
           </div>
@@ -599,7 +599,7 @@ export default function ResultsLog({
           </text>
         </svg>
 
-        <p className="text-sm tracking-[0.2em] text-[#4de3ff] mt-1">
+        <p className="text-sm tracking-[0.2em] text-lumen-cyan mt-1">
           BETTER THAN {percentile}% OF{" "}
           {mode === "daily" ? "TODAY'S PLAYERS" : "PLAYERS"}
         </p>
@@ -607,10 +607,10 @@ export default function ResultsLog({
 
       {/* 7-Round Visual Dive Log Plot */}
       <div className="pt-2">
-        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-2">
-          <span className="text-[#e8f1ff]">DIVE LOG</span>
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift mb-2">
+          <span className="text-foam">DIVE LOG</span>
           <span>DEEPER = RARER</span>
-          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
+          <span className="flex-1 border-b border-dashed border-line-light" />
         </div>
 
         <svg viewBox="0 0 520 145" className="w-full h-auto">
@@ -686,12 +686,12 @@ export default function ResultsLog({
 
       {/* SECTION 2 (Image 3): THE BEARING & Action Buttons */}
       <div className="pt-1">
-        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8] mb-3">
-          <span className="text-[#e8f1ff]">THE BEARING</span>
-          <span className="flex-1 border-b border-dashed border-[#2a3c5a]" />
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift mb-3">
+          <span className="text-foam">THE BEARING</span>
+          <span className="flex-1 border-b border-dashed border-line-light" />
         </div>
 
-        <div className="flex flex-col divide-y divide-[#2a3c5a]/60 text-sm">
+        <div className="flex flex-col divide-y divide-line-light/60 text-sm">
           {SCORE_BANDS.map((b) => {
             const active = b.min === band.min;
             const tierColor = TIERS[b.tier].cssVar;
@@ -726,14 +726,14 @@ export default function ResultsLog({
             <button
               type="button"
               onClick={handleCopyResult}
-              className="flex-1 py-3 bg-[#ff5d8f] border-b-4 border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
+              className="flex-1 py-3 bg-lumen-pink border-b-4 border-[#9e274f] text-abyss text-xl tracking-[0.22em] hover:opacity-95 cursor-pointer"
             >
               {copied ? "COPIED LINK ✓" : "COPY LINK"}
             </button>
             <button
               type="button"
               onClick={handleShare}
-              className="px-5 py-3 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.18em] text-[#e8f1ff] cursor-pointer"
+              className="px-5 py-3 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.18em] text-foam cursor-pointer"
             >
               SHARE...
             </button>
@@ -743,14 +743,14 @@ export default function ResultsLog({
             <button
               type="button"
               onClick={onPlayAgain}
-              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors cursor-pointer"
+              className="w-full py-3 bg-lumen-cyan border-b-4 border-[#1b7a91] hover:bg-lumen-pink hover:border-[#9e274f] text-abyss text-xl tracking-[0.22em] transition-colors cursor-pointer"
             >
               {playAgainLabel}
             </button>
           ) : (
             <Link
               href="/unlimited"
-              className="w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors text-center block"
+              className="w-full py-3 bg-lumen-cyan border-b-4 border-[#1b7a91] hover:bg-lumen-pink hover:border-[#9e274f] text-abyss text-xl tracking-[0.22em] transition-colors text-center block"
             >
               KEEP DIVING ∞
             </Link>
@@ -770,8 +770,8 @@ export default function ResultsLog({
                 }
                 className={
                   !isLoggedIn
-                    ? "w-full py-3 bg-[#060c16]/80 border-2 border-[#1b2c47] text-[#4d5f7a] text-lg tracking-[0.22em] flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
-                    : "w-full py-3 bg-[#0c182c] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-[#4de3ff] hover:text-[#ff5d8f] text-lg tracking-[0.22em] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(77,227,255,0.18)] hover:shadow-[0_0_20px_rgba(255,93,143,0.35)] disabled:opacity-50 active:scale-[0.99]"
+                    ? "w-full py-3 bg-[#060c16]/80 border-2 border-line text-[#4d5f7a] text-lg tracking-[0.22em] flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
+                    : "w-full py-3 bg-[#0c182c] border-2 border-lumen-cyan hover:border-lumen-pink text-lumen-cyan hover:text-lumen-pink text-lg tracking-[0.22em] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_16px_rgba(77,227,255,0.18)] hover:shadow-[0_0_20px_rgba(255,93,143,0.35)] disabled:opacity-50 active:scale-[0.99]"
                 }
               >
                 <span>⚔</span>
@@ -784,7 +784,7 @@ export default function ResultsLog({
                 </span>
               </button>
               {!isLoggedIn && (
-                <span className="text-xs tracking-[0.16em] text-[#7d93b8]">
+                <span className="text-xs tracking-[0.16em] text-drift">
                   YOU MUST LOGIN FIRST IN SETTINGS ⚙
                 </span>
               )}
@@ -802,7 +802,7 @@ export default function ResultsLog({
                       onClick={handleArchiveSave}
                       title="Saves this completed dive to your account logbook (up to 100 dives)"
                       disabled={archiveStatus === "saving" || archiveStatus === "saved"}
-                      className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#e8f1ff] cursor-pointer disabled:opacity-70 transition-colors"
+                      className="px-5 py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.2em] text-foam cursor-pointer disabled:opacity-70 transition-colors"
                     >
                       {archiveStatus === "saving"
                         ? "SAVING..."
@@ -819,15 +819,15 @@ export default function ResultsLog({
                         <span>Login to save to your 100-game archive →</span>
                       </Link>
                     ) : archiveStatus === "error" ? (
-                      <p className="text-xs text-[#ff5d8f] tracking-wide">
+                      <p className="text-xs text-lumen-pink tracking-wide">
                         Could not save game. Try again.
                       </p>
                     ) : archiveStatus === "saved" ? (
-                      <p className="text-xs text-[#4de3ff] tracking-wide">
+                      <p className="text-xs text-lumen-cyan tracking-wide">
                         Saved to your account archive ✓
                       </p>
                     ) : (
-                      <p className="text-xs text-[#7d93b8] tracking-wide">
+                      <p className="text-xs text-drift tracking-wide">
                         Save dive to your account history.
                       </p>
                     )}
@@ -838,11 +838,11 @@ export default function ResultsLog({
                       <Link
                         href="/leaderboards"
                         title="View daily and all-time leaderboards"
-                        className="px-5 py-2.5 bg-[#081120] border border-[#2a3c5a] hover:border-[#4de3ff] text-base tracking-[0.2em] text-[#4de3ff] transition-colors"
+                        className="px-5 py-2.5 bg-surface border border-line-light hover:border-lumen-cyan text-base tracking-[0.2em] text-lumen-cyan transition-colors"
                       >
                         LEADERBOARDS
                       </Link>
-                      <p className="text-xs text-[#7d93b8] tracking-wide">
+                      <p className="text-xs text-drift tracking-wide">
                         View today&apos;s dive rankings.
                       </p>
                     </div>
@@ -855,8 +855,8 @@ export default function ResultsLog({
                   href="/"
                   className={
                     canArchiveAndRank
-                      ? "ml-auto text-sm text-[#4de3ff] hover:underline tracking-widest self-center"
-                      : "w-full py-3 bg-[#4de3ff] border-b-4 border-[#1b7a91] hover:bg-[#ff5d8f] hover:border-[#9e274f] text-[#050a14] text-xl tracking-[0.22em] transition-colors text-center block"
+                      ? "ml-auto text-sm text-lumen-cyan hover:underline tracking-widest self-center"
+                      : "w-full py-3 bg-lumen-cyan border-b-4 border-[#1b7a91] hover:bg-lumen-pink hover:border-[#9e274f] text-abyss text-xl tracking-[0.22em] transition-colors text-center block"
                   }
                 >
                   PLAY TODAY&apos;S DIVE →
@@ -870,14 +870,14 @@ export default function ResultsLog({
       {/* SECTION 3 (Image 1 & Image 4): THE CATCH */}
       <div className="pt-2">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-          <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-[#7d93b8]">
-            <span className="text-[#e8f1ff]">THE CATCH</span>
+          <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-drift">
+            <span className="text-foam">THE CATCH</span>
             <span>TAP A ROUND FOR EVERY ANSWER</span>
           </div>
 
           {/* Daily Dive Only: TODAY & YESTERDAY Tabs */}
           {mode === "daily" && !isSharedView && (
-            <div className="flex items-center bg-[#060d1b] border border-[#2a3c5a] p-0.5 text-xs tracking-widest font-mono">
+            <div className="flex items-center bg-[#060d1b] border border-line-light p-0.5 text-xs tracking-widest font-mono">
               <button
                 type="button"
                 onClick={() => {
@@ -886,8 +886,8 @@ export default function ResultsLog({
                 }}
                 className={`px-3 py-1 cursor-pointer transition-colors ${
                   catchTab === "today"
-                    ? "bg-[#4de3ff] text-[#050a14] font-bold"
-                    : "text-[#7d93b8] hover:text-[#e8f1ff]"
+                    ? "bg-lumen-cyan text-abyss font-bold"
+                    : "text-drift hover:text-foam"
                 }`}
               >
                 TODAY
@@ -914,8 +914,8 @@ export default function ResultsLog({
                       isYesterdayUnavailable
                         ? "text-[#3d4f6e] cursor-not-allowed opacity-50 bg-[#040810]"
                         : catchTab === "yesterday"
-                          ? "bg-[#4de3ff] text-[#050a14] font-bold cursor-pointer"
-                          : "text-[#7d93b8] hover:text-[#e8f1ff] cursor-pointer"
+                          ? "bg-lumen-cyan text-abyss font-bold cursor-pointer"
+                          : "text-drift hover:text-foam cursor-pointer"
                     }`}
                   >
                     YESTERDAY
@@ -927,15 +927,15 @@ export default function ResultsLog({
         </div>
 
         {catchTab === "yesterday" && loadingYesterday ? (
-          <div className="py-8 text-center text-sm text-[#7d93b8] tracking-widest animate-pulse">
+          <div className="py-8 text-center text-sm text-drift tracking-widest animate-pulse">
             LOADING YESTERDAY&apos;S DIVE &amp; TOP ANSWERS...
           </div>
         ) : catchTab === "yesterday" && yesterdayData && !yesterdayData.hasYesterday ? (
-          <div className="py-8 text-center text-sm text-[#7d93b8] tracking-widest">
+          <div className="py-8 text-center text-sm text-drift tracking-widest">
             NO RECORDED DIVE PRIOR TO TODAY.
           </div>
         ) : (
-          <div className="flex flex-col divide-y divide-[#2a3c5a]/60">
+          <div className="flex flex-col divide-y divide-line-light/60">
             {(() => {
               const activeResults: ResultLogItem[] =
                 catchTab === "yesterday" && yesterdayData
@@ -1032,11 +1032,11 @@ export default function ResultsLog({
                       }
                       className={`w-full text-left px-3 py-3 flex items-center gap-3 transition-colors cursor-pointer border ${
                         isExpanded
-                          ? "border-[#4de3ff] bg-[#7d93b8]/15"
-                          : "border-transparent hover:bg-[#7d93b8]/15"
+                          ? "border-lumen-cyan bg-drift/15"
+                          : "border-transparent hover:bg-drift/15"
                       }`}
                     >
-                      <span className="w-4 text-sm text-[#7d93b8] shrink-0">
+                      <span className="w-4 text-sm text-drift shrink-0">
                         {idx + 1}
                       </span>
                       {icon ? (
@@ -1049,10 +1049,10 @@ export default function ResultsLog({
                         <span className="w-6 text-center text-sm shrink-0">⬛</span>
                       )}
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs tracking-[0.16em] text-[#7d93b8] uppercase truncate">
+                        <div className="text-xs tracking-[0.16em] text-drift uppercase truncate">
                           {promptLabel}
                         </div>
-                        <div className="text-xl text-[#e8f1ff] truncate">
+                        <div className="text-xl text-foam truncate">
                           {displayAnswer}
                         </div>
                         <div
@@ -1060,7 +1060,7 @@ export default function ResultsLog({
                           style={{ color: tierColor }}
                         >
                           {r.tier === "miss" ? (
-                            <span className="text-[#7d93b8]">
+                            <span className="text-drift">
                               {catchTab === "yesterday" && r.submittedAnswer === "—"
                                 ? "unanswered"
                                 : "the clock beat you to it."}
@@ -1068,7 +1068,7 @@ export default function ResultsLog({
                           ) : (
                             <>
                               {othersCount.toLocaleString()}{" "}
-                              <span className="text-[#7d93b8]">
+                              <span className="text-drift">
                                 other players chose this
                               </span>
                             </>
@@ -1082,20 +1082,20 @@ export default function ResultsLog({
                         >
                           {r.score}
                         </span>
-                        <span className="text-lg text-[#7d93b8]">
+                        <span className="text-lg text-drift">
                           {isExpanded ? "−" : "+"}
                         </span>
                       </div>
                     </button>
 
                     {isExpanded && (
-                      <div className="bg-[#060d1b]/95 border-x border-b border-[#2a3c5a] px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
+                      <div className="bg-[#060d1b]/95 border-x border-b border-line-light px-4 py-3 max-h-72 overflow-y-auto flex flex-col gap-2">
                         {tierBuckets.some((b) => b.items.length > 0) ? (
                           tierBuckets.map((bucket) =>
                             bucket.items.map((item) => (
                               <div
                                 key={`${bucket.key}-${item.canonical}`}
-                                className="flex items-center justify-between gap-3 py-1 border-b border-[#2a3c5a]/40 last:border-b-0"
+                                className="flex items-center justify-between gap-3 py-1 border-b border-line-light/40 last:border-b-0"
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   <img
@@ -1103,7 +1103,7 @@ export default function ResultsLog({
                                     alt={bucket.label}
                                     className="w-4 h-4 shrink-0"
                                   />
-                                  <span className="text-lg text-[#e8f1ff] truncate">
+                                  <span className="text-lg text-foam truncate">
                                     {item.canonical}
                                   </span>
                                 </div>
@@ -1117,7 +1117,7 @@ export default function ResultsLog({
                             ))
                           )
                         ) : (
-                          <p className="text-sm text-[#7d93b8]">
+                          <p className="text-sm text-drift">
                             {isSharedView
                               ? "Shared links only include the player's own answers and rarities."
                               : mode === "daily" && catchTab === "today"
@@ -1137,32 +1137,32 @@ export default function ResultsLog({
 
       {/* Duel Challenge Popover Modal */}
       {duelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#050a14]/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#081120] border-2 border-[#4de3ff] shadow-[0_0_32px_rgba(77,227,255,0.3)] p-6 font-mono text-left animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-[#1b2c47] pb-3 mb-4">
-              <div className="text-[#4de3ff] text-lg font-bold tracking-widest flex items-center gap-2">
+        <div className="fixed inset-0 z-50 bg-abyss/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-surface border-2 border-lumen-cyan shadow-[0_0_32px_rgba(77,227,255,0.3)] p-6 font-mono text-left animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
+              <div className="text-lumen-cyan text-lg font-bold tracking-widest flex items-center gap-2">
                 <span>⚔</span>
                 <span>HEAD-TO-HEAD DUEL</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDuelModalOpen(false)}
-                className="text-[#7d93b8] hover:text-[#ff5d8f] text-xl font-bold px-2 cursor-pointer"
+                className="text-drift hover:text-lumen-pink text-xl font-bold px-2 cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-sm text-[#7d93b8] leading-relaxed mb-4">
+            <p className="text-sm text-drift leading-relaxed mb-4">
               Send this challenge link to a friend. When they enter the trench, they'll race against your holographic ghost submarine in real-time!
             </p>
 
             {duelError && (
-              <p className="text-xs text-[#ff5d8f] mb-3">{duelError}</p>
+              <p className="text-xs text-lumen-pink mb-3">{duelError}</p>
             )}
 
-            <div className="bg-[#050a14] border border-[#1b2c47] p-2.5 flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs text-[#4de3ff] truncate font-sans">
+            <div className="bg-abyss border border-line p-2.5 flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs text-lumen-cyan truncate font-sans">
                 {duelLink}
               </span>
               <button
@@ -1174,13 +1174,13 @@ export default function ResultsLog({
                     setTimeout(() => setDuelCopied(false), 2500);
                   }
                 }}
-                className="px-3 py-1.5 bg-[#4de3ff] hover:bg-[#ff5d8f] text-[#050a14] text-xs font-bold tracking-wider shrink-0 transition-colors cursor-pointer"
+                className="px-3 py-1.5 bg-lumen-cyan hover:bg-lumen-pink text-abyss text-xs font-bold tracking-wider shrink-0 transition-colors cursor-pointer"
               >
                 {duelCopied ? "COPIED! ✓" : "COPY"}
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-[#3b5275] pt-2 border-t border-[#1b2c47]">
+            <div className="flex items-center justify-between text-[11px] text-dusk pt-2 border-t border-line">
               <span>⏱ LINK EXPIRES IN 12 HOURS</span>
               <span>INDEPENDENT STREAK SAFE</span>
             </div>

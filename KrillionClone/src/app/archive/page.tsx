@@ -48,7 +48,7 @@ function ArchiveContent() {
       <div className="relative flex-1 flex flex-col">
         <Link
           href="/archive"
-          className="fixed top-4 left-16 z-50 px-3 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-xs tracking-[0.2em] text-[#9eb4d4] hover:text-[#e8f1ff]"
+          className="fixed top-4 left-16 z-50 px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-xs tracking-[0.2em] text-drift-light hover:text-foam"
         >
           ← ARCHIVE
         </Link>
@@ -58,54 +58,54 @@ function ArchiveContent() {
   }
 
   return (
-    <main className="flex-1 flex flex-col items-center min-h-screen bg-[#050a14] px-4 py-8 relative select-none">
+    <main className="flex-1 flex flex-col items-center min-h-screen bg-abyss px-4 py-8 relative select-none">
       <div className="crt-scanlines fixed inset-0 z-40" />
 
       <div className="w-full max-w-2xl flex flex-col gap-6 z-10">
-        <header className="flex items-center justify-between border-b border-[#1b2c47] pb-4">
+        <header className="flex items-center justify-between border-b border-line pb-4">
           <Link
             href="/"
-            className="px-3 py-1.5 bg-[#101d33] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+            className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
             ← DAILY DIVE
           </Link>
           <h1
-            className="text-3xl tracking-[0.22em] text-[#e8f1ff]"
+            className="text-3xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
             ARCHIVE ⟲
           </h1>
           <Link
             href="/unlimited"
-            className="px-3 py-1.5 bg-[#101d33] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+            className="px-3 py-1.5 bg-shallow border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
             UNLIMITED ∞
           </Link>
         </header>
 
         {loading ? (
-          <div className="py-20 text-center text-2xl text-[#7d93b8]">
+          <div className="py-20 text-center text-2xl text-drift">
             loading archive...
           </div>
         ) : needsAuth ? (
-          <div className="bg-[#081120] border border-[#ff5d8f] p-8 text-center flex flex-col items-center gap-4">
-            <div className="text-xl tracking-[0.18em] text-[#ff5d8f]">
+          <div className="bg-surface border border-lumen-pink p-8 text-center flex flex-col items-center gap-4">
+            <div className="text-xl tracking-[0.18em] text-lumen-pink">
               ACCOUNT REQUIRED
             </div>
-            <p className="text-sm text-[#7d93b8] max-w-md">
+            <p className="text-sm text-drift max-w-md">
               Past daily dives are stored in the historical deep-sea archive vault.
               Sign in with your Google account to access, play, and resume archived dives.
             </p>
             <a
               href="/api/auth/google?returnTo=/archive"
-              className="mt-2 px-6 py-3 bg-[#101d33] border-2 border-[#ff5d8f] text-[#e8f1ff] font-bold text-base tracking-[0.2em] hover:bg-[#1b2c47] inline-flex items-center justify-center gap-2.5 transition-colors"
+              className="mt-2 px-6 py-3 bg-shallow border-2 border-lumen-pink text-foam font-bold text-base tracking-[0.2em] hover:bg-line inline-flex items-center justify-center gap-2.5 transition-colors"
             >
               <PixelGoogleIcon size={18} />
               <span>LOGIN WITH GOOGLE TO PLAY ARCHIVE ⟲</span>
             </a>
           </div>
         ) : dives.length === 0 ? (
-          <div className="bg-[#081120] border border-[#2a3b59] p-8 text-center text-lg text-[#7d93b8]">
+          <div className="bg-surface border border-line-muted p-8 text-center text-lg text-drift">
             No dives in the archive yet.
           </div>
         ) : (
@@ -114,33 +114,33 @@ function ArchiveContent() {
               <Link
                 key={d.date}
                 href={`/archive?date=${encodeURIComponent(d.date)}`}
-                className="bg-[#081120] border border-[#2a3b59] hover:border-[#4de3ff] p-4 flex items-center justify-between gap-4 transition-colors"
+                className="bg-surface border border-line-muted hover:border-lumen-cyan p-4 flex items-center justify-between gap-4 transition-colors"
               >
                 <div>
-                  <div className="text-xl tracking-[0.18em] text-[#e8f1ff]">
+                  <div className="text-xl tracking-[0.18em] text-foam">
                     DIVE #{d.dayNumber}
                   </div>
-                  <div className="text-sm text-[#7d93b8] tracking-widest">
+                  <div className="text-sm text-drift tracking-widest">
                     {d.date}
                   </div>
                 </div>
 
                 {d.status === "completed" ? (
                   <div className="text-right">
-                    <div className="text-lg text-[#4de3ff]">
+                    <div className="text-lg text-lumen-cyan">
                       {d.score} PTS ·{" "}
                       {d.depth > 0 ? `-${d.depth.toLocaleString()}m` : "0m"}
                     </div>
-                    <div className="text-xs tracking-[0.2em] text-[#7d93b8]">
+                    <div className="text-xs tracking-[0.2em] text-drift">
                       VIEW RESULTS →
                     </div>
                   </div>
                 ) : d.status === "active" ? (
-                  <div className="px-3.5 py-1.5 bg-[#101d33] border border-[#ff5d8f] text-sm tracking-[0.18em] text-[#ff5d8f]">
+                  <div className="px-3.5 py-1.5 bg-shallow border border-lumen-pink text-sm tracking-[0.18em] text-lumen-pink">
                     RESUME DIVE →
                   </div>
                 ) : (
-                  <div className="px-3.5 py-1.5 bg-[#101d33] border border-[#4de3ff] text-sm tracking-[0.18em] text-[#4de3ff]">
+                  <div className="px-3.5 py-1.5 bg-shallow border border-lumen-cyan text-sm tracking-[0.18em] text-lumen-cyan">
                     PLAY DIVE →
                   </div>
                 )}
@@ -157,7 +157,7 @@ export default function ArchivePage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 flex items-center justify-center min-h-screen bg-[#050a14] text-2xl text-[#7d93b8]">
+        <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
           loading archive...
         </main>
       }

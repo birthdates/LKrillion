@@ -591,15 +591,15 @@ export default function UnlimitedPage() {
   );
 
   return (
-    <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-[#050a14] overflow-hidden select-none">
+    <main className="flex-1 flex flex-col items-center justify-between min-h-screen relative px-4 py-6 bg-abyss overflow-hidden select-none">
       {/* Bounty Completion Toast */}
       {bountyToast && (
-        <div className="fixed top-16 z-50 animate-bounce bg-[#081120]/95 border-2 border-[#4de3ff] px-6 py-3 text-lg text-[#4de3ff] font-bold shadow-[0_0_30px_rgba(77,227,255,0.6)]">
+        <div className="fixed top-16 z-50 animate-bounce bg-surface/95 border-2 border-lumen-cyan px-6 py-3 text-lg text-lumen-cyan font-bold shadow-[0_0_30px_rgba(77,227,255,0.6)]">
           🎯 BOUNTY COMPLETED: {bountyToast.title}!
         </div>
       )}
       {callsignToast && (
-        <div className="fixed top-28 z-50 animate-pulse bg-[#081120]/95 border-2 border-[#ffd166] px-6 py-3 text-lg text-[#ffd166] font-bold shadow-[0_0_30px_rgba(255,209,102,0.6)]">
+        <div className="fixed top-28 z-50 animate-pulse bg-surface/95 border-2 border-krillion px-6 py-3 text-lg text-krillion font-bold shadow-[0_0_30px_rgba(255,209,102,0.6)]">
           🌟 CALLSIGN UNLOCKED: [{callsignToast}]! Equip in /account
         </div>
       )}
@@ -631,53 +631,53 @@ export default function UnlimitedPage() {
       <header className="w-full max-w-2xl flex items-center justify-between z-10">
         <Link
           href="/"
-          className="px-3 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+          className="px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
         >
           ← DAILY
         </Link>
         <div className="text-center">
           <div
-            className="text-3xl tracking-[0.2em] text-[#e8f1ff]"
+            className="text-3xl tracking-[0.2em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
             LKRILLION ∞
           </div>
-          <div className="text-sm text-[#7d93b8] tracking-widest">
+          <div className="text-sm text-drift tracking-widest">
             UNLIMITED MODE · UNRANKED
           </div>
         </div>
-        <div className="bg-[#081120]/90 border border-[#1b2c47] px-4 py-1.5 text-right">
-          <div className="text-xs text-[#7d93b8]">DEPTH / SCORE</div>
-          <div className="text-xl text-[#4de3ff] leading-none">
+        <div className="bg-surface/90 border border-line px-4 py-1.5 text-right">
+          <div className="text-xs text-drift">DEPTH / SCORE</div>
+          <div className="text-xl text-lumen-cyan leading-none">
             {displayDepth > 0 ? `-${displayDepth.toLocaleString()}m` : "0m"} ·{" "}
-            <span className="text-[#ff5d8f]">{totalScore}</span>
+            <span className="text-lumen-pink">{totalScore}</span>
           </div>
         </div>
       </header>
 
       <section className="w-full max-w-xl my-auto py-8 z-10">
         {!session && !isInitialDescending && (
-          <div className="bg-[#081120]/90 border-2 border-[#4de3ff] p-8 text-center">
-            <h1 className="text-3xl text-[#e8f1ff] tracking-[0.2em] mb-2">
+          <div className="bg-surface/90 border-2 border-lumen-cyan p-8 text-center">
+            <h1 className="text-3xl text-foam tracking-[0.2em] mb-2">
               ENDLESS TRENCH
             </h1>
-            <p className="text-lg text-[#7d93b8] mb-3">
+            <p className="text-lg text-drift mb-3">
               Random 7-prompt dives pooled across players. Your last 1,000 games
               never repeat.
             </p>
-            <p className="text-sm text-[#4de3ff] border border-[#4de3ff]/40 bg-[#050a14]/80 px-3 py-2 mb-6 tracking-wide">
+            <p className="text-sm text-lumen-cyan border border-lumen-cyan/40 bg-abyss/80 px-3 py-2 mb-6 tracking-wide">
               Note: Unlimited dives are unranked and do not count toward Daily
               Leaderboards or Streaks.
             </p>
-            {error && <p className="text-base text-[#ff5d8f] mb-4">{error}</p>}
+            {error && <p className="text-base text-lumen-pink mb-4">{error}</p>}
             {!authChecked ? (
-              <div className="w-full py-4 bg-[#101d33] border-2 border-[#1b2c47] text-xl tracking-[0.25em] text-[#7d93b8]">
+              <div className="w-full py-4 bg-shallow border-2 border-line text-xl tracking-[0.25em] text-drift">
                 CHECKING ACCOUNT...
               </div>
             ) : !isLoggedIn ? (
               <a
                 href="/api/auth/google?returnTo=/unlimited"
-                className="w-full py-4 bg-[#101d33] border-2 border-[#ff5d8f] text-2xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] inline-flex items-center justify-center gap-3 transition-colors"
+                className="w-full py-4 bg-shallow border-2 border-lumen-pink text-2xl tracking-[0.2em] text-foam hover:bg-line inline-flex items-center justify-center gap-3 transition-colors"
               >
                 <PixelGoogleIcon size={24} />
                 <span>LOGIN WITH GOOGLE TO PLAY ∞</span>
@@ -687,7 +687,7 @@ export default function UnlimitedPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => void startUnlimited(false)}
-                className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all active:scale-[0.98]"
+                className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-2xl tracking-[0.25em] text-foam hover:bg-line shadow-[0_0_24px_rgba(77,227,255,0.22)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] cursor-pointer disabled:opacity-50 transition-all active:scale-[0.98]"
               >
                 {loading ? "GENERATING POOL..." : "▼ BEGIN UNLIMITED DIVE ▼"}
               </button>
@@ -711,7 +711,7 @@ export default function UnlimitedPage() {
 
         {isInitialDescending && (
           <div className="flex items-center justify-center py-20 pointer-events-none">
-            <div className="bg-[#081120]/95 border-2 border-[#4de3ff] px-8 py-4 text-2xl tracking-[0.25em] text-[#e8f1ff] shadow-[0_0_30px_rgba(77,227,255,0.35)] animate-pulse">
+            <div className="bg-surface/95 border-2 border-lumen-cyan px-8 py-4 text-2xl tracking-[0.25em] text-foam shadow-[0_0_30px_rgba(77,227,255,0.35)] animate-pulse">
               DESCENDING TO PROMPT 1... ▼
             </div>
           </div>
@@ -719,7 +719,7 @@ export default function UnlimitedPage() {
 
         {isIntermissionDescending && (
           <div className="flex items-center justify-center py-20 pointer-events-none">
-            <div className="bg-[#081120]/90 border border-[#4de3ff]/60 px-8 py-3 text-xl tracking-[0.25em] text-[#4de3ff] shadow-[0_0_24px_rgba(77,227,255,0.25)] animate-pulse">
+            <div className="bg-surface/90 border border-lumen-cyan/60 px-8 py-3 text-xl tracking-[0.25em] text-lumen-cyan shadow-[0_0_24px_rgba(77,227,255,0.25)] animate-pulse">
               DESCENDING 50m... ▼
             </div>
           </div>
@@ -729,14 +729,14 @@ export default function UnlimitedPage() {
           <div className="flex flex-col items-center justify-center py-20 pointer-events-none animate-fade-in">
             <div className="relative flex flex-col items-center">
               <div className="w-24 h-24 rounded-full flex items-center justify-center relative mb-4">
-                <div className="absolute inset-0 rounded-full bg-[#ff5d8f]/20 animate-ping" />
+                <div className="absolute inset-0 rounded-full bg-lumen-pink/20 animate-ping" />
                 <img
                   src={ASSETS.tiers.krillion}
                   alt="Checking"
                   className="w-16 h-16 object-contain animate-pulse filter drop-shadow-[0_0_20px_#ff5d8f]"
                 />
               </div>
-              <div className="bg-[#081120]/95 border-2 border-[#ff5d8f] px-8 py-3 text-2xl tracking-[0.25em] text-[#ff5d8f] shadow-[0_0_30px_rgba(255,93,143,0.35)] animate-pulse">
+              <div className="bg-surface/95 border-2 border-lumen-pink px-8 py-3 text-2xl tracking-[0.25em] text-lumen-pink shadow-[0_0_30px_rgba(255,93,143,0.35)] animate-pulse">
                 CHECKING YOUR RESULT...
               </div>
             </div>
@@ -808,7 +808,7 @@ export default function UnlimitedPage() {
                   >
                     {isMiss ? "NOTHING LANDED" : info!.name.toUpperCase()}
                   </h2>
-                  <div className="text-3xl text-[#e8f1ff] font-medium tracking-wide">
+                  <div className="text-3xl text-foam font-medium tracking-wide">
                     {isMiss
                       ? r.submittedAnswer?.trim()
                         ? `“${r.submittedAnswer.trim()}”`
@@ -818,17 +818,17 @@ export default function UnlimitedPage() {
                   <div className="text-2xl tracking-wider">
                     <span style={{ color: tierColor }}>+{r.score} PTS</span>
                     {!isMiss && (
-                      <span className="text-[#9eb4d4]">
+                      <span className="text-drift-light">
                         {" "}
                         · sink {(r.score * 10).toLocaleString()}m
                       </span>
                     )}
                   </div>
-                  <p className="text-lg sm:text-xl text-[#dbe5f5] tracking-wide">
+                  <p className="text-lg sm:text-xl text-drift-colorblind tracking-wide">
                     {feedback.motivation}
                   </p>
                   {!isMiss && (
-                    <p className="text-base text-[#7d93b8] tracking-wide max-w-lg">
+                    <p className="text-base text-drift tracking-wide max-w-lg">
                       {feedback.fact}
                     </p>
                   )}
@@ -837,8 +837,8 @@ export default function UnlimitedPage() {
                     onClick={handleAdvanceFromReveal}
                     className={
                       pendingReveal.isFinal
-                        ? "mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#ff5d8f] hover:border-[#4de3ff] text-xl tracking-[0.25em] text-[#ff5d8f] hover:text-[#4de3ff] hover:bg-[#101d33] shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
-                        : "mt-4 px-10 py-3 bg-[#081120]/90 border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#101d33] shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
+                        ? "mt-4 px-10 py-3 bg-surface/90 border-2 border-lumen-pink hover:border-lumen-cyan text-xl tracking-[0.25em] text-lumen-pink hover:text-lumen-cyan hover:bg-shallow shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
+                        : "mt-4 px-10 py-3 bg-surface/90 border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.25em] text-foam hover:bg-shallow shadow-[0_0_20px_rgba(77,227,255,0.28)] hover:shadow-[0_0_24px_rgba(255,93,143,0.4)] cursor-pointer transition-all"
                     }
                   >
                     {pendingReveal.isFinal ? "SURFACE ▲" : "DESCEND ▼"}
@@ -862,8 +862,8 @@ export default function UnlimitedPage() {
                       key={p.id}
                       className={`w-4 h-4 border transition-transform ${
                         isCurrent
-                          ? "border-[#ff5d8f] bg-[#ff5d8f] animate-pulse scale-125 shadow-[0_0_10px_#ff5d8f]"
-                          : "border-[#1b2c47]"
+                          ? "border-lumen-pink bg-lumen-pink animate-pulse scale-125 shadow-[0_0_10px_#ff5d8f]"
+                          : "border-line"
                       }`}
                       style={
                         isCurrent
@@ -881,27 +881,27 @@ export default function UnlimitedPage() {
                 })}
               </div>
 
-              <div className="bg-[#081120]/90 border border-[#1b2c47] p-6 text-center">
+              <div className="bg-surface/90 border border-line p-6 text-center">
                 <div className="flex items-center justify-center gap-3 mb-2 flex-wrap">
-                  <p className="text-sm tracking-[0.25em] text-[#ff5d8f]">
+                  <p className="text-sm tracking-[0.25em] text-lumen-pink">
                     PROMPT {session.currentRound + 1} OF {prompts.length}
                   </p>
                   {currentPrompt.category && (
-                    <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-[#4de3ff]/40 bg-[#4de3ff]/10 text-[#4de3ff]">
+                    <span className="px-2.5 py-0.5 text-xs font-mono tracking-[0.15em] uppercase rounded border border-lumen-cyan/40 bg-lumen-cyan/10 text-lumen-cyan">
                       {currentPrompt.category}
                     </span>
                   )}
                 </div>
-                <h2 className="text-3xl sm:text-4xl text-[#e8f1ff] leading-snug">
+                <h2 className="text-3xl sm:text-4xl text-foam leading-snug">
                   {currentPrompt.text}
                 </h2>
               </div>
 
               {descentCountdown > 0 ? (
                 <div className="flex items-center justify-center py-6">
-                  <div className="bg-[#081120]/95 border border-[#1b2c47] px-7 py-3 text-xl tracking-[0.18em] text-[#9eb4d4] shadow-[0_0_24px_rgba(0,0,0,0.65)]">
+                  <div className="bg-surface/95 border border-line px-7 py-3 text-xl tracking-[0.18em] text-drift-light shadow-[0_0_24px_rgba(0,0,0,0.65)]">
                     descending · the clock starts in{" "}
-                    <span className="text-[#4de3ff] text-2xl font-bold">
+                    <span className="text-lumen-cyan text-2xl font-bold">
                       {descentCountdown}
                     </span>
                   </div>
@@ -909,7 +909,7 @@ export default function UnlimitedPage() {
               ) : (
                 <>
                   {rejectedGuess && !pendingConfirmation && (
-                    <div className="text-center text-lg text-[#ff5d8f] tracking-wide animate-shake select-none">
+                    <div className="text-center text-lg text-lumen-pink tracking-wide animate-shake select-none">
                       &ldquo;{rejectedGuess}&rdquo;: no echo. try again
                     </div>
                   )}
@@ -917,11 +917,11 @@ export default function UnlimitedPage() {
                   {pendingConfirmation && (
                     <div className="flex flex-col items-center justify-center text-center py-2.5 px-6 mx-auto bg-[#0a1628]/85 rounded-2xl border border-[#1f375a] shadow-[0_4px_24px_rgba(0,0,0,0.65)] backdrop-blur-md select-none -mb-2">
                       <div className="text-2xl sm:text-3xl tracking-[0.08em] flex items-center justify-center">
-                        <span className="text-[#dbe5f5]">&ldquo;{pendingConfirmation.typed}&rdquo;</span>
-                        <span className="text-[#7d93b8] mx-2.5">→</span>
-                        <span className="text-[#4de3ff] font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
+                        <span className="text-drift-colorblind">&ldquo;{pendingConfirmation.typed}&rdquo;</span>
+                        <span className="text-drift mx-2.5">→</span>
+                        <span className="text-lumen-cyan font-bold">&ldquo;{pendingConfirmation.suggested}&rdquo;</span>
                       </div>
-                      <div className="text-xs sm:text-sm tracking-[0.2em] text-[#7d93b8] mt-0.5 font-mono-ui">
+                      <div className="text-xs sm:text-sm tracking-[0.2em] text-drift mt-0.5 font-mono-ui">
                         submit again to confirm · or edit
                       </div>
                     </div>
@@ -937,9 +937,9 @@ export default function UnlimitedPage() {
                     <div
                       className={`w-14 h-14 shrink-0 rounded-full border-2 flex items-center justify-center text-2xl ${
                         secondsLeft <= 5
-                          ? "border-[#ff5d8f] text-[#ff5d8f]"
-                          : "border-[#4de3ff] text-[#4de3ff]"
-                      } bg-[#050a14]/90`}
+                          ? "border-lumen-pink text-lumen-pink"
+                          : "border-lumen-cyan text-lumen-cyan"
+                      } bg-abyss/90`}
                     >
                       {secondsLeft}
                     </div>
@@ -963,27 +963,27 @@ export default function UnlimitedPage() {
                             }
                           }}
                           placeholder={isEchoing ? "echoing..." : "type one answer..."}
-                          className={`flex-1 bg-[#050a14]/90 border-2 px-4 py-3 text-2xl text-[#e8f1ff] placeholder:text-[#7d93b8]/60 focus:outline-none transition-all ${
+                          className={`flex-1 bg-abyss/90 border-2 px-4 py-3 text-2xl text-foam placeholder:text-drift/60 focus:outline-none transition-all ${
                             isEchoing
-                              ? "border-white animate-echo-pulse text-[#4de3ff]"
-                              : "border-[#4de3ff]"
+                              ? "border-white animate-echo-pulse text-lumen-cyan"
+                              : "border-lumen-cyan"
                           }`}
                         />
                         <button
                           type="submit"
                           disabled={submitting}
-                          className={`px-6 py-3 text-[#050a14] text-2xl tracking-widest cursor-pointer transition-all ${
+                          className={`px-6 py-3 text-abyss text-2xl tracking-widest cursor-pointer transition-all ${
                             isEchoing
-                              ? "bg-[#4de3ff] shadow-[0_0_20px_#4de3ff] animate-pulse"
-                              : "bg-[#ff5d8f] hover:opacity-90 disabled:opacity-50"
+                              ? "bg-lumen-cyan shadow-[0_0_20px_#4de3ff] animate-pulse"
+                              : "bg-lumen-pink hover:opacity-90 disabled:opacity-50"
                           }`}
                         >
                           {isEchoing ? "ECHO..." : "DIVE"}
                         </button>
                       </div>
-                      <div className="w-full h-1 bg-[#101d33] overflow-hidden">
+                      <div className="w-full h-1 bg-shallow overflow-hidden">
                         <div
-                          className="h-full bg-[#4de3ff] transition-[width] duration-75"
+                          className="h-full bg-lumen-cyan transition-[width] duration-75"
                           style={{ width: `${timerProgress * 100}%` }}
                         />
                       </div>
@@ -997,7 +997,7 @@ export default function UnlimitedPage() {
 
       {/* Unlimited Results Modal Overlay */}
       {isResultsShown && session && (
-        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md animate-fade-in">
+        <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-abyss/55 backdrop-blur-md animate-fade-in">
           <div className="w-full max-w-2xl my-auto animate-slide-up-fade">
             <ResultsLog
               mode="unlimited"
@@ -1014,15 +1014,15 @@ export default function UnlimitedPage() {
               onPlayAgain={() => void startUnlimited(true)}
               playAgainLabel={loading ? "LOADING..." : "PLAY AGAIN ∞"}
             />
-            <footer className="flex items-center justify-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest mt-6">
+            <footer className="flex items-center justify-center gap-4 text-sm text-drift/70 tracking-widest mt-6">
               <span>one in a lkrillion · unlimited pool</span>
-              <Link href="/leaderboards" className="hover:text-[#4de3ff]">
+              <Link href="/leaderboards" className="hover:text-lumen-cyan">
                 LEADERBOARDS
               </Link>
-              <Link href="/crew" className="hover:text-[#4de3ff]">
+              <Link href="/crew" className="hover:text-lumen-cyan">
                 FLOTILLA ⚓
               </Link>
-              <Link href="/account" className="hover:text-[#4de3ff]">
+              <Link href="/account" className="hover:text-lumen-cyan">
                 MY LKRILLION
               </Link>
             </footer>
@@ -1031,15 +1031,15 @@ export default function UnlimitedPage() {
       )}
 
       {!isResultsShown && (
-        <footer className="flex items-center gap-4 text-sm text-[#7d93b8]/70 tracking-widest z-10">
+        <footer className="flex items-center gap-4 text-sm text-drift/70 tracking-widest z-10">
           <span>one in a lkrillion · unlimited pool</span>
-          <Link href="/leaderboards" className="hover:text-[#4de3ff]">
+          <Link href="/leaderboards" className="hover:text-lumen-cyan">
             LEADERBOARDS
           </Link>
-          <Link href="/crew" className="hover:text-[#4de3ff]">
+          <Link href="/crew" className="hover:text-lumen-cyan">
             FLOTILLA ⚓
           </Link>
-          <Link href="/account" className="hover:text-[#4de3ff]">
+          <Link href="/account" className="hover:text-lumen-cyan">
             MY LKRILLION
           </Link>
         </footer>

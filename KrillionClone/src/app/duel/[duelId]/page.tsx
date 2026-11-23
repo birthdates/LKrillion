@@ -334,7 +334,7 @@ export default function DuelGamePage({
     .reduce((acc, r) => acc + r.score * 10, 0);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#050a14] text-[#e8f1ff] font-mono select-none flex flex-col items-center justify-between p-4">
+    <main className="relative w-screen h-screen overflow-hidden bg-abyss text-foam font-mono select-none flex flex-col items-center justify-between p-4">
       {/* Background Ocean & Holographic Ghost */}
       <OceanCanvas
         targetDepth={myDepth}
@@ -355,28 +355,28 @@ export default function DuelGamePage({
       <header className="w-full max-w-4xl flex items-center justify-between z-50">
         <Link
           href="/"
-          className="px-3 py-1.5 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-xs tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff] transition-colors"
+          className="px-3 py-1.5 bg-surface/90 border border-line hover:border-lumen-cyan text-xs tracking-[0.2em] text-drift hover:text-foam transition-colors"
         >
           ← DAILY DIVE
         </Link>
 
         {/* Live Head-to-Head Split Lead Tracker */}
         {gameStarted && duel && duel.status !== "completed" && (
-          <div className="bg-[#081120]/95 border-2 border-[#1b2c47] px-4 py-1.5 text-center flex items-center gap-3 shadow-[0_0_16px_rgba(0,0,0,0.8)]">
+          <div className="bg-surface/95 border-2 border-line px-4 py-1.5 text-center flex items-center gap-3 shadow-[0_0_16px_rgba(0,0,0,0.8)]">
             <div className="text-xs">
-              <span className="text-[#7d93b8]">YOU: </span>
-              <span className="text-[#4de3ff] font-bold">-{myDepth.toLocaleString()}m</span>
+              <span className="text-drift">YOU: </span>
+              <span className="text-lumen-cyan font-bold">-{myDepth.toLocaleString()}m</span>
             </div>
-            <span className="text-[#3b5275]">⚔</span>
+            <span className="text-dusk">⚔</span>
             <div className="text-xs">
-              <span className="text-[#7d93b8]">{duel.challenger.displayName.toUpperCase()}: </span>
-              <span className="text-[#7d93b8]">-{challengerRunningDepth.toLocaleString()}m</span>
+              <span className="text-drift">{duel.challenger.displayName.toUpperCase()}: </span>
+              <span className="text-drift">-{challengerRunningDepth.toLocaleString()}m</span>
             </div>
             <div
               className={`text-xs px-2 py-0.5 rounded font-bold ${
                 leadMeters >= 0
-                  ? "bg-[#4de3ff]/20 text-[#4de3ff] border border-[#4de3ff]/40"
-                  : "bg-[#ff5d8f]/20 text-[#ff5d8f] border border-[#ff5d8f]/40"
+                  ? "bg-lumen-cyan/20 text-lumen-cyan border border-lumen-cyan/40"
+                  : "bg-lumen-pink/20 text-lumen-pink border border-lumen-pink/40"
               }`}
             >
               {leadMeters >= 0 ? `+${leadMeters}m LEAD` : `${leadMeters}m TRAILING`}
@@ -389,7 +389,7 @@ export default function DuelGamePage({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="w-9 h-9 bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] text-[#9eb4d4] flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 bg-surface/90 border border-line hover:border-lumen-cyan text-drift-light flex items-center justify-center cursor-pointer"
           >
             ⚙
           </button>
@@ -399,34 +399,34 @@ export default function DuelGamePage({
       {/* Main Content Area */}
       <div className="w-full max-w-xl z-20 my-auto">
         {loading ? (
-          <div className="bg-[#081120]/95 border-2 border-[#1b2c47] p-8 text-center">
-            <div className="text-xl tracking-[0.25em] text-[#4de3ff] animate-pulse">
+          <div className="bg-surface/95 border-2 border-line p-8 text-center">
+            <div className="text-xl tracking-[0.25em] text-lumen-cyan animate-pulse">
               CONNECTING TO DUEL TRENCH...
             </div>
           </div>
         ) : error ? (
-          <div className="bg-[#081120]/95 border-2 border-[#ff5d8f] p-8 text-center shadow-[0_0_24px_rgba(255,93,143,0.3)]">
-            <h2 className="text-2xl text-[#ff5d8f] tracking-widest mb-3">TRANSMISSION ERROR</h2>
-            <p className="text-[#7d93b8] mb-6">{error}</p>
+          <div className="bg-surface/95 border-2 border-lumen-pink p-8 text-center shadow-[0_0_24px_rgba(255,93,143,0.3)]">
+            <h2 className="text-2xl text-lumen-pink tracking-widest mb-3">TRANSMISSION ERROR</h2>
+            <p className="text-drift mb-6">{error}</p>
             <Link
               href="/"
-              className="inline-block px-6 py-2.5 bg-[#101d33] border border-[#4de3ff] hover:bg-[#1b2c47] text-[#4de3ff] text-sm tracking-widest"
+              className="inline-block px-6 py-2.5 bg-shallow border border-lumen-cyan hover:bg-line text-lumen-cyan text-sm tracking-widest"
             >
               RETURN TO SURFACE
             </Link>
           </div>
         ) : !isLoggedIn ? (
           /* Login Required to Accept Duel */
-          <div className="bg-[#081120]/95 border-2 border-[#4de3ff] p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
+          <div className="bg-surface/95 border-2 border-lumen-cyan p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
             <div className="text-3xl mb-3">⚔</div>
-            <h1 className="text-2xl text-[#e8f1ff] tracking-[0.2em] mb-2">
+            <h1 className="text-2xl text-foam tracking-[0.2em] mb-2">
               HEAD-TO-HEAD DUEL CHALLENGE
             </h1>
-            <p className="text-base text-[#7d93b8] mb-4">
-              <strong className="text-[#4de3ff]">{duel?.challenger.displayName}</strong> has
+            <p className="text-base text-drift mb-4">
+              <strong className="text-lumen-cyan">{duel?.challenger.displayName}</strong> has
               challenged you to a 7-round trench duel based on today's Daily Dive!
             </p>
-            <div className="bg-[#050a14] border border-[#1b2c47] p-3 mb-6 text-xs text-[#7d93b8] text-left leading-relaxed">
+            <div className="bg-abyss border border-line p-3 mb-6 text-xs text-drift text-left leading-relaxed">
               • 7 Rounds against {duel?.challenger.displayName}'s holographic ghost submarine
               <br />
               • Independent run: does NOT affect your daily streak
@@ -434,7 +434,7 @@ export default function DuelGamePage({
             </div>
             <a
               href={`/api/auth/google?returnTo=${encodeURIComponent(`/duel/${duelId}`)}`}
-              className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] inline-flex items-center justify-center gap-3 transition-colors shadow-[0_0_24px_rgba(77,227,255,0.22)]"
+              className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.2em] text-foam hover:bg-line inline-flex items-center justify-center gap-3 transition-colors shadow-[0_0_24px_rgba(77,227,255,0.22)]"
             >
               <PixelGoogleIcon size={22} />
               <span>LOGIN WITH GOOGLE TO ACCEPT ⚔</span>
@@ -442,18 +442,18 @@ export default function DuelGamePage({
           </div>
         ) : duel?.status === "completed" ? (
           /* Duel Showdown Screen (Completed Match) */
-          <div className="bg-[#081120]/95 border-2 border-[#4de3ff] p-6 shadow-[0_0_36px_rgba(77,227,255,0.35)] animate-in fade-in zoom-in-95">
-            <div className="text-center border-b border-[#1b2c47] pb-4 mb-4">
-              <div className="text-xs text-[#7d93b8] tracking-[0.3em] uppercase mb-1">
+          <div className="bg-surface/95 border-2 border-lumen-cyan p-6 shadow-[0_0_36px_rgba(77,227,255,0.35)] animate-in fade-in zoom-in-95">
+            <div className="text-center border-b border-line pb-4 mb-4">
+              <div className="text-xs text-drift tracking-[0.3em] uppercase mb-1">
                 DUEL SHOWDOWN FINAL RESULTS
               </div>
               <h1
                 className={`text-3xl tracking-[0.25em] font-bold ${
                   duel.winnerId === (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
-                    ? "text-[#4de3ff] shadow-[0_0_12px_#4de3ff]"
+                    ? "text-lumen-cyan shadow-[0_0_12px_#4de3ff]"
                     : !duel.winnerId
-                    ? "text-[#ffd700]"
-                    : "text-[#ff5d8f]"
+                    ? "text-gold"
+                    : "text-lumen-pink"
                 }`}
               >
                 {duel.winnerId === (duel.isChallenger ? duel.challenger.id : duel.opponent?.id)
@@ -466,52 +466,52 @@ export default function DuelGamePage({
 
             {/* Final Depth Cards */}
             <div className="grid grid-cols-2 gap-3 mb-6 text-center">
-              <div className="bg-[#0b1626] border border-[#1b2c47] p-3">
-                <div className="text-xs text-[#7d93b8]">
+              <div className="bg-[#0b1626] border border-line p-3">
+                <div className="text-xs text-drift">
                   {duel.challenger.displayName.toUpperCase()}
                   {duel.isChallenger && " (YOU)"}
                 </div>
-                <div className="text-2xl text-[#4de3ff] font-bold mt-1">
+                <div className="text-2xl text-lumen-cyan font-bold mt-1">
                   -{duel.challenger.depth.toLocaleString()}m
                 </div>
-                <div className="text-xs text-[#7d93b8]">{duel.challenger.score} pts</div>
+                <div className="text-xs text-drift">{duel.challenger.score} pts</div>
               </div>
 
-              <div className="bg-[#0b1626] border border-[#1b2c47] p-3">
-                <div className="text-xs text-[#7d93b8]">
+              <div className="bg-[#0b1626] border border-line p-3">
+                <div className="text-xs text-drift">
                   {duel.opponent?.displayName?.toUpperCase() || "OPPONENT"}
                   {duel.isOpponent && " (YOU)"}
                 </div>
-                <div className="text-2xl text-[#ff5d8f] font-bold mt-1">
+                <div className="text-2xl text-lumen-pink font-bold mt-1">
                   -{(duel.opponent?.depth ?? 0).toLocaleString()}m
                 </div>
-                <div className="text-xs text-[#7d93b8]">{duel.opponent?.score ?? 0} pts</div>
+                <div className="text-xs text-drift">{duel.opponent?.score ?? 0} pts</div>
               </div>
             </div>
 
             {/* Side-by-Side Round Breakdown */}
-            <div className="max-h-60 overflow-y-auto divide-y divide-[#1b2c47] border border-[#1b2c47] bg-[#050a14] mb-5">
+            <div className="max-h-60 overflow-y-auto divide-y divide-line border border-line bg-abyss mb-5">
               {duel.prompts.map((p, idx) => {
                 const cSnap = duel.challengerSnapshots.find((s) => s.roundIndex === idx);
                 const oSnap = duel.opponentSnapshots.find((s) => s.roundIndex === idx);
 
                 return (
                   <div key={p.id} className="p-2 text-xs flex flex-col gap-1">
-                    <div className="text-[#7d93b8] text-[10px] truncate">{p.text}</div>
+                    <div className="text-drift text-[10px] truncate">{p.text}</div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="truncate">
-                        <span className="text-[#4de3ff] font-semibold">
+                        <span className="text-lumen-cyan font-semibold">
                           {cSnap?.submittedAnswer || "—"}
                         </span>{" "}
-                        <span className="text-[10px] text-[#7d93b8]">
+                        <span className="text-[10px] text-drift">
                           ({cSnap?.tier?.toUpperCase() || "MISS"})
                         </span>
                       </div>
                       <div className="truncate text-right">
-                        <span className="text-[#ff5d8f] font-semibold">
+                        <span className="text-lumen-pink font-semibold">
                           {oSnap?.submittedAnswer || "—"}
                         </span>{" "}
-                        <span className="text-[10px] text-[#7d93b8]">
+                        <span className="text-[10px] text-drift">
                           ({oSnap?.tier?.toUpperCase() || "MISS"})
                         </span>
                       </div>
@@ -524,13 +524,13 @@ export default function DuelGamePage({
             <div className="flex gap-3">
               <Link
                 href="/account"
-                className="flex-1 py-3 bg-[#101d33] border border-[#4de3ff] hover:bg-[#1b2c47] text-[#4de3ff] text-center text-sm tracking-widest transition-colors"
+                className="flex-1 py-3 bg-shallow border border-lumen-cyan hover:bg-line text-lumen-cyan text-center text-sm tracking-widest transition-colors"
               >
                 VIEW DUEL HISTORY
               </Link>
               <Link
                 href="/"
-                className="flex-1 py-3 bg-[#4de3ff] border border-[#4de3ff] text-[#050a14] font-bold text-center text-sm tracking-widest hover:bg-[#ff5d8f] hover:border-[#ff5d8f] transition-colors"
+                className="flex-1 py-3 bg-lumen-cyan border border-lumen-cyan text-abyss font-bold text-center text-sm tracking-widest hover:bg-lumen-pink hover:border-lumen-pink transition-colors"
               >
                 RETURN HOME
               </Link>
@@ -538,35 +538,35 @@ export default function DuelGamePage({
           </div>
         ) : !gameStarted ? (
           /* Challenger Waiting or Opponent Accept Landing */
-          <div className="bg-[#081120]/95 border-2 border-[#4de3ff] p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
+          <div className="bg-surface/95 border-2 border-lumen-cyan p-8 text-center shadow-[0_0_32px_rgba(77,227,255,0.25)]">
             <div className="text-3xl mb-2">⚔</div>
-            <h1 className="text-2xl text-[#e8f1ff] tracking-[0.2em] mb-2">
+            <h1 className="text-2xl text-foam tracking-[0.2em] mb-2">
               DUEL TRENCH READY
             </h1>
 
             {duel?.isChallenger ? (
               <div>
-                <p className="text-sm text-[#7d93b8] mb-4">
+                <p className="text-sm text-drift mb-4">
                   You created this duel! Share the link with your opponent.
                 </p>
-                <div className="bg-[#050a14] border border-[#1b2c47] p-3 text-xs text-[#4de3ff] mb-6 select-all font-sans">
+                <div className="bg-abyss border border-line p-3 text-xs text-lumen-cyan mb-6 select-all font-sans">
                   {typeof window !== "undefined" ? window.location.href : ""}
                 </div>
-                <div className="text-xs text-[#3b5275]">
+                <div className="text-xs text-dusk">
                   Status: Waiting for opponent to enter the trench...
                 </div>
               </div>
             ) : (
               <div>
-                <p className="text-base text-[#7d93b8] mb-6">
+                <p className="text-base text-drift mb-6">
                   Ready to race against{" "}
-                  <strong className="text-[#4de3ff]">{duel?.challenger.displayName}</strong>
+                  <strong className="text-lumen-cyan">{duel?.challenger.displayName}</strong>
                   's ghost submarine?
                 </p>
                 <button
                   type="button"
                   onClick={handleStartDuel}
-                  className="w-full py-4 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-2xl tracking-[0.25em] text-[#e8f1ff] hover:bg-[#1b2c47] shadow-[0_0_24px_rgba(77,227,255,0.25)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] transition-all cursor-pointer"
+                  className="w-full py-4 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-2xl tracking-[0.25em] text-foam hover:bg-line shadow-[0_0_24px_rgba(77,227,255,0.25)] hover:shadow-[0_0_28px_rgba(255,93,143,0.4)] transition-all cursor-pointer"
                 >
                   ▼ ACCEPT CHALLENGE & DIVE ▼
                 </button>
@@ -575,19 +575,19 @@ export default function DuelGamePage({
           </div>
         ) : (
           /* Active Gameplay Card */
-          <div className="bg-[#081120]/95 border-2 border-[#4de3ff] p-6 shadow-[0_0_32px_rgba(77,227,255,0.22)]">
-            <div className="flex items-center justify-between text-xs text-[#7d93b8] mb-3">
+          <div className="bg-surface/95 border-2 border-lumen-cyan p-6 shadow-[0_0_32px_rgba(77,227,255,0.22)]">
+            <div className="flex items-center justify-between text-xs text-drift mb-3">
               <span className="tracking-widest">
                 ROUND {currentRound + 1} OF {duel?.prompts.length || 7}
               </span>
-              <span className="text-[#4de3ff]">
+              <span className="text-lumen-cyan">
                 SCORE: {myScore} pts &nbsp;|&nbsp; DEPTH: -{myDepth.toLocaleString()}m
               </span>
             </div>
 
             {/* Prompt Text */}
             <div className="min-h-24 flex items-center justify-center text-center my-4">
-              <p className="text-xl md:text-2xl text-[#e8f1ff] font-bold leading-relaxed">
+              <p className="text-xl md:text-2xl text-foam font-bold leading-relaxed">
                 {duel?.prompts[currentRound]?.text}
               </p>
             </div>
@@ -606,12 +606,12 @@ export default function DuelGamePage({
                 }}
                 onChange={(e) => setInputAnswer(e.target.value)}
                 placeholder="TYPE YOUR ANSWER..."
-                className="flex-1 bg-[#050a14] border-2 border-[#1b2c47] focus:border-[#4de3ff] px-4 py-3 text-lg text-[#e8f1ff] uppercase tracking-wider outline-none placeholder:text-[#3b5275] disabled:opacity-50"
+                className="flex-1 bg-abyss border-2 border-line focus:border-lumen-cyan px-4 py-3 text-lg text-foam uppercase tracking-wider outline-none placeholder:text-dusk disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={submitting || !inputAnswer.trim()}
-                className="px-6 py-3 bg-[#4de3ff] hover:bg-[#ff5d8f] text-[#050a14] text-lg font-bold tracking-widest disabled:opacity-40 transition-colors cursor-pointer"
+                className="px-6 py-3 bg-lumen-cyan hover:bg-lumen-pink text-abyss text-lg font-bold tracking-widest disabled:opacity-40 transition-colors cursor-pointer"
               >
                 {submitting ? "..." : "DIVE ↵"}
               </button>

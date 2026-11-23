@@ -125,52 +125,52 @@ export default function LeaderboardsPage() {
     timeframe === "7d" ? "LAST 7 DAYS" : timeframe === "30d" ? "LAST 30 DAYS" : "PAST YEAR (1Y)";
 
   return (
-    <main className="flex-1 flex flex-col items-center min-h-screen bg-[#050a14] px-4 py-8 relative select-none">
+    <main className="flex-1 flex flex-col items-center min-h-screen bg-abyss px-4 py-8 relative select-none">
       <div className="crt-scanlines fixed inset-0 z-40" />
 
       <div className="w-full max-w-3xl flex flex-col gap-5 z-10">
         {/* Header */}
-        <header className="flex items-center justify-between border-b border-[#1b2c47] pb-4">
+        <header className="flex items-center justify-between border-b border-line pb-4">
           <Link
             href="/"
-            className="px-3 py-1.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+            className="px-3 py-1.5 bg-surface border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
             ← DAILY DIVE
           </Link>
           <h1
-            className="text-3xl sm:text-4xl tracking-[0.22em] text-[#e8f1ff]"
+            className="text-3xl sm:text-4xl tracking-[0.22em] text-foam"
             style={{ textShadow: "-2px 0 0 #4de3ff, 2px 0 0 #ff5d8f" }}
           >
             LEADERBOARDS
           </h1>
           <Link
             href="/account"
-            className="px-3 py-1.5 bg-[#081120] border border-[#1b2c47] hover:border-[#4de3ff] text-sm tracking-[0.2em] text-[#7d93b8] hover:text-[#e8f1ff]"
+            className="px-3 py-1.5 bg-surface border border-line hover:border-lumen-cyan text-sm tracking-[0.2em] text-drift hover:text-foam"
           >
             ACCOUNT
           </Link>
         </header>
 
         {/* Daily-only / Unlimited exclusion banner */}
-        <div className="bg-[#081120]/95 border border-[#4de3ff]/50 px-4 py-2 text-center text-sm sm:text-base tracking-[0.16em] text-[#dbe5f5]">
+        <div className="bg-surface/95 border border-lumen-cyan/50 px-4 py-2 text-center text-sm sm:text-base tracking-[0.16em] text-drift-colorblind">
           DAILY DIVES ONLY — UNLIMITED ∞ GAMES DO NOT COUNT TOWARD LEADERBOARD
           STATS
         </div>
 
         {/* Not logged in gate */}
         {!loading && data && !data.currentUser.isLoggedIn ? (
-          <div className="bg-[#081120]/95 border border-[#1b2c47] p-8 text-center flex flex-col items-center gap-4 my-2">
-            <p className="text-xl tracking-[0.2em] text-[#e8f1ff]">
+          <div className="bg-surface/95 border border-line p-8 text-center flex flex-col items-center gap-4 my-2">
+            <p className="text-xl tracking-[0.2em] text-foam">
               YOU MUST LOGIN TO VIEW LEADERBOARDS
             </p>
-            <p className="text-sm text-[#7d93b8] max-w-md">
+            <p className="text-sm text-drift max-w-md">
               Sign in with your Google account to view global daily rankings, streaks, and community scores.
             </p>
             <a
               href="/api/auth/google"
-              className="mt-2 px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] hover:bg-[#1b2c47] text-lg tracking-[0.2em] text-[#e8f1ff] inline-flex items-center gap-2.5 transition-colors"
+              className="mt-2 px-6 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink hover:bg-line text-lg tracking-[0.2em] text-foam inline-flex items-center gap-2.5 transition-colors"
             >
-              <PixelGoogleIcon size={18} color="currentColor" className="text-[#4de3ff]" />
+              <PixelGoogleIcon size={18} color="currentColor" className="text-lumen-cyan" />
               <span>LOGIN WITH GOOGLE →</span>
             </a>
           </div>
@@ -180,7 +180,7 @@ export default function LeaderboardsPage() {
             {data && !data.currentUser.hasDisplayName && (
               <Link
                 href="/account"
-                className="bg-[#1a1408]/90 border border-[#ffd166]/70 hover:border-[#ffd166] px-4 py-2.5 text-center text-sm sm:text-base tracking-[0.15em] text-[#ffd166] block"
+                className="bg-[#1a1408]/90 border border-krillion/70 hover:border-krillion px-4 py-2.5 text-center text-sm sm:text-base tracking-[0.15em] text-krillion block"
               >
                 {data.currentUser.isLoggedIn
                   ? "SET A DISPLAY NAME IN MY LKRILLION TO APPEAR ON LEADERBOARDS →"
@@ -208,8 +208,8 @@ export default function LeaderboardsPage() {
                     onClick={() => setTab(t.id)}
                     className={`py-2.5 px-2 border text-xs sm:text-sm tracking-[0.14em] cursor-pointer transition-colors ${
                       active
-                        ? "bg-[#101d33] border-[#4de3ff] text-[#4de3ff] shadow-[0_0_14px_rgba(77,227,255,0.2)] font-bold"
-                        : "bg-[#081120] border-[#1b2c47] text-[#7d93b8] hover:border-[#4de3ff]/50 hover:text-[#e8f1ff]"
+                        ? "bg-shallow border-lumen-cyan text-lumen-cyan shadow-[0_0_14px_rgba(77,227,255,0.2)] font-bold"
+                        : "bg-surface border-line text-drift hover:border-lumen-cyan/50 hover:text-foam"
                     }`}
                   >
                     {t.label}
@@ -220,9 +220,9 @@ export default function LeaderboardsPage() {
 
             {/* Timeframe Selector for all leaderboards */}
             {tab !== "crew" && (
-              <div className="flex items-center justify-between bg-[#081120] border border-[#1b2c47] p-2.5 px-4">
-                <span className="text-xs text-[#7d93b8] uppercase tracking-wider font-mono">
-                  Timeframe: <span className="text-[#4de3ff] font-bold">{timeframeLabel}</span>
+              <div className="flex items-center justify-between bg-surface border border-line p-2.5 px-4">
+                <span className="text-xs text-drift uppercase tracking-wider font-mono">
+                  Timeframe: <span className="text-lumen-cyan font-bold">{timeframeLabel}</span>
                 </span>
                 <div className="flex gap-1.5">
                   {(["7d", "30d", "1y"] as const).map((tf) => (
@@ -232,8 +232,8 @@ export default function LeaderboardsPage() {
                       onClick={() => setTimeframe(tf)}
                       className={`px-3 py-1 text-xs tracking-wider uppercase font-bold border transition-colors cursor-pointer ${
                         timeframe === tf
-                          ? "bg-[#4de3ff] text-[#050a14] border-[#4de3ff]"
-                          : "bg-[#101d33] text-[#7d93b8] border-[#1b2c47] hover:text-[#e8f1ff]"
+                          ? "bg-lumen-cyan text-abyss border-lumen-cyan"
+                          : "bg-shallow text-drift border-line hover:text-foam"
                       }`}
                     >
                       {tf}
@@ -248,7 +248,7 @@ export default function LeaderboardsPage() {
             ) : (
               <>
                 {/* Rule note per tab */}
-                <div className="text-xs tracking-[0.18em] text-[#7d93b8] px-1">
+                <div className="text-xs tracking-[0.18em] text-drift px-1">
                   {tab === "today" &&
                     `RANKED BY SCORE ON DIVE #${data?.dayNumber ?? "—"} (${data?.diveDate ?? "—"})`}
                   {tab === "average" &&
@@ -262,9 +262,9 @@ export default function LeaderboardsPage() {
                 </div>
 
                 {/* Leaderboard Table */}
-                <section className="bg-[#081120]/92 border border-[#1b2c47] p-4 sm:p-5 flex flex-col gap-2.5">
+                <section className="bg-surface/92 border border-line p-4 sm:p-5 flex flex-col gap-2.5">
                   {loading ? (
-                    <div className="py-14 text-center text-2xl text-[#7d93b8] animate-pulse">
+                    <div className="py-14 text-center text-2xl text-drift animate-pulse">
                       loading rankings...
                     </div>
                   ) : tab === "today" ? (
@@ -274,7 +274,7 @@ export default function LeaderboardsPage() {
                         return (
                           <div
                             key={`${r.rank}-${r.displayName}`}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-[#050a14]/90"
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-abyss/90"
                             style={{
                               borderColor: r.isCurrentUser ? "#e8f1ff" : `${color}88`,
                             }}
@@ -288,16 +288,16 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
-                                <span className="text-xl text-[#e8f1ff] truncate">
+                                <span className="text-xl text-foam truncate">
                                   {r.displayName}
                                 </span>
                               </div>
                               {r.isCurrentUser && (
-                                <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
+                                <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
                                   YOU
                                 </span>
                               )}
@@ -312,7 +312,7 @@ export default function LeaderboardsPage() {
                         );
                       })
                     ) : (
-                      <p className="py-10 text-center text-lg text-[#7d93b8]">
+                      <p className="py-10 text-center text-lg text-drift">
                         No ranked players have completed today&apos;s dive yet.
                       </p>
                     )
@@ -323,7 +323,7 @@ export default function LeaderboardsPage() {
                         return (
                           <div
                             key={`${r.rank}-${r.displayName}`}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-[#050a14]/90"
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-abyss/90"
                             style={{
                               borderColor: r.isCurrentUser ? "#e8f1ff" : `${color}88`,
                             }}
@@ -337,16 +337,16 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
-                                <span className="text-xl text-[#e8f1ff] truncate">
+                                <span className="text-xl text-foam truncate">
                                   {r.displayName}
                                 </span>
                               </div>
                               {r.isCurrentUser && (
-                                <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
+                                <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
                                   YOU
                                 </span>
                               )}
@@ -355,7 +355,7 @@ export default function LeaderboardsPage() {
                               <div className="text-xl" style={{ color }}>
                                 {r.avgScore} avg (–{r.avgDepth.toLocaleString()}m)
                               </div>
-                              <div className="text-xs text-[#7d93b8]">
+                              <div className="text-xs text-drift">
                                 {r.played} dive{r.played === 1 ? "" : "s"} · best{" "}
                                 {r.bestScore}
                               </div>
@@ -364,7 +364,7 @@ export default function LeaderboardsPage() {
                         );
                       })
                     ) : (
-                      <p className="py-10 text-center text-lg text-[#7d93b8]">
+                      <p className="py-10 text-center text-lg text-drift">
                         No ranked daily averages recorded in this timeframe yet.
                       </p>
                     )
@@ -375,7 +375,7 @@ export default function LeaderboardsPage() {
                         return (
                           <div
                             key={r.userId}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-[#050a14]/90"
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-abyss/90"
                             style={{
                               borderColor: r.isCurrentUser ? "#e8f1ff" : `${color}88`,
                             }}
@@ -389,29 +389,29 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
-                                <span className="text-xl text-[#e8f1ff] truncate">
+                                <span className="text-xl text-foam truncate">
                                   {r.displayName}
                                 </span>
                               </div>
                               {r.isCurrentUser && (
-                                <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
+                                <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
                                   YOU
                                 </span>
                               )}
                             </div>
 
                             <div className="flex items-center gap-4 text-right shrink-0">
-                              <span className="text-sm text-[#7d93b8]">
+                              <span className="text-sm text-drift">
                                 {r.wins}W – {r.losses}L {r.ties > 0 && `(${r.ties}T)`}
                               </span>
-                              <span className="text-lg text-[#ffd700] font-bold w-14">
+                              <span className="text-lg text-gold font-bold w-14">
                                 {r.winRate}%
                               </span>
-                              <span className="text-lg text-[#4de3ff] font-bold w-24">
+                              <span className="text-lg text-lumen-cyan font-bold w-24">
                                 –{r.totalDepth.toLocaleString()}m
                               </span>
                             </div>
@@ -419,7 +419,7 @@ export default function LeaderboardsPage() {
                         );
                       })
                     ) : (
-                      <p className="py-10 text-center text-lg text-[#7d93b8]">
+                      <p className="py-10 text-center text-lg text-drift">
                         No completed duels recorded in this timeframe yet.
                       </p>
                     )
@@ -429,7 +429,7 @@ export default function LeaderboardsPage() {
                         tab === "streak" ? data?.streak : data?.perfectStreak;
                       if (!rows || rows.length === 0) {
                         return (
-                          <p className="py-10 text-center text-lg text-[#7d93b8]">
+                          <p className="py-10 text-center text-lg text-drift">
                             {tab === "perfectStreak"
                               ? "No perfect 7/7 daily streaks recorded in this timeframe yet."
                               : "No active daily streaks recorded in this timeframe yet."}
@@ -441,7 +441,7 @@ export default function LeaderboardsPage() {
                         return (
                           <div
                             key={`${r.rank}-${r.displayName}`}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-[#050a14]/90"
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 border bg-abyss/90"
                             style={{
                               borderColor: r.isCurrentUser ? "#e8f1ff" : `${color}88`,
                             }}
@@ -455,16 +455,16 @@ export default function LeaderboardsPage() {
                               </span>
                               <div className="flex items-center gap-1.5 min-w-0 truncate">
                                 {r.activeCallsign && (
-                                  <span className="font-mono text-xs text-[#4de3ff] tracking-wider shrink-0">
+                                  <span className="font-mono text-xs text-lumen-cyan tracking-wider shrink-0">
                                     [{r.activeCallsign}]
                                   </span>
                                 )}
-                                <span className="text-xl text-[#e8f1ff] truncate">
+                                <span className="text-xl text-foam truncate">
                                   {r.displayName}
                                 </span>
                               </div>
                               {r.isCurrentUser && (
-                                <span className="text-xs px-1.5 py-0.5 border border-[#ff5d8f] text-[#ff5d8f]">
+                                <span className="text-xs px-1.5 py-0.5 border border-lumen-pink text-lumen-pink">
                                   YOU
                                 </span>
                               )}
@@ -473,7 +473,7 @@ export default function LeaderboardsPage() {
                               <div className="text-xl" style={{ color }}>
                                 {r.longestStreak} day{r.longestStreak === 1 ? "" : "s"}
                               </div>
-                              <div className="text-xs text-[#7d93b8]">
+                              <div className="text-xs text-drift">
                                 current: {r.currentStreak} day
                                 {r.currentStreak === 1 ? "" : "s"}
                               </div>

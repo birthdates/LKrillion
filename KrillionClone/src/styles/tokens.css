@@ -12,12 +12,18 @@
 
   /* Core Ocean & Surface Palette */
   --color-abyss: #050a14;
+  --color-surface: #081120;
   --color-shallow: #101d33;
   --color-line: #1b2c47;
+  --color-line-light: #2a3c5a;
+  --color-line-muted: #2a3b59;
   --color-foam: #e8f1ff;
   --color-drift: #7d93b8;
+  --color-drift-light: #9eb4d4;
   --color-lumen-cyan: #4de3ff;
   --color-lumen-pink: #ff5d8f;
+  --color-gold: #ffd700;
+  --color-dusk: #3b5275;
   --hairline: #7d93b838;
 
   /* Depth Wash */

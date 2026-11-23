@@ -118,11 +118,11 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
         }}
         title="Transmissions"
         aria-label="Transmissions & Notifications"
-        className="w-9 h-9 rounded bg-[#081120]/90 border border-[#1b2c47] hover:border-[#4de3ff] flex items-center justify-center transition-colors relative group focus:outline-none focus:ring-1 focus:ring-[#4de3ff]"
+        className="w-9 h-9 rounded bg-surface/90 border border-line hover:border-lumen-cyan flex items-center justify-center transition-colors relative group focus:outline-none focus:ring-1 focus:ring-lumen-cyan"
       >
         {/* Pixel Bell SVG */}
         <svg
-          className="w-4 h-4 text-[#7d93b8] group-hover:text-[#4de3ff] transition-colors"
+          className="w-4 h-4 text-drift group-hover:text-lumen-cyan transition-colors"
           viewBox="0 0 24 24"
           fill="currentColor"
         >
@@ -131,7 +131,7 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
 
         {/* Unread badge count */}
         {unreadCount > 0 && (
-          <span className="w-4 h-4 rounded-full bg-[#ff5d8f] text-[10px] text-black font-mono font-bold flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-[0_0_8px_#ff5d8f] animate-pulse">
+          <span className="w-4 h-4 rounded-full bg-lumen-pink text-[10px] text-black font-mono font-bold flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-[0_0_8px_#ff5d8f] animate-pulse">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -139,18 +139,18 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
 
       {/* Retro CRT Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 md:w-96 bg-[#081120]/95 backdrop-blur-md border border-[#1b2c47] rounded shadow-[0_8px_32px_rgba(0,0,0,0.85)] z-50 overflow-hidden text-left font-mono animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 mt-2 w-80 md:w-96 bg-surface/95 backdrop-blur-md border border-line rounded shadow-[0_8px_32px_rgba(0,0,0,0.85)] z-50 overflow-hidden text-left font-mono animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header */}
-          <div className="px-3 py-2.5 bg-[#0a172a] border-b border-[#1b2c47] flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs text-[#4de3ff] tracking-widest font-semibold uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4de3ff] animate-ping" />
+          <div className="px-3 py-2.5 bg-[#0a172a] border-b border-line flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs text-lumen-cyan tracking-widest font-semibold uppercase">
+              <span className="w-1.5 h-1.5 rounded-full bg-lumen-cyan animate-ping" />
               Transmissions
             </div>
             {unreadCount > 0 && (
               <button
                 onClick={markAllRead}
                 disabled={isLoading}
-                className="text-[10px] text-[#7d93b8] hover:text-[#4de3ff] underline uppercase tracking-wider transition-colors disabled:opacity-50"
+                className="text-[10px] text-drift hover:text-lumen-cyan underline uppercase tracking-wider transition-colors disabled:opacity-50"
               >
                 Mark all read
               </button>
@@ -158,14 +158,14 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
           </div>
 
           {/* Notifications List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#1b2c47]/50 scrollbar-thin scrollbar-thumb-[#1b2c47]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-line/50 scrollbar-thin scrollbar-thumb-line">
             {notifications.length === 0 ? (
               <div className="py-8 px-4 text-center">
-                <div className="text-[#3b5275] text-2xl mb-2">📡</div>
-                <div className="text-[11px] text-[#7d93b8] uppercase tracking-wider">
+                <div className="text-dusk text-2xl mb-2">📡</div>
+                <div className="text-[11px] text-drift uppercase tracking-wider">
                   No transmissions
                 </div>
-                <div className="text-[10px] text-[#3b5275] mt-1">
+                <div className="text-[10px] text-dusk mt-1">
                   All quiet in the trench.
                 </div>
               </div>
@@ -180,7 +180,7 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                 const content = (
                   <div
                     onClick={() => isUnread && markSingleRead(n.id)}
-                    className={`p-3 transition-colors hover:bg-[#101d33] cursor-pointer flex gap-2.5 items-start ${
+                    className={`p-3 transition-colors hover:bg-shallow cursor-pointer flex gap-2.5 items-start ${
                       isUnread ? "bg-[#0b1b36]/40" : "bg-transparent opacity-75"
                     }`}
                   >
@@ -206,14 +206,14 @@ export function NotificationBell({ isLoggedIn }: NotificationBellProps) {
                           {formattedTime}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#7d93b8] leading-snug line-clamp-2">
+                      <p className="text-[11px] text-drift leading-snug line-clamp-2">
                         {n.body}
                       </p>
                     </div>
 
                     {/* Unread dot */}
                     {isUnread && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ff5d8f] shrink-0 mt-1.5 shadow-[0_0_4px_#ff5d8f]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-lumen-pink shrink-0 mt-1.5 shadow-[0_0_4px_#ff5d8f]" />
                     )}
                   </div>
                 );

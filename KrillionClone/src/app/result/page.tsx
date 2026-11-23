@@ -48,16 +48,16 @@ function ResultViewInner() {
 
   if (!payload) {
     return (
-      <main className="flex-1 flex flex-col items-center justify-center min-h-screen bg-[#050a14] px-4 text-center">
-        <h1 className="text-3xl text-[#ff5d8f] tracking-[0.2em] mb-3">
+      <main className="flex-1 flex flex-col items-center justify-center min-h-screen bg-abyss px-4 text-center">
+        <h1 className="text-3xl text-lumen-pink tracking-[0.2em] mb-3">
           INVALID RESULT LINK
         </h1>
-        <p className="text-lg text-[#7d93b8] mb-6">
+        <p className="text-lg text-drift mb-6">
           This packed dive link is incomplete or corrupted.
         </p>
         <Link
           href="/"
-          className="px-6 py-3 bg-[#101d33] border-2 border-[#4de3ff] hover:border-[#ff5d8f] text-xl tracking-[0.2em] text-[#e8f1ff] hover:bg-[#1b2c47] transition-colors"
+          className="px-6 py-3 bg-shallow border-2 border-lumen-cyan hover:border-lumen-pink text-xl tracking-[0.2em] text-foam hover:bg-line transition-colors"
         >
           GO TO DAILY DIVE →
         </Link>
@@ -103,7 +103,7 @@ function ResultViewInner() {
   );
 
   return (
-    <main className="flex-1 flex flex-col items-center min-h-screen relative bg-[#050a14] px-4 py-6 overflow-hidden">
+    <main className="flex-1 flex flex-col items-center min-h-screen relative bg-abyss px-4 py-6 overflow-hidden">
       <OceanCanvas
         targetDepth={totalDepth}
         isLanding={false}
@@ -115,7 +115,7 @@ function ResultViewInner() {
       />
       <div className="crt-scanlines fixed inset-0 z-40" />
 
-      <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-[#050a14]/55 backdrop-blur-md">
+      <div className="fixed inset-0 z-20 flex flex-col items-center justify-start overflow-y-auto px-4 py-8 sm:py-12 bg-abyss/55 backdrop-blur-md">
         <div className="w-full max-w-2xl my-auto">
           <ResultsLog
             mode={payload.mode}
@@ -132,8 +132,8 @@ function ResultViewInner() {
             hasPlayedToday={viewer.hasPlayedToday}
             playerId={payload.playerId}
           />
-          <footer className="text-center text-sm text-[#7d93b8]/70 tracking-widest mt-6">
-            <Link href="/" className="hover:text-[#4de3ff] transition-colors">
+          <footer className="text-center text-sm text-drift/70 tracking-widest mt-6">
+            <Link href="/" className="hover:text-lumen-cyan transition-colors">
               {viewer.hasPlayedToday
                 ? "← RETURN TO TODAY'S DAILY DIVE"
                 : "← PLAY TODAY'S DAILY DIVE"}
@@ -149,7 +149,7 @@ export default function ResultPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 flex items-center justify-center min-h-screen bg-[#050a14] text-2xl text-[#7d93b8]">
+        <main className="flex-1 flex items-center justify-center min-h-screen bg-abyss text-2xl text-drift">
           unpacking dive...
         </main>
       }
