@@ -564,6 +564,21 @@ export default function UnlimitedPage() {
     descentCountdown === 0 &&
     Boolean(currentPrompt);
   const lowTimeUrgent = isTypingStage && secondsLeft <= 5 && secondsLeft > 0;
+
+  // Immediately focus the answer input whenever isTypingStage becomes active
+  useEffect(() => {
+    if (isTypingStage) {
+      inputRef.current?.focus();
+      const t1 = setTimeout(() => inputRef.current?.focus(), 25);
+      const t2 = setTimeout(() => inputRef.current?.focus(), 80);
+      const t3 = setTimeout(() => inputRef.current?.focus(), 200);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+        clearTimeout(t3);
+      };
+    }
+  }, [isTypingStage, session?.currentRound]);
   const hasKrillion = Boolean(
     session?.results.some((r) => r.tier === "krillion") ||
     pendingReveal?.result.tier === "krillion" ||
@@ -933,6 +948,7 @@ export default function UnlimitedPage() {
                         <input
                           ref={inputRef}
                           type="text"
+                          autoFocus
                           value={answer}
                           onKeyDown={(e) => {
                             if (e.key === "Backspace" || e.key.length === 1) {
