@@ -10,7 +10,7 @@ A visual showcase of **LKrillion** (`KrillionClone`) and **Krillion AI Diver** (
 ![Main Landing Screen](./previews/main.gif)
 
 ### Active Dive Gameplay
-![Active Dive Gameplay](./previews/playing.webp)
+![Active Dive Gameplay](./KrillionClone/public/og-preview.webp)
 
 ### Answer Evaluation & Descent
 ![Answer Evaluation](./previews/answer.webp)
