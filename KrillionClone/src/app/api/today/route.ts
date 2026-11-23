@@ -1,9 +1,7 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/auth";
-import { buildPlayerCookie, getOrCreatePlayerId } from "@/lib/auth/player";
+import { buildPlayerCookie, getGuestCookiePlayerId } from "@/lib/auth/player";
 import {
   getActiveDive,
   getDivePrompts,
@@ -28,9 +26,11 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const requestedDate = searchParams.get("date") ?? undefined;
 
-  const authUser = await getAuthenticatedUser();
-  const { playerId, isNew } = await getOrCreatePlayerId();
-  const dive = await getActiveDive(requestedDate);
+  const [authUser, guestId, dive] = await Promise.all([
+    getAuthenticatedUser(),
+    getGuestCookiePlayerId(),
+    getActiveDive(requestedDate),
+  ]);
 
   if (!dive) {
     const { messages } = await resolveServerI18n();
@@ -40,29 +40,19 @@ export async function GET(req: Request) {
     );
   }
 
-  const divePrompts = await getDivePrompts(dive.date);
-  void prewarmPromptAnswers(divePrompts.map((p) => p.id));
-  const synced = await syncSessionState(playerId, dive.date);
-  let userDisplayName: string | null = null;
-  let userActiveCallsign: string | null = null;
+  const isNew = !authUser && !guestId;
+  const playerId = authUser?.userId ?? guestId ?? crypto.randomUUID();
 
-  if (authUser) {
-    const userRows = await db
-      .select({
-        displayName: users.displayName,
-        activeCallsign: users.activeCallsign,
-      })
-      .from(users)
-      .where(eq(users.id, authUser.userId))
-      .limit(1);
-    userDisplayName = userRows[0]?.displayName ?? null;
-    userActiveCallsign = userRows[0]?.activeCallsign ?? null;
-  }
+  const [divePrompts, synced] = await Promise.all([
+    getDivePrompts(dive.date),
+    syncSessionState(playerId, dive.date),
+  ]);
+  void prewarmPromptAnswers(divePrompts.map((p) => p.id));
 
   const res = NextResponse.json({
     isLoggedIn: Boolean(authUser),
-    displayName: userDisplayName,
-    activeCallsign: userActiveCallsign,
+    displayName: authUser?.displayName ?? null,
+    activeCallsign: authUser?.activeCallsign ?? null,
     playerId,
     date: dive.date,
     dayNumber: dive.dayNumber,
