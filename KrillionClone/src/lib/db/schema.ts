@@ -97,7 +97,16 @@ export const diveSessions = pgTable(
     totalScore: integer("total_score").notNull().default(0),
     completedAt: bigint("completed_at", { mode: "number" }),
   },
-  (t) => [uniqueIndex("dive_sessions_player_date_idx").on(t.playerId, t.date)]
+  (t) => [
+    uniqueIndex("dive_sessions_player_date_idx").on(t.playerId, t.date),
+    index("dive_sessions_date_status_score_idx").on(
+      t.date,
+      t.status,
+      t.totalScore,
+      t.completedAt
+    ),
+    index("dive_sessions_status_idx").on(t.status),
+  ]
 );
 
 export const diveResults = pgTable(
@@ -177,7 +186,10 @@ export const unlimitedSessions = pgTable(
     startedAt: bigint("started_at", { mode: "number" }).notNull(),
     completedAt: bigint("completed_at", { mode: "number" }),
   },
-  (t) => [index("unlimited_sessions_player_idx").on(t.playerId)]
+  (t) => [
+    index("unlimited_sessions_player_idx").on(t.playerId),
+    index("unlimited_sessions_status_game_idx").on(t.status, t.gameId),
+  ]
 );
 
 export const unlimitedResults = pgTable(
@@ -347,6 +359,8 @@ export const duels = pgTable(
   (t) => [
     index("duels_challenger_idx").on(t.challengerId),
     index("duels_opponent_idx").on(t.opponentId),
+    index("duels_challenger_created_idx").on(t.challengerId, t.createdAt),
+    index("duels_opponent_created_idx").on(t.opponentId, t.createdAt),
     index("duels_status_created_idx").on(t.status, t.createdAt),
     index("duels_winner_idx").on(t.winnerId, t.completedAt),
   ]
@@ -397,6 +411,7 @@ export const notifications = pgTable(
   (t) => [
     index("notifications_user_exp_idx").on(t.userId, t.expiresAt),
     index("notifications_user_read_idx").on(t.userId, t.readAt),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
   ]
 );
 
