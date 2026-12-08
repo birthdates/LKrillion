@@ -1,6 +1,6 @@
 # Krillion Workspace
 
-Welcome to the **Krillion** repository. This project contains a complete, production-grade recreation of the ocean-depth trivia game [*Krillion*](https://krillion.io) alongside an automated AI-powered Tampermonkey bot solver.
+Welcome to the **Krillion** repository. This project contains a complete, production-grade recreation of the ocean-depth trivia game [*Krillion*](https://krillion.io) alongside an automated AI-powered Tampermonkey bot solver. I know this is not a 100% accurate representation but its my spin of it.
 
 ![LKrillion Main Screen](./previews/main.gif)
 
